@@ -42,10 +42,27 @@ export function buildWhatsAppReceipt({
   return lines.join('\n');
 }
 
-export function whatsAppUrl(phoneE164: string | undefined, text: string): string {
-  const digits = (phoneE164 ?? '').replace(/\D/g, '');
-  const number = digits.length > 0 ? digits : '';
-  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+/**
+ * The lounge is in Calicut, IN. Guests routinely save numbers as 10-digit
+ * local format (e.g. 9809600999), but wa.me requires the country code or it
+ * silently fails on some phones. We assume India unless the number already
+ * carries a country code.
+ */
+const DEFAULT_COUNTRY_CODE = '91';
+
+export function normalizeWhatsAppNumber(raw: string | undefined): string {
+  let digits = (raw ?? '').replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('0')) {
+    digits = digits.slice(1);
+  }
+  if (/^[6-9]\d{9}$/.test(digits)) {
+    return DEFAULT_COUNTRY_CODE + digits;
+  }
+  return digits;
+}
+
+export function whatsAppUrl(phone: string | undefined, text: string): string {
+  return `https://wa.me/${normalizeWhatsAppNumber(phone)}?text=${encodeURIComponent(text)}`;
 }
 
 function labelPayment(p: 'cash' | 'card' | 'online'): string {
