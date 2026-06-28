@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BottomSheet } from '@/components/ui';
 import { useGuests } from '@/hooks/useGuests';
 import { usePricing } from '@/hooks/usePricing';
-import { useSessions } from '@/hooks/useSessions';
+import { useSessionDoc } from '@/hooks/useSessionDoc';
 import { useTableMode } from '@/hooks/useTableMode';
 import { useUIStore } from '@/store/useUIStore';
 import { getStation, type StationDef } from '@/lib/stations';
@@ -24,7 +24,7 @@ import { CheckoutPanel } from './CheckoutPanel';
 export function SessionModal() {
   const activeStationId = useUIStore((s) => s.activeStationId);
   const close = useUIStore((s) => s.closeStation);
-  const { sessions } = useSessions();
+  const { session } = useSessionDoc(activeStationId);
   const pricing = usePricing();
   const { mode } = useTableMode();
   const guestsHook = useGuests();
@@ -36,7 +36,7 @@ export function SessionModal() {
   return (
     <SessionModalBody
       station={station}
-      session={sessions.get(activeStationId)}
+      session={session}
       pricing={pricing}
       tableMode={mode}
       guests={guestsHook.guests}

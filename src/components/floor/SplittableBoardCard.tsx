@@ -1,4 +1,3 @@
-import clsx from 'clsx';
 import { StampCard, StampPill } from '@/components/ui';
 import { SplittableBoardSvg } from './svg';
 import { StationCard } from './StationCard';
@@ -58,7 +57,7 @@ export function SplittableBoardCard({
       accent={accent}
       interactive
       padded={false}
-      className={clsx(styles.card, styles.full)}
+      className={styles.card}
       onClick={() => onOpenStation(station.id)}
       role="button"
       tabIndex={0}
@@ -67,8 +66,20 @@ export function SplittableBoardCard({
       }}
       aria-label={`Board 1 (full), ${idle ? 'available' : stopped ? 'billing' : 'occupied'}`}
     >
+      <div className={styles.frame} aria-hidden="true" />
       <div className={styles.illustrationWrap}>
-        <SplittableBoardSvg mode="full" leftOccupied={occupied} />
+        <SplittableBoardSvg
+          mode="full"
+          orientation="vertical"
+          leftOccupied={occupied}
+          className={styles.svgVertical}
+        />
+        <SplittableBoardSvg
+          mode="full"
+          orientation="horizontal"
+          leftOccupied={occupied}
+          className={styles.svgHorizontal}
+        />
       </div>
       <div className={styles.body}>
         <div className={styles.headerRow}>

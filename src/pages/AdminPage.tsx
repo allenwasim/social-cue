@@ -83,18 +83,20 @@ function UserRow({ user, isSelf, onSetRole }: UserRowProps) {
         </p>
         {user.displayName ? <p className={styles.userName}>{user.displayName}</p> : null}
       </div>
-      <StampPill tone={user.role === 'admin' ? 'info' : 'neutral'}>{user.role}</StampPill>
-      <Button
-        size="sm"
-        variant="secondary"
-        onClick={() => void flip()}
-        disabled={busy || (isSeed && target === 'staff')}
-        title={
-          isSeed && target === 'staff' ? 'Seed admin cannot be demoted from the UI' : undefined
-        }
-      >
-        {busy ? '…' : target === 'admin' ? 'Promote to admin' : 'Demote to staff'}
-      </Button>
+      <div className={styles.rowActions}>
+        <StampPill tone={user.role === 'admin' ? 'info' : 'neutral'}>{user.role}</StampPill>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => void flip()}
+          disabled={busy || (isSeed && target === 'staff')}
+          title={
+            isSeed && target === 'staff' ? 'Seed admin cannot be demoted from the UI' : undefined
+          }
+        >
+          {busy ? '…' : target === 'admin' ? 'Promote to admin' : 'Demote to staff'}
+        </Button>
+      </div>
     </li>
   );
 }
@@ -149,12 +151,14 @@ function WhitelistCard() {
           return (
             <li key={email}>
               <span className={styles.wlEmail}>{email}</span>
-              <StampPill tone={signedIn ? 'available' : 'neutral'}>
-                {signedIn ? 'signed in' : 'pending'}
-              </StampPill>
-              <Button size="sm" variant="ghost" onClick={() => void removeEmail(email)}>
-                Remove
-              </Button>
+              <div className={styles.rowActions}>
+                <StampPill tone={signedIn ? 'available' : 'neutral'}>
+                  {signedIn ? 'signed in' : 'pending'}
+                </StampPill>
+                <Button size="sm" variant="ghost" onClick={() => void removeEmail(email)}>
+                  Remove
+                </Button>
+              </div>
             </li>
           );
         })}

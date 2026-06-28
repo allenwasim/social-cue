@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
-import { StampCard, StampPill } from '@/components/ui';
+import clsx from 'clsx';
+import { StampPill } from '@/components/ui';
 import { Logo } from '@/components/brand';
 import { usePublicFloorStatus } from '@/hooks/usePublicFloorStatus';
 import { getStation } from '@/lib/stations';
-import {
-  BoardTableSvg,
-  PoolTableSvg,
-  Ps4RoomSvg,
-  SplittableBoardSvg,
-} from '@/components/floor/svg';
+import { PublicStationCard } from '@/components/floor/PublicStationCard';
+import type { PublicStationStatus, TableMode } from '@/lib/schemas';
+import floorStyles from '@/components/floor/FloorPlan.module.css';
 import styles from './StatusPage.module.css';
 
 export function StatusPage() {
@@ -28,20 +26,22 @@ export function StatusPage() {
     return <div className={styles.empty}>Floor status unavailable.</div>;
   }
 
-  const occupiedSet = new Set(
-    status.stations.filter((s) => s.status === 'occupied').map((s) => s.id),
+  const statusById = new Map<string, PublicStationStatus>(
+    status.stations.map((s) => [s.id, s.status]),
   );
+  const mode: TableMode = status.tableMode;
 
   const visible = status.stations.filter((s) => {
-    const station = getStation(s.id);
-    if (!station?.isLarge) return true;
-    if (status.tableMode === 'full') return station.largeRole === 'full';
-    return station.largeRole === 'A' || station.largeRole === 'B';
+    const st = getStation(s.id);
+    if (!st?.isLarge) return true;
+    if (mode === 'full') return st.largeRole === 'full';
+    return st.largeRole === 'A' || st.largeRole === 'B';
   });
 
   const summary = {
     available: visible.filter((s) => s.status === 'available').length,
-    occupied: visible.filter((s) => s.status === 'occupied').length,
+    booked: visible.filter((s) => s.status === 'occupied').length,
+    billing: visible.filter((s) => s.status === 'billing').length,
   };
 
   return (
@@ -56,43 +56,79 @@ export function StatusPage() {
 
       <section className={styles.summary}>
         <StampPill tone="available">{summary.available} available</StampPill>
-        <StampPill tone="occupied">{summary.occupied} occupied</StampPill>
+        <StampPill tone="occupied">{summary.booked} booked</StampPill>
+        <StampPill tone="billing">{summary.billing} billing</StampPill>
       </section>
 
-      <div className={styles.grid}>
-        {visible.map((s) => {
-          const station = getStation(s.id);
-          if (!station) return null;
-          const occupied = s.status === 'occupied';
-          return (
-            <StampCard
-              key={s.id}
-              accent={occupied ? 'red' : station.type === 'ps4' ? 'purple' : 'paper'}
-              className={styles.card}
-            >
-              <div className={styles.illustration}>
-                {station.type === 'pool' ? (
-                  <PoolTableSvg occupied={occupied} />
-                ) : station.type === 'ps4' ? (
-                  <Ps4RoomSvg occupied={occupied} />
-                ) : station.isLarge && station.largeRole === 'full' ? (
-                  <SplittableBoardSvg
-                    mode="full"
-                    leftOccupied={occupiedSet.has('board-large-full')}
-                  />
-                ) : (
-                  <BoardTableSvg occupied={occupied} />
-                )}
-              </div>
-              <div className={styles.cardFoot}>
-                <h2 className={styles.cardTitle}>{station.label}</h2>
-                <StampPill tone={occupied ? 'occupied' : 'available'}>
-                  {occupied ? 'Occupied' : 'Available'}
-                </StampPill>
-              </div>
-            </StampCard>
-          );
-        })}
+      <div
+        className={clsx(
+          floorStyles.floor,
+          mode === 'full' ? floorStyles.modeFull : floorStyles.modeSplit,
+        )}
+      >
+        {mode === 'full' ? (
+          <PublicStationCard
+            station={getStation('board-large-full')!}
+            status={statusById.get('board-large-full') ?? 'available'}
+            variant="full-board"
+            className={floorStyles.b1Cell}
+          />
+        ) : (
+          <>
+            <PublicStationCard
+              station={getStation('board-large-A')!}
+              status={statusById.get('board-large-A') ?? 'available'}
+              className={floorStyles.b1aCell}
+            />
+            <PublicStationCard
+              station={getStation('board-large-B')!}
+              status={statusById.get('board-large-B') ?? 'available'}
+              className={floorStyles.b1bCell}
+            />
+          </>
+        )}
+
+        <PublicStationCard
+          station={getStation('board-2')!}
+          status={statusById.get('board-2') ?? 'available'}
+          className={floorStyles.b2Cell}
+        />
+        <PublicStationCard
+          station={getStation('board-3')!}
+          status={statusById.get('board-3') ?? 'available'}
+          className={floorStyles.b3Cell}
+        />
+        <PublicStationCard
+          station={getStation('board-4')!}
+          status={statusById.get('board-4') ?? 'available'}
+          className={floorStyles.b4Cell}
+        />
+
+        <PublicStationCard
+          station={getStation('pool-1')!}
+          status={statusById.get('pool-1') ?? 'available'}
+          className={floorStyles.p1Cell}
+        />
+        <PublicStationCard
+          station={getStation('pool-2')!}
+          status={statusById.get('pool-2') ?? 'available'}
+          className={floorStyles.p2Cell}
+        />
+        <PublicStationCard
+          station={getStation('pool-3')!}
+          status={statusById.get('pool-3') ?? 'available'}
+          className={floorStyles.p3Cell}
+        />
+
+        <PublicStationCard
+          station={getStation('ps4-1')!}
+          status={statusById.get('ps4-1') ?? 'available'}
+          className={floorStyles.ps4Cell}
+        />
+
+        <footer className={floorStyles.servicePoint} aria-label="Service point">
+          Service point
+        </footer>
       </div>
     </div>
   );

@@ -15,13 +15,9 @@ interface StationCardProps {
   layout?: 'normal' | 'wide' | 'tall';
 }
 
-export function StationCard({
-  station,
-  session,
-  pricing,
-  onClick,
-  layout = 'normal',
-}: StationCardProps) {
+export function StationCard({ station, session, pricing, onClick, layout }: StationCardProps) {
+  const resolvedLayout: 'normal' | 'wide' | 'tall' =
+    layout ?? (station.type === 'ps4' ? 'tall' : 'normal');
   const occupied = session?.status === 'active';
   const stopped = session?.status === 'stopped';
   const idle = !session;
@@ -41,7 +37,7 @@ export function StationCard({
       interactive
       padded={false}
       onClick={onClick}
-      className={clsx(styles.card, styles[`layout-${layout}`])}
+      className={clsx(styles.card, styles[`layout-${resolvedLayout}`])}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
@@ -50,6 +46,7 @@ export function StationCard({
       aria-label={`${station.label}, ${statusLabel(session)}`}
     >
       <div className={styles.illustrationWrap}>{renderSvg(station, occupied)}</div>
+      <div className={styles.frame} aria-hidden="true" />
       <div className={styles.body}>
         <div className={styles.headerRow}>
           <h3 className={styles.title}>{station.label}</h3>
@@ -87,8 +84,26 @@ export function StationCard({
 }
 
 function renderSvg(station: StationDef, occupied: boolean) {
-  if (station.type === 'pool') return <PoolTableSvg className="" occupied={occupied} />;
-  if (station.type === 'ps4') return <Ps4RoomSvg className="" occupied={occupied} />;
+  if (station.type === 'pool') {
+    return (
+      <>
+        <PoolTableSvg className={styles.svgVertical} occupied={occupied} orientation="vertical" />
+        <PoolTableSvg
+          className={styles.svgHorizontal}
+          occupied={occupied}
+          orientation="horizontal"
+        />
+      </>
+    );
+  }
+  if (station.type === 'ps4') {
+    return (
+      <>
+        <Ps4RoomSvg className={styles.svgVertical} occupied={occupied} orientation="vertical" />
+        <Ps4RoomSvg className={styles.svgHorizontal} occupied={occupied} orientation="horizontal" />
+      </>
+    );
+  }
   return <BoardTableSvg className="" occupied={occupied} />;
 }
 

@@ -1,17 +1,29 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { format } from 'date-fns';
-import { Button, StampCard, StampPill } from '@/components/ui';
-import { useSessionLog } from '@/hooks/useSessionLog';
+import { Button, DateRangeFilter, StampCard, StampPill } from '@/components/ui';
+import { useDateRangeRows } from '@/hooks/useDateRangeRows';
 import { downloadXlsx } from '@/lib/exportXlsx';
 import { fmtCurrency, fmtDuration } from '@/lib/billing';
 import { requireStation } from '@/lib/stations';
-import type { SessionLog } from '@/lib/schemas';
+import { presetRange } from '@/lib/dateRange';
+import { copyLogoToClipboard, openWhatsAppReceipt } from '@/lib/receipt';
+import { sessionLogSchema, type SessionLog } from '@/lib/schemas';
 import styles from './SessionLogPage.module.css';
 
 export function SessionLogPage() {
-  const { rows, loadedMonths, loadOlder, hasMore, loading } = useSessionLog();
+  const [range, setRange] = useState(() => presetRange('7d'));
+  const { rows, loading } = useDateRangeRows<SessionLog>({
+    collectionPath: 'sessionLog',
+    orderByField: 'startTime',
+    orderByDir: 'desc',
+    parse: (id, data) => {
+      const parsed = sessionLogSchema.safeParse({ ...data, id });
+      return parsed.success ? parsed.data : undefined;
+    },
+    range,
+  });
 
-  const grouped = useMemo(() => groupByMonth(rows), [rows]);
+  const grouped = useMemo(() => groupByDay(rows), [rows]);
 
   function exportAll() {
     const data = rows.map((r) => ({
@@ -31,10 +43,8 @@ export function SessionLogPage() {
       Remark: r.remark,
       'Table mode': r.tableMode ?? '',
     }));
-    downloadXlsx(
-      data,
-      `session-log_${loadedMonths[loadedMonths.length - 1] ?? 'export'}_to_${loadedMonths[0] ?? ''}.xlsx`,
-    );
+    const stamp = `${format(range.from, 'yyyy-MM-dd')}_to_${format(range.to, 'yyyy-MM-dd')}`;
+    downloadXlsx(data, `session-log_${stamp}.xlsx`);
   }
 
   return (
@@ -45,7 +55,7 @@ export function SessionLogPage() {
           <p className={styles.lede}>
             {loading
               ? 'Loading…'
-              : `${rows.length} session${rows.length === 1 ? '' : 's'} across ${loadedMonths.length} month${loadedMonths.length === 1 ? '' : 's'}.`}
+              : `${rows.length} session${rows.length === 1 ? '' : 's'} in range.`}
           </p>
         </div>
         <Button variant="secondary" onClick={exportAll} disabled={rows.length === 0}>
@@ -53,44 +63,67 @@ export function SessionLogPage() {
         </Button>
       </header>
 
+      <DateRangeFilter value={range} onChange={setRange} />
+
       {grouped.length === 0 && !loading ? (
-        <p className={styles.empty}>No sessions logged yet for the loaded period.</p>
+        <p className={styles.empty}>No sessions logged in this range.</p>
       ) : null}
 
-      {grouped.map(({ month, days }) => (
-        <section key={month} className={styles.monthSection}>
-          <h2 className={styles.monthHeading}>{format(new Date(month + '-01'), 'MMMM yyyy')}</h2>
-          {days.map(({ day, entries, total }) => (
-            <div key={day} className={styles.dayBlock}>
-              <header className={styles.dayHeader}>
-                <h3>{format(new Date(day), 'EEE, d MMM')}</h3>
-                <span className={styles.dayTotal}>{fmtCurrency(total)}</span>
-              </header>
-              <ul className={styles.entries}>
-                {entries.map((r) => (
-                  <li key={r.id}>
-                    <Entry row={r} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </section>
-      ))}
-
-      {hasMore ? (
-        <div className={styles.loadMore}>
-          <Button variant="ghost" onClick={loadOlder} disabled={loading}>
-            Load older months
-          </Button>
+      {grouped.map(({ day, entries, total }) => (
+        <div key={day} className={styles.dayBlock}>
+          <header className={styles.dayHeader}>
+            <h3>{format(new Date(day), 'EEE, d MMM yyyy')}</h3>
+            <span className={styles.dayTotal}>{fmtCurrency(total)}</span>
+          </header>
+          <ul className={styles.entries}>
+            {entries.map((r) => (
+              <li key={r.id}>
+                <Entry row={r} />
+              </li>
+            ))}
+          </ul>
         </div>
-      ) : null}
+      ))}
     </div>
   );
 }
 
 function Entry({ row }: { row: SessionLog }) {
   const station = requireStation(row.stationId);
+  const [logoState, setLogoState] = useState<'idle' | 'copied' | 'error'>('idle');
+
+  function sendOnWhatsApp() {
+    openWhatsAppReceipt({
+      session: {
+        stationId: row.stationId,
+        guestName: row.guestName,
+        ...(row.guestPhone ? { guestPhone: row.guestPhone } : {}),
+        startTime: row.startTime,
+        totalSec: row.durationSec,
+        sessionBill: row.sessionBill,
+        extras: row.extras,
+        extrasItems: row.extrasItems,
+        minApplied: row.minApplied,
+      },
+      finalBill: row.bill,
+      payment: row.payment,
+      endTime: row.endTime.toDate(),
+    });
+  }
+
+  async function copyLogo() {
+    setLogoState('idle');
+    try {
+      await copyLogoToClipboard();
+      setLogoState('copied');
+      setTimeout(() => setLogoState('idle'), 2000);
+    } catch (err) {
+      console.error(err);
+      setLogoState('error');
+      setTimeout(() => setLogoState('idle'), 2500);
+    }
+  }
+
   return (
     <StampCard accent="paper" padded={false} className={styles.entry}>
       <div className={styles.entryBody}>
@@ -104,6 +137,22 @@ function Entry({ row }: { row: SessionLog }) {
         <div className={styles.entryRight}>
           <StampPill tone="info">{labelPayment(row.payment)}</StampPill>
           <span className={styles.entryAmount}>{fmtCurrency(row.bill)}</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => void copyLogo()}
+            title="Copy the logo image to your clipboard"
+          >
+            {logoState === 'copied' ? 'Copied ✓' : logoState === 'error' ? 'Failed' : 'Logo'}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={sendOnWhatsApp}
+            title="Open WhatsApp with the receipt pre-typed"
+          >
+            WhatsApp
+          </Button>
         </div>
       </div>
       {row.remark ? <p className={styles.remark}>{row.remark}</p> : null}
@@ -120,35 +169,23 @@ interface DayGroup {
   entries: SessionLog[];
   total: number;
 }
-interface MonthGroup {
-  month: string;
-  days: DayGroup[];
-}
 
-function groupByMonth(rows: SessionLog[]): MonthGroup[] {
-  const monthMap = new Map<string, Map<string, SessionLog[]>>();
+function groupByDay(rows: SessionLog[]): DayGroup[] {
+  const dayMap = new Map<string, SessionLog[]>();
   for (const r of rows) {
-    const m: Map<string, SessionLog[]> =
-      monthMap.get(r.businessMonth) ?? new Map<string, SessionLog[]>();
-    const list: SessionLog[] = m.get(r.businessDate) ?? [];
+    const list = dayMap.get(r.businessDate) ?? [];
     list.push(r);
-    m.set(r.businessDate, list);
-    monthMap.set(r.businessMonth, m);
+    dayMap.set(r.businessDate, list);
   }
-  const months: MonthGroup[] = [];
-  for (const [month, days] of monthMap) {
-    const dayList: DayGroup[] = [];
-    for (const [day, entries] of days) {
-      entries.sort((a, b) => b.startTime.toMillis() - a.startTime.toMillis());
-      dayList.push({
-        day,
-        entries,
-        total: entries.reduce((acc, r) => acc + r.bill, 0),
-      });
-    }
-    dayList.sort((a, b) => (a.day < b.day ? 1 : -1));
-    months.push({ month, days: dayList });
+  const days: DayGroup[] = [];
+  for (const [day, entries] of dayMap) {
+    entries.sort((a, b) => b.startTime.toMillis() - a.startTime.toMillis());
+    days.push({
+      day,
+      entries,
+      total: entries.reduce((acc, r) => acc + r.bill, 0),
+    });
   }
-  months.sort((a, b) => (a.month < b.month ? 1 : -1));
-  return months;
+  days.sort((a, b) => (a.day < b.day ? 1 : -1));
+  return days;
 }

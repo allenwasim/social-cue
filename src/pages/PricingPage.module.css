@@ -1,11 +1,20 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
 .heading {
-  font-size: var(--fs-2xl);
+  font-size: var(--fs-xl);
+}
+
+@media (min-width: 768px) {
+  .page {
+    gap: var(--space-5);
+  }
+  .heading {
+    font-size: var(--fs-2xl);
+  }
 }
 
 .lede {
@@ -49,6 +58,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-3);
+  flex-wrap: wrap;
 }
 
 .saved {

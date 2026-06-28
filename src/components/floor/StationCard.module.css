@@ -1,45 +1,92 @@
 .card {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 220px;
+  position: relative;
+  display: block;
   overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+
+/* The StampCard renders an inner wrapper; make it the positioning context. */
+.card > * {
+  position: absolute;
+  inset: 0;
+  display: block;
 }
 
 .illustrationWrap {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-3);
-  background: color-mix(in srgb, var(--accent) 80%, transparent);
+  padding: var(--space-2);
+  background: color-mix(in srgb, var(--accent) 88%, transparent);
+  overflow: hidden;
 }
 
 .illustrationWrap > svg {
   width: 100%;
-  height: auto;
-  max-height: 130px;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.12));
+  height: 100%;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.18));
 }
 
+.svgVertical {
+  display: none;
+}
+.svgHorizontal {
+  display: block;
+}
+
+/* Stamp-perforation dashed frame, painted over the illustration on desktop
+   only — on mobile the cards are too small for the perforation to read. */
+.frame {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .frame {
+    display: block;
+    position: absolute;
+    inset: 6px;
+    border: 1.6px dashed rgba(250, 246, 238, 0.85);
+    border-radius: calc(var(--radius-lg) - 6px);
+    pointer-events: none;
+    z-index: 2;
+    filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.55));
+  }
+}
+
+/* Body floats over the illustration at the bottom of the card. */
 .body {
-  padding: var(--space-4);
+  position: absolute;
+  inset: auto 6px 6px 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-paper) 90%, transparent);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  flex: 1;
+  gap: 4px;
+  min-width: 0;
 }
 
 .headerRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  flex-wrap: wrap;
 }
 
 .title {
-  font-size: var(--fs-md);
-  line-height: 1;
+  font-size: 0.85rem;
+  line-height: 1.1;
   letter-spacing: -0.01em;
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -48,9 +95,9 @@
 .meta {
   display: grid;
   grid-template-columns: 1fr;
-  gap: var(--space-2);
+  gap: 2px;
   margin: 0;
-  font-size: var(--fs-sm);
+  font-size: 0.72rem;
 }
 
 .metaRow {
@@ -58,16 +105,26 @@
   justify-content: space-between;
   align-items: baseline;
   margin: 0;
+  gap: 8px;
+  min-width: 0;
 }
 
 .metaRow dt {
   color: var(--color-ink-soft);
-  font-weight: 500;
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  flex: 0 0 auto;
 }
 
 .metaRow dd {
   margin: 0;
-  font-weight: 600;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+  min-width: 0;
 }
 
 .numeric {
@@ -75,27 +132,137 @@
 }
 
 .minTag {
-  font-size: var(--fs-xs);
+  font-size: 0.6rem;
   color: var(--color-carrom-orange);
-  font-weight: 600;
+  font-weight: 700;
   margin-left: 4px;
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.04em;
 }
 
 .idleHint {
+  margin: 0;
   color: var(--color-ink-soft);
-  font-size: var(--fs-sm);
+  font-size: 0.72rem;
 }
 
-.layout-wide .illustrationWrap > svg {
-  max-height: 110px;
+/* On mobile, keep the illustration as the dominant element but show the
+   session details over it in a translucent dark panel anchored to the
+   bottom of the card. Title + status pill float at the top with just a
+   text shadow so they sit "in" the image, not on a chip. */
+@media (max-width: 1023px) {
+  /* Layout: title overlaid on the image at the top, a solid theme-colored
+     "name plate" strip across the very bottom of the card with guest /
+     time / bill on one line. */
+  .body {
+    inset: 0;
+    padding: 0;
+    background: transparent;
+    backdrop-filter: none;
+    box-shadow: none;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .headerRow {
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    align-items: flex-start;
+    padding: 8px 10px 0;
+  }
+
+  .title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #faf6ee;
+    text-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.7),
+      0 0 1px rgba(0, 0, 0, 0.9);
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.15;
+    word-break: break-word;
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  /* Solid theme-aware footer with guest / time / bill on one line. The
+     dl labels are hidden; we keep the semantics but show only values. */
+  .meta {
+    align-self: stretch;
+    margin: 0;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    border-top: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
+    padding: 6px 10px;
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.7rem;
+  }
+
+  .metaRow {
+    display: contents;
+  }
+
+  .metaRow dt {
+    display: none;
+  }
+
+  .metaRow dd {
+    margin: 0;
+    font-weight: 600;
+    color: var(--color-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  /* Slight emphasis on the bill (last dd) */
+  .metaRow:last-child dd {
+    font-weight: 700;
+    color: var(--color-stamp-red);
+  }
+
+  .minTag {
+    color: var(--color-carrom-orange);
+  }
+
+  .idleHint {
+    display: none;
+  }
 }
 
-.layout-tall {
-  min-height: 280px;
-}
+/* On desktop the cards are large enough to show vertical orientation SVGs
+   for pool / PS4. On mobile we keep the horizontal SVG variants. */
+@media (min-width: 1024px) {
+  .svgVertical {
+    display: block;
+  }
+  .svgHorizontal {
+    display: none;
+  }
 
-.layout-tall .illustrationWrap > svg {
-  max-height: 160px;
+  .title {
+    font-size: var(--fs-md);
+  }
+
+  .meta {
+    font-size: var(--fs-sm);
+  }
+
+  .metaRow dt {
+    font-size: var(--fs-sm);
+  }
+
+  .idleHint {
+    font-size: var(--fs-sm);
+  }
 }

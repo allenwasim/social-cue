@@ -128,13 +128,16 @@ export const userSchema = z.object({
 });
 export type User = z.infer<typeof userSchema>;
 
+export const publicStationStatusSchema = z.enum(['available', 'occupied', 'billing']);
+export type PublicStationStatus = z.infer<typeof publicStationStatusSchema>;
+
 export const floorStatusSchema = z.object({
   updatedAt: timestamp,
   tableMode: tableModeSchema,
   stations: z.array(
     z.object({
       id: z.string().min(1),
-      status: z.enum(['available', 'occupied']),
+      status: publicStationStatusSchema,
     }),
   ),
 });

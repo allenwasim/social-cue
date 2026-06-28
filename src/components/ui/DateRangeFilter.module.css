@@ -1,0 +1,80 @@
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.chips {
+  display: inline-flex;
+  background: var(--color-paper-2);
+  border-radius: var(--radius-pill);
+  padding: 3px;
+  gap: 2px;
+}
+
+.chip {
+  border: none;
+  background: transparent;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  transition:
+    background-color 120ms var(--ease-out),
+    color 120ms var(--ease-out);
+}
+
+.chip:hover:not(.chipActive) {
+  color: var(--color-ink);
+}
+
+.chipActive {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.summary {
+  font-size: var(--fs-sm);
+  color: var(--color-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.custom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fieldLabel {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--color-ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.field input {
+  font: inherit;
+  font-size: var(--fs-sm);
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(30, 42, 56, 0.18);
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.field input:focus {
+  outline: none;
+  border-color: var(--color-controller-purple);
+  box-shadow: var(--focus-ring);
+}

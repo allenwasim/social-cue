@@ -1,18 +1,18 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
 .header {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
 }
 
 .heading {
-  font-size: var(--fs-2xl);
+  font-size: var(--fs-xl);
   letter-spacing: -0.02em;
 }
 
@@ -29,4 +29,33 @@
   border-radius: var(--radius-md);
   font-size: var(--fs-sm);
   border: 1px solid color-mix(in srgb, var(--color-stamp-red) 30%, transparent);
+}
+
+/* Tablet + desktop: lock the page to the visible viewport so the floor grid
+   resizes to fit instead of pushing content below the fold. */
+@media (min-width: 768px) {
+  .page {
+    gap: var(--space-4);
+    height: 100%;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .header {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  .heading {
+    font-size: var(--fs-2xl);
+  }
+}
+
+@media (min-width: 1024px) {
+  .page {
+    gap: var(--space-5);
+  }
 }

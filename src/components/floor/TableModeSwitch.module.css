@@ -3,10 +3,16 @@
   align-items: center;
   gap: var(--space-3);
   flex-wrap: wrap;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   background: color-mix(in srgb, var(--color-carrom-orange) 12%, var(--color-paper));
   border: var(--border-card);
   border-radius: var(--radius-md);
+}
+
+@media (min-width: 768px) {
+  .wrap {
+    padding: var(--space-3) var(--space-4);
+  }
 }
 
 .label {

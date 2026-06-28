@@ -3,19 +3,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--space-5);
+  padding: 0 var(--space-4);
   border-bottom: var(--border-divider);
   background: var(--color-paper);
   position: sticky;
   top: 0;
   z-index: 10;
+  gap: var(--space-2);
 }
 
 .left,
 .right {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .menu {
@@ -26,10 +28,17 @@
   border: none;
   color: var(--color-ink);
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .menu:hover {
   background: var(--color-paper-2);
+}
+
+@media (min-width: 1024px) {
+  .menu {
+    display: none;
+  }
 }
 
 .date {
@@ -57,6 +66,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .themeBtn:hover {
@@ -66,6 +76,10 @@
 .email {
   font-size: var(--fs-sm);
   color: var(--color-ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
 }
 
 @media (max-width: 768px) {
@@ -74,6 +88,17 @@
   }
   .date {
     display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .header {
+    padding: 0 var(--space-5);
+    gap: var(--space-3);
+  }
+  .left,
+  .right {
+    gap: var(--space-3);
   }
 }
 

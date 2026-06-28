@@ -1,34 +1,85 @@
 .floor {
   display: grid;
-  gap: var(--space-4);
-  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  grid-template-columns: repeat(6, 1fr);
+}
+
+/* ---- Mobile: 6-col grid. Service top-left, Board 1 across the top-right.
+   Pool + Board pairs in the middle. Private Room across the bottom. ---- */
+.modeFull {
   grid-template-areas:
-    'boards'
-    'pool'
-    'ps4'
-    'service';
+    'b1 b1 b1 b1 b1 b1'
+    'p1 p1 p1 b2 b2 b2'
+    'p2 p2 p2 b3 b3 b3'
+    'p3 p3 p3 b4 b4 b4'
+    'ps4 ps4 ps4 ps4 ps4 ps4'
+    'service service service service service service';
 }
 
-.boardStrip {
-  grid-area: boards;
-  display: grid;
-  gap: var(--space-4);
-  grid-template-columns: repeat(2, 1fr);
+.modeSplit {
+  grid-template-areas:
+    'b1a b1a b1a b1b b1b b1b'
+    'p1 p1 p1 b2 b2 b2'
+    'p2 p2 p2 b3 b3 b3'
+    'p3 p3 p3 b4 b4 b4'
+    'ps4 ps4 ps4 ps4 ps4 ps4'
+    'service service service service service service';
 }
 
-.poolColumn {
-  grid-area: pool;
-  display: grid;
-  gap: var(--space-4);
-  grid-template-columns: 1fr;
+/* Full board: 6 cols wide = 2× a normal board, same height as b2/b3/b4. */
+.b1Cell {
+  grid-area: b1;
+  aspect-ratio: 4 / 1.05;
+}
+.b1aCell {
+  grid-area: b1a;
+  aspect-ratio: 2 / 1.05;
+}
+.b1bCell {
+  grid-area: b1b;
+  aspect-ratio: 2 / 1.05;
+}
+.b2Cell,
+.b3Cell,
+.b4Cell,
+.p1Cell,
+.p2Cell,
+.p3Cell {
+  aspect-ratio: 2 / 1.05;
+}
+.ps4Cell {
+  aspect-ratio: 4 / 1;
 }
 
-.ps4Column {
+.b2Cell {
+  grid-area: b2;
+}
+.b3Cell {
+  grid-area: b3;
+}
+.b4Cell {
+  grid-area: b4;
+}
+
+.p1Cell {
+  grid-area: p1;
+}
+.p2Cell {
+  grid-area: p2;
+}
+.p3Cell {
+  grid-area: p3;
+}
+
+.ps4Cell {
   grid-area: ps4;
 }
 
 .servicePoint {
   grid-area: service;
+  display: none;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   padding: var(--space-3);
   color: var(--color-ink-soft);
@@ -41,22 +92,61 @@
   font-weight: 600;
 }
 
+/* Tablet + desktop: a single 5-col × 3-row floor that fits inside the
+   viewport — no scrolling. The grid takes whatever vertical space remains
+   after the page header. */
+@media (min-width: 768px) {
+  .servicePoint {
+    display: flex;
+  }
+
+  .floor {
+    gap: var(--space-3);
+    flex: 1;
+    min-height: 0;
+  }
+
+  .modeSplit,
+  .modeFull {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    height: 100%;
+    min-height: 0;
+  }
+
+  .modeSplit {
+    grid-template-areas:
+      'b1a b2 b3 b4 ps4'
+      'b1b p1 p2 p3 ps4'
+      'service p1 p2 p3 ps4';
+  }
+
+  .modeFull {
+    grid-template-areas:
+      'b1 b2 b3 b4 ps4'
+      'b1 p1 p2 p3 ps4'
+      'service p1 p2 p3 ps4';
+  }
+
+  /* Let the grid drive cell sizes — cards fill whatever the grid gives. */
+  .b1Cell,
+  .b1aCell,
+  .b1bCell,
+  .b2Cell,
+  .b3Cell,
+  .b4Cell,
+  .p1Cell,
+  .p2Cell,
+  .p3Cell,
+  .ps4Cell {
+    aspect-ratio: auto;
+    min-height: 0;
+    min-width: 0;
+  }
+}
+
 @media (min-width: 1024px) {
   .floor {
-    grid-template-columns: 1fr 1fr 1fr 360px;
-    grid-template-rows: auto auto auto;
-    grid-template-areas:
-      'boards boards boards ps4'
-      'pool pool pool ps4'
-      'service service service service';
-  }
-
-  .boardStrip {
-    grid-template-columns: repeat(5, 1fr);
-    align-items: stretch;
-  }
-
-  .poolColumn {
-    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-4);
   }
 }

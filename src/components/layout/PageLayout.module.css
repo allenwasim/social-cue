@@ -12,7 +12,30 @@
 
 .main {
   flex: 1;
-  padding: var(--space-5);
+  padding: var(--space-4);
+}
+
+/* Tablet + desktop: lock the shell to the viewport and let .main own its
+   own scroll. Pages that opt-in (FloorPage) get a fit-to-screen layout;
+   pages with long content scroll inside .main without the page chrome
+   scrolling with it. */
+@media (min-width: 768px) {
+  .shell {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .column {
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .main {
+    padding: var(--space-5);
+    overflow: auto;
+    min-height: 0;
+  }
 }
 
 @media (min-width: 1024px) {

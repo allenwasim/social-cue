@@ -1,13 +1,24 @@
-import { useMemo } from 'react';
-import { StampCard } from '@/components/ui';
-import { useSessionLog } from '@/hooks/useSessionLog';
+import { useMemo, useState } from 'react';
+import { DateRangeFilter, StampCard } from '@/components/ui';
+import { useDateRangeRows } from '@/hooks/useDateRangeRows';
 import { summarize } from '@/lib/analytics';
 import { fmtCurrency, fmtDuration } from '@/lib/billing';
-import type { StationType } from '@/lib/schemas';
+import { presetRange } from '@/lib/dateRange';
+import { sessionLogSchema, type SessionLog, type StationType } from '@/lib/schemas';
 import styles from './AnalyticsPage.module.css';
 
 export function AnalyticsPage() {
-  const { rows, loadedMonths, loadOlder, hasMore, loading } = useSessionLog();
+  const [range, setRange] = useState(() => presetRange('30d'));
+  const { rows, loading } = useDateRangeRows<SessionLog>({
+    collectionPath: 'sessionLog',
+    orderByField: 'startTime',
+    orderByDir: 'desc',
+    parse: (id, data) => {
+      const parsed = sessionLogSchema.safeParse({ ...data, id });
+      return parsed.success ? parsed.data : undefined;
+    },
+    range,
+  });
   const summary = useMemo(() => summarize(rows), [rows]);
 
   return (
@@ -16,17 +27,12 @@ export function AnalyticsPage() {
         <div>
           <h1 className={styles.heading}>Analytics</h1>
           <p className={styles.lede}>
-            {loading
-              ? 'Loading…'
-              : `${summary.totalSessions} sessions · ${loadedMonths.length} month${loadedMonths.length === 1 ? '' : 's'} loaded.`}
+            {loading ? 'Loading…' : `${summary.totalSessions} sessions in range.`}
           </p>
         </div>
-        {hasMore ? (
-          <button type="button" className={styles.loadOlder} onClick={loadOlder} disabled={loading}>
-            Include older months
-          </button>
-        ) : null}
       </header>
+
+      <DateRangeFilter value={range} onChange={setRange} />
 
       <section className={styles.statRow}>
         <BigStat label="Total revenue" value={fmtCurrency(summary.totalRevenue)} />

@@ -1,21 +1,33 @@
 import { useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import { addDoc, collection, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
-import { Button, BottomSheet, Input, StampCard, StampPill } from '@/components/ui';
-import { useAccounts } from '@/hooks/useAccounts';
+import { Button, BottomSheet, DateRangeFilter, Input, StampCard, StampPill } from '@/components/ui';
+import { useDateRangeRows } from '@/hooks/useDateRangeRows';
 import { db } from '@/lib/firebase';
 import { businessDate, businessMonth } from '@/lib/businessDay';
 import { fmtCurrency } from '@/lib/billing';
 import { downloadXlsx } from '@/lib/exportXlsx';
-import type { Account, AccountType, PaymentMethod } from '@/lib/schemas';
+import { presetRange } from '@/lib/dateRange';
+import { accountSchema, type Account, type AccountType, type PaymentMethod } from '@/lib/schemas';
 import styles from './AccountsPage.module.css';
 
 type Filter = 'all' | 'income' | 'expense';
 
 export function AccountsPage() {
-  const { rows, loadedMonths, loadOlder, hasMore, loading } = useAccounts();
+  const [range, setRange] = useState(() => presetRange('30d'));
   const [filter, setFilter] = useState<Filter>('all');
   const [adding, setAdding] = useState(false);
+
+  const { rows, loading } = useDateRangeRows<Account>({
+    collectionPath: 'accounts',
+    orderByField: 'businessDate',
+    orderByDir: 'desc',
+    parse: (id, data) => {
+      const parsed = accountSchema.safeParse({ ...data, id });
+      return parsed.success ? parsed.data : undefined;
+    },
+    range,
+  });
 
   const filtered = useMemo(
     () => (filter === 'all' ? rows : rows.filter((r) => r.type === filter)),
@@ -32,7 +44,7 @@ export function AccountsPage() {
     return { income, expense, profit: income - expense };
   }, [rows]);
 
-  const grouped = useMemo(() => groupByMonth(filtered), [filtered]);
+  const grouped = useMemo(() => groupByDate(filtered), [filtered]);
 
   function exportAll() {
     const data = filtered.map((r) => ({
@@ -45,7 +57,8 @@ export function AccountsPage() {
       Description: r.description ?? '',
       Remark: r.remark,
     }));
-    downloadXlsx(data, `accounts_${loadedMonths[0] ?? 'export'}.xlsx`);
+    const stamp = `${format(range.from, 'yyyy-MM-dd')}_to_${format(range.to, 'yyyy-MM-dd')}`;
+    downloadXlsx(data, `accounts_${stamp}.xlsx`);
   }
 
   return (
@@ -53,11 +66,7 @@ export function AccountsPage() {
       <header className={styles.header}>
         <div>
           <h1 className={styles.heading}>Accounts</h1>
-          <p className={styles.lede}>
-            {loading
-              ? 'Loading…'
-              : `${rows.length} entries across ${loadedMonths.length} month${loadedMonths.length === 1 ? '' : 's'}.`}
-          </p>
+          <p className={styles.lede}>{loading ? 'Loading…' : `${rows.length} entries in range.`}</p>
         </div>
         <div className={styles.headerActions}>
           <Button variant="secondary" onClick={exportAll} disabled={filtered.length === 0}>
@@ -66,6 +75,8 @@ export function AccountsPage() {
           <Button onClick={() => setAdding(true)}>Add entry</Button>
         </div>
       </header>
+
+      <DateRangeFilter value={range} onChange={setRange} />
 
       <section className={styles.stats}>
         <Stat label="Income" amount={totals.income} accent="green" />
@@ -92,9 +103,9 @@ export function AccountsPage() {
         <p className={styles.empty}>No entries match the current filter.</p>
       ) : null}
 
-      {grouped.map(({ month, entries }) => (
-        <section key={month}>
-          <h2 className={styles.monthHeading}>{format(new Date(month + '-01'), 'MMMM yyyy')}</h2>
+      {grouped.map(({ day, entries }) => (
+        <section key={day}>
+          <h2 className={styles.monthHeading}>{format(new Date(day), 'EEE, d MMM yyyy')}</h2>
           <ul className={styles.entries}>
             {entries.map((r) => (
               <li key={r.id}>
@@ -104,14 +115,6 @@ export function AccountsPage() {
           </ul>
         </section>
       ))}
-
-      {hasMore ? (
-        <div className={styles.loadMore}>
-          <Button variant="ghost" onClick={loadOlder} disabled={loading}>
-            Load older months
-          </Button>
-        </div>
-      ) : null}
 
       <BottomSheet open={adding} onClose={() => setAdding(false)} title="Add ledger entry">
         <AddEntryForm onDone={() => setAdding(false)} />
@@ -172,24 +175,23 @@ function Row({ row }: { row: Account }) {
   );
 }
 
-interface MonthGroup {
-  month: string;
+interface DayGroup {
+  day: string;
   entries: Account[];
 }
 
-function groupByMonth(rows: Account[]): MonthGroup[] {
-  const byMonth = new Map<string, Account[]>();
+function groupByDate(rows: Account[]): DayGroup[] {
+  const byDay = new Map<string, Account[]>();
   for (const r of rows) {
-    const list = byMonth.get(r.businessMonth) ?? [];
+    const list = byDay.get(r.businessDate) ?? [];
     list.push(r);
-    byMonth.set(r.businessMonth, list);
+    byDay.set(r.businessDate, list);
   }
-  const groups: MonthGroup[] = [];
-  for (const [month, entries] of byMonth) {
-    entries.sort((a, b) => (a.businessDate < b.businessDate ? 1 : -1));
-    groups.push({ month, entries });
+  const groups: DayGroup[] = [];
+  for (const [day, entries] of byDay) {
+    groups.push({ day, entries });
   }
-  groups.sort((a, b) => (a.month < b.month ? 1 : -1));
+  groups.sort((a, b) => (a.day < b.day ? 1 : -1));
   return groups;
 }
 

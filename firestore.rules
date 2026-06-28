@@ -52,7 +52,11 @@ service cloud.firestore {
 
     match /public/floorStatus {
       allow read: if true;
-      allow write: if false;
+      // Staff clients maintain this doc by mirroring sessions/* + tableModes
+      // through a strict shape (no PII, just station status). Anonymous
+      // reads still don't get anything sensitive.
+      allow write: if isStaff()
+        && request.resource.data.keys().hasOnly(['updatedAt', 'tableMode', 'stations']);
     }
 
     match /sessions/{stationId} {

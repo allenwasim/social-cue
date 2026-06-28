@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, Input } from '@/components/ui';
 import { fmtCurrency } from '@/lib/billing';
 import type { PaymentMethod, Session } from '@/lib/schemas';
-import { buildWhatsAppReceipt, whatsAppUrl } from '@/lib/receipt';
+import { copyLogoToClipboard, openWhatsAppReceipt } from '@/lib/receipt';
 import styles from './CheckoutPanel.module.css';
 
 interface CheckoutPanelProps {
@@ -21,6 +21,7 @@ export function CheckoutPanel({ session, onResume, onCheckout, onCancel }: Check
   const [finalBill, setFinalBill] = useState(String(session.bill));
   const [remark, setRemark] = useState('');
   const [busy, setBusy] = useState<'resume' | 'checkout' | null>(null);
+  const [logoState, setLogoState] = useState<'idle' | 'copied' | 'error'>('idle');
 
   const parsedBill = Number(finalBill);
   const billValid = Number.isFinite(parsedBill) && parsedBill >= 0;
@@ -46,16 +47,25 @@ export function CheckoutPanel({ session, onResume, onCheckout, onCancel }: Check
 
   function sendOnWhatsApp() {
     if (!payment || !billValid) return;
-    const url = whatsAppUrl(
-      session.guestPhone,
-      buildWhatsAppReceipt({
-        session,
-        finalBill: parsedBill,
-        payment,
-        endTime: new Date(),
-      }),
-    );
-    window.open(url, '_blank', 'noopener');
+    openWhatsAppReceipt({
+      session,
+      finalBill: parsedBill,
+      payment,
+      endTime: new Date(),
+    });
+  }
+
+  async function copyLogo() {
+    setLogoState('idle');
+    try {
+      await copyLogoToClipboard();
+      setLogoState('copied');
+      setTimeout(() => setLogoState('idle'), 2000);
+    } catch (err) {
+      console.error(err);
+      setLogoState('error');
+      setTimeout(() => setLogoState('idle'), 2500);
+    }
   }
 
   return (
@@ -106,6 +116,17 @@ export function CheckoutPanel({ session, onResume, onCheckout, onCancel }: Check
         </Button>
         <Button variant="secondary" onClick={() => void resume()} disabled={busy !== null}>
           {busy === 'resume' ? 'Resuming…' : 'Continue session'}
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => void copyLogo()}
+          title="Copy the logo image to your clipboard so you can paste it into WhatsApp"
+        >
+          {logoState === 'copied'
+            ? 'Logo copied ✓'
+            : logoState === 'error'
+              ? 'Copy failed'
+              : 'Copy logo'}
         </Button>
         <Button variant="secondary" onClick={sendOnWhatsApp} disabled={!payment || !billValid}>
           WhatsApp

@@ -48,8 +48,14 @@
   padding: 0;
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
+}
+
+@media (min-width: 480px) {
+  .payment {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 .payment legend {
