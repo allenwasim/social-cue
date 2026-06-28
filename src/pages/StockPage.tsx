@@ -1,19 +1,35 @@
 import { useMemo, useRef, useState } from 'react';
-import { Button, BottomSheet, ConfirmDialog, Input, StampCard, StampPill } from '@/components/ui';
+import { format } from 'date-fns';
+import {
+  Button,
+  BottomSheet,
+  ConfirmDialog,
+  DateRangeFilter,
+  Input,
+  StampCard,
+  StampPill,
+} from '@/components/ui';
 import { useAuthContext } from '@/auth/useAuthContext';
 import { useStockItems } from '@/hooks/useStockItems';
+import { useDateRangeRows } from '@/hooks/useDateRangeRows';
 import { fmtCurrency, round2 } from '@/lib/billing';
 import { labelPayment } from '@/lib/payments';
+import { presetRange } from '@/lib/dateRange';
 import { fileToDownscaledDataUrl } from '@/lib/image';
 import {
   addStockType,
   deleteStockType,
-  restockItem,
+  restockMany,
   sellStockStandalone,
   updateStockType,
   type SaleLine,
 } from '@/lib/stockActions';
-import type { PaymentMethod, StockItem } from '@/lib/schemas';
+import {
+  stockMovementSchema,
+  type PaymentMethod,
+  type StockItem,
+  type StockMovement,
+} from '@/lib/schemas';
 import styles from './StockPage.module.css';
 
 const LOW_STOCK = 3;
@@ -25,9 +41,9 @@ export function StockPage() {
   const active = useMemo(() => items.filter((i) => !i.archived), [items]);
 
   const [selling, setSelling] = useState(false);
+  const [restocking, setRestocking] = useState(false);
   const [editing, setEditing] = useState<StockItem | null>(null);
   const [adding, setAdding] = useState(false);
-  const [restocking, setRestocking] = useState<StockItem | null>(null);
   const [pendingDelete, setPendingDelete] = useState<StockItem | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -60,6 +76,13 @@ export function StockPage() {
         <div className={styles.headerActions}>
           <Button
             variant="secondary"
+            onClick={() => setRestocking(true)}
+            disabled={active.length === 0}
+          >
+            Restock
+          </Button>
+          <Button
+            variant="secondary"
             onClick={() => setSelling(true)}
             disabled={active.length === 0}
           >
@@ -83,15 +106,20 @@ export function StockPage() {
             key={item.id}
             item={item}
             isAdmin={isAdmin}
-            onRestock={() => setRestocking(item)}
             onEdit={() => setEditing(item)}
             onDelete={() => setPendingDelete(item)}
           />
         ))}
       </div>
 
+      <StockHistory />
+
       <BottomSheet open={selling} onClose={() => setSelling(false)} title="Sell snacks">
         <SellSheet items={active} onDone={() => setSelling(false)} />
+      </BottomSheet>
+
+      <BottomSheet open={restocking} onClose={() => setRestocking(false)} title="Restock">
+        <RestockSheet items={active} onDone={() => setRestocking(false)} />
       </BottomSheet>
 
       <BottomSheet
@@ -109,14 +137,6 @@ export function StockPage() {
             setEditing(null);
           }}
         />
-      </BottomSheet>
-
-      <BottomSheet
-        open={restocking != null}
-        onClose={() => setRestocking(null)}
-        title={restocking ? `Restock · ${restocking.name}` : 'Restock'}
-      >
-        {restocking ? <RestockSheet item={restocking} onDone={() => setRestocking(null)} /> : null}
       </BottomSheet>
 
       <ConfirmDialog
@@ -141,23 +161,16 @@ export function StockPage() {
 interface ItemCardProps {
   item: StockItem;
   isAdmin: boolean;
-  onRestock: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-function ItemCard({ item, isAdmin, onRestock, onEdit, onDelete }: ItemCardProps) {
+function ItemCard({ item, isAdmin, onEdit, onDelete }: ItemCardProps) {
   const tone = item.quantity === 0 ? 'occupied' : item.quantity <= LOW_STOCK ? 'info' : 'available';
   return (
     <StampCard accent="paper" className={styles.card}>
       <div className={styles.cardTop}>
-        {item.image ? (
-          <img src={item.image} alt="" className={styles.thumb} />
-        ) : (
-          <div className={styles.thumbFallback} aria-hidden="true">
-            🍫
-          </div>
-        )}
+        <Thumb item={item} />
         <div className={styles.cardInfo}>
           <p className={styles.cardName}>{item.name}</p>
           <p className={styles.cardPrice}>
@@ -167,38 +180,47 @@ function ItemCard({ item, isAdmin, onRestock, onEdit, onDelete }: ItemCardProps)
         </div>
         <StampPill tone={tone}>{item.quantity === 0 ? 'Out' : `${item.quantity} left`}</StampPill>
       </div>
-      <div className={styles.cardActions}>
-        <Button size="sm" variant="secondary" onClick={onRestock}>
-          Restock
-        </Button>
-        {isAdmin ? (
-          <>
-            <Button size="sm" variant="ghost" onClick={onEdit}>
-              Edit
-            </Button>
-            <Button size="sm" variant="ghost" onClick={onDelete}>
-              Delete
-            </Button>
-          </>
-        ) : null}
-      </div>
+      {isAdmin ? (
+        <div className={styles.cardActions}>
+          <Button size="sm" variant="ghost" onClick={onEdit}>
+            Edit
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onDelete}>
+            Delete
+          </Button>
+        </div>
+      ) : null}
     </StampCard>
   );
 }
 
-function RestockSheet({ item, onDone }: { item: StockItem; onDone: () => void }) {
-  const [qty, setQty] = useState('');
+function Thumb({ item, size }: { item: StockItem; size?: 'sm' }) {
+  const cls = size === 'sm' ? styles.thumbSm : styles.thumb;
+  const fb = size === 'sm' ? styles.thumbFallbackSm : styles.thumbFallback;
+  return item.image ? (
+    <img src={item.image} alt="" className={cls} />
+  ) : (
+    <div className={fb} aria-hidden="true">
+      🍫
+    </div>
+  );
+}
+
+function RestockSheet({ items, onDone }: { items: StockItem[]; onDone: () => void }) {
+  const [qtys, setQtys] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const parsed = Number(qty);
-  const valid = Number.isInteger(parsed) && parsed > 0;
+
+  const lines = items
+    .map((item) => ({ item, qty: Number.parseInt(qtys[item.id] ?? '', 10) }))
+    .filter((l) => Number.isInteger(l.qty) && l.qty > 0);
 
   async function submit() {
-    if (!valid) return;
+    if (lines.length === 0) return;
     setBusy(true);
     setError(null);
     try {
-      await restockItem(item.id, parsed);
+      await restockMany(lines);
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not restock.');
@@ -209,16 +231,25 @@ function RestockSheet({ item, onDone }: { item: StockItem; onDone: () => void })
 
   return (
     <div className={styles.form}>
-      <p className={styles.formNote}>
-        On hand now: <strong>{item.quantity}</strong>
-      </p>
-      <Input
-        label="Add quantity"
-        value={qty}
-        inputMode="numeric"
-        onChange={(e) => setQty(e.target.value)}
-        error={qty !== '' && !valid ? 'Enter a whole number' : undefined}
-      />
+      <p className={styles.formNote}>Enter how many units to add to each snack.</p>
+      <ul className={styles.sellList}>
+        {items.map((item) => (
+          <li key={item.id} className={styles.sellRow}>
+            <Thumb item={item} size="sm" />
+            <span className={styles.sellName}>
+              {item.name}
+              <span className={styles.sellMeta}>{item.quantity} on hand</span>
+            </span>
+            <Input
+              inputMode="numeric"
+              placeholder="0"
+              value={qtys[item.id] ?? ''}
+              onChange={(e) => setQtys((p) => ({ ...p, [item.id]: e.target.value }))}
+              className={styles.qtyInput}
+            />
+          </li>
+        ))}
+      </ul>
       {error ? (
         <p className={styles.error} role="alert">
           {error}
@@ -228,8 +259,8 @@ function RestockSheet({ item, onDone }: { item: StockItem; onDone: () => void })
         <Button variant="ghost" onClick={onDone} disabled={busy}>
           Cancel
         </Button>
-        <Button onClick={() => void submit()} disabled={!valid || busy}>
-          {busy ? 'Saving…' : `Add ${valid ? parsed : ''}`}
+        <Button onClick={() => void submit()} disabled={lines.length === 0 || busy}>
+          {busy ? 'Saving…' : `Restock ${lines.length || ''}`}
         </Button>
       </div>
     </div>
@@ -282,6 +313,7 @@ function SellSheet({ items, onDone }: { items: StockItem[]; onDone: () => void }
           const qty = qtys[item.id] ?? 0;
           return (
             <li key={item.id} className={styles.sellRow}>
+              <Thumb item={item} size="sm" />
               <span className={styles.sellName}>
                 {item.name}
                 <span className={styles.sellMeta}>
@@ -353,6 +385,79 @@ function SellSheet({ items, onDone }: { items: StockItem[]; onDone: () => void }
       </div>
     </div>
   );
+}
+
+function StockHistory() {
+  const [range, setRange] = useState(() => presetRange('7d'));
+  const { rows, loading } = useDateRangeRows<StockMovement>({
+    collectionPath: 'stockMovements',
+    orderByField: 'createdAt',
+    orderByDir: 'desc',
+    parse: (id, data) => {
+      const parsed = stockMovementSchema.safeParse({ ...data, id });
+      return parsed.success ? parsed.data : undefined;
+    },
+    range,
+  });
+  const sales = useMemo(() => rows.filter((r) => r.type === 'sale'), [rows]);
+  const grouped = useMemo(() => groupByDay(sales), [sales]);
+
+  return (
+    <section className={styles.history}>
+      <h2 className={styles.historyHeading}>Sales history</h2>
+      <DateRangeFilter value={range} onChange={setRange} />
+      {!loading && sales.length === 0 ? (
+        <p className={styles.empty}>No snack sales in this range.</p>
+      ) : null}
+      {grouped.map(({ day, entries, total }) => (
+        <div key={day} className={styles.historyDay}>
+          <header className={styles.historyDayHeader}>
+            <h3>{format(new Date(day), 'EEE, d MMM yyyy')}</h3>
+            <span className={styles.historyDayTotal}>{fmtCurrency(total)}</span>
+          </header>
+          <ul className={styles.historyList}>
+            {entries.map((r) => (
+              <li key={r.id} className={styles.historyRow}>
+                <span className={styles.historyName}>
+                  {r.name}
+                  {r.qty > 1 ? <span className={styles.historyQty}> × {r.qty}</span> : null}
+                </span>
+                <StampPill tone={r.source === 'session' ? 'info' : 'neutral'}>
+                  {r.source === 'session' ? 'Session' : 'Counter'}
+                </StampPill>
+                <span className={styles.historyTime}>
+                  {format(r.createdAt.toDate(), 'h:mm a')}
+                  {r.payment ? ` · ${labelPayment(r.payment)}` : ''}
+                </span>
+                <span className={styles.historyAmount}>{fmtCurrency(r.amount ?? 0)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+interface DayGroup {
+  day: string;
+  entries: StockMovement[];
+  total: number;
+}
+
+function groupByDay(rows: StockMovement[]): DayGroup[] {
+  const byDay = new Map<string, StockMovement[]>();
+  for (const r of rows) {
+    const list = byDay.get(r.businessDate) ?? [];
+    list.push(r);
+    byDay.set(r.businessDate, list);
+  }
+  const groups: DayGroup[] = [];
+  for (const [day, entries] of byDay) {
+    groups.push({ day, entries, total: entries.reduce((a, r) => a + (r.amount ?? 0), 0) });
+  }
+  groups.sort((a, b) => (a.day < b.day ? 1 : -1));
+  return groups;
 }
 
 function StockTypeForm({ item, onDone }: { item: StockItem | null; onDone: () => void }) {

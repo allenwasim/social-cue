@@ -211,6 +211,8 @@ export const stockItemSchema = z.object({
   /** Free-text unit shown next to the count, e.g. "bottle", "500 ml". */
   unit: z.string().optional(),
   order: z.number().default(0),
+  /** Running tally of units sold; drives "most sold first" ordering. */
+  soldCount: z.number().nonnegative().default(0),
   archived: z.boolean().default(false),
   createdAt: timestamp,
 });

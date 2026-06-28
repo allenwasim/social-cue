@@ -18,16 +18,24 @@ export function useStockItems(): UseStockItemsResult {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    return onSnapshot(collection(db, 'stockItems'), (snap) => {
-      const next: StockItem[] = [];
-      snap.forEach((d) => {
-        const parsed = stockItemSchema.safeParse({ ...d.data(), id: d.id });
-        if (parsed.success) next.push(parsed.data);
-      });
-      next.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
-      setItems(next);
-      setLoading(false);
-    });
+    return onSnapshot(
+      collection(db, 'stockItems'),
+      (snap) => {
+        const next: StockItem[] = [];
+        snap.forEach((d) => {
+          const parsed = stockItemSchema.safeParse({ ...d.data(), id: d.id });
+          if (parsed.success) next.push(parsed.data);
+        });
+        next.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+        setItems(next);
+        setLoading(false);
+      },
+      // Don't hang the screen on a denied/failed read — surface it and stop.
+      (err) => {
+        console.error('stockItems subscription failed', err);
+        setLoading(false);
+      },
+    );
   }, []);
 
   return { items, loading };

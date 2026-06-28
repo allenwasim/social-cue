@@ -60,11 +60,25 @@
   flex-shrink: 0;
 }
 
-.thumbFallback {
+.thumbSm,
+.thumbFallbackSm {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.thumbFallback,
+.thumbFallbackSm {
   display: grid;
   place-items: center;
   font-size: 1.5rem;
   background: var(--color-paper-2);
+}
+
+.thumbFallbackSm {
+  font-size: 1.1rem;
 }
 
 .cardInfo {
@@ -240,4 +254,88 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
+}
+
+.qtyInput {
+  width: 84px;
+  flex-shrink: 0;
+}
+
+.qtyInput input {
+  text-align: center;
+}
+
+/* --- Sales history --- */
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.historyHeading {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+.historyDay {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.historyDayHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: var(--space-2);
+}
+
+.historyDayHeader h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+}
+
+.historyDayTotal {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.historyList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.historyRow {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-paper);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+}
+
+.historyName {
+  font-weight: 600;
+  min-width: 0;
+}
+
+.historyQty {
+  color: var(--color-ink-soft);
+  font-weight: 400;
+}
+
+.historyTime {
+  color: var(--color-ink-soft);
+}
+
+.historyAmount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
 }

@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  increment,
   runTransaction,
   serverTimestamp,
   updateDoc,
@@ -34,6 +35,7 @@ export async function addStockType(input: NewStockType): Promise<void> {
     ...(input.image ? { image: input.image } : {}),
     ...(input.unit?.trim() ? { unit: input.unit.trim() } : {}),
     order: input.order ?? Date.now(),
+    soldCount: 0,
     archived: false,
     createdAt: serverTimestamp(),
   });
@@ -72,6 +74,37 @@ export async function restockItem(id: string, qty: number): Promise<void> {
       businessDate: businessDate(now),
       businessMonth: businessMonth(now),
       createdAt: serverTimestamp(),
+    });
+  });
+}
+
+/**
+ * Staff: restock several snacks in one go. Each line adds to its on-hand count
+ * and banks its own restock movement, all in a single transaction.
+ */
+export async function restockMany(lines: { item: StockItem; qty: number }[]): Promise<void> {
+  const basket = lines.filter((l) => Number.isInteger(l.qty) && l.qty > 0);
+  if (basket.length === 0) throw new Error('Enter a quantity for at least one snack');
+  const now = new Date();
+  const businessDay = businessDate(now);
+  const businessMo = businessMonth(now);
+
+  await runTransaction(db, async (tx) => {
+    const snaps = await Promise.all(basket.map((l) => tx.get(doc(db, 'stockItems', l.item.id))));
+    basket.forEach((line, i) => {
+      const data = snaps[i]?.data() as StockItem | undefined;
+      if (!data) throw new Error(`${line.item.name} no longer exists`);
+      tx.update(doc(db, 'stockItems', line.item.id), { quantity: data.quantity + line.qty });
+      tx.set(doc(collection(db, 'stockMovements')), {
+        stockItemId: line.item.id,
+        name: data.name,
+        type: 'restock' as const,
+        qty: line.qty,
+        source: 'manual' as const,
+        businessDate: businessDay,
+        businessMonth: businessMo,
+        createdAt: serverTimestamp(),
+      });
     });
   });
 }
@@ -124,7 +157,7 @@ export async function sellStockStandalone({
     basket.forEach((line, i) => {
       const data = snaps[i]!.data() as StockItem;
       const ref = doc(db, 'stockItems', line.item.id);
-      tx.update(ref, { quantity: data.quantity - line.qty });
+      tx.update(ref, { quantity: data.quantity - line.qty, soldCount: increment(line.qty) });
       tx.set(doc(collection(db, 'stockMovements')), {
         stockItemId: line.item.id,
         name: data.name,

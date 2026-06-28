@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button, Input } from '@/components/ui';
 import { fmtCurrency } from '@/lib/billing';
 import type { ExtrasItem, StockItem } from '@/lib/schemas';
 import styles from './ExtrasPanel.module.css';
+
+/** Snacks shown before the "Show all" toggle expands the rest. */
+const PICKER_PREVIEW = 4;
 
 interface ExtrasPanelProps {
   items: ExtrasItem[];
@@ -25,6 +28,7 @@ export function ExtrasPanel({
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
 
   async function submit() {
     const parsedAmount = Number(amount);
@@ -48,37 +52,57 @@ export function ExtrasPanel({
     }
   }
 
-  const sellable = stockItems.filter((s) => !s.archived);
+  // Most-sold snacks surface first so the common picks are one tap away.
+  const sellable = useMemo(
+    () =>
+      stockItems
+        .filter((s) => !s.archived)
+        .sort((a, b) => (b.soldCount ?? 0) - (a.soldCount ?? 0) || a.name.localeCompare(b.name)),
+    [stockItems],
+  );
+  const shown = showAll ? sellable : sellable.slice(0, PICKER_PREVIEW);
 
   return (
     <section className={styles.panel}>
       <h3 className={styles.heading}>Extras</h3>
 
       {sellable.length > 0 ? (
-        <div className={styles.stockGrid}>
-          {sellable.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className={styles.stockChip}
-              onClick={() => void addStock(s)}
-              disabled={Boolean(disabled) || s.quantity === 0 || adding === s.id}
-              title={s.quantity === 0 ? 'Out of stock' : `Add ${s.name}`}
-            >
-              {s.image ? (
-                <img src={s.image} alt="" className={styles.stockThumb} />
-              ) : (
-                <span className={styles.stockThumbFallback} aria-hidden="true">
-                  🍫
+        <>
+          <div className={styles.stockGrid}>
+            {shown.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={styles.stockChip}
+                onClick={() => void addStock(s)}
+                disabled={Boolean(disabled) || s.quantity === 0 || adding === s.id}
+                title={s.quantity === 0 ? 'Out of stock' : `Add ${s.name}`}
+              >
+                {s.image ? (
+                  <img src={s.image} alt="" className={styles.stockThumb} />
+                ) : (
+                  <span className={styles.stockThumbFallback} aria-hidden="true">
+                    🍫
+                  </span>
+                )}
+                <span className={styles.stockName}>{s.name}</span>
+                <span className={styles.stockMeta}>
+                  {fmtCurrency(s.price)} · {s.quantity === 0 ? 'out' : `${s.quantity} left`}
                 </span>
-              )}
-              <span className={styles.stockName}>{s.name}</span>
-              <span className={styles.stockMeta}>
-                {fmtCurrency(s.price)} · {s.quantity === 0 ? 'out' : `${s.quantity} left`}
-              </span>
+              </button>
+            ))}
+          </div>
+          {sellable.length > PICKER_PREVIEW ? (
+            <button
+              type="button"
+              className={styles.showAll}
+              onClick={() => setShowAll((v) => !v)}
+              aria-expanded={showAll}
+            >
+              {showAll ? 'Show fewer' : `Show all snacks (${sellable.length})`}
             </button>
-          ))}
-        </div>
+          ) : null}
+        </>
       ) : null}
 
       {items.length === 0 ? (

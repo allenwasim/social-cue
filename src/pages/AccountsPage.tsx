@@ -23,7 +23,29 @@ import { updateAccountAmount } from '@/lib/sessionActions';
 import { EditAmountSheet } from '@/components/modals/EditAmountSheet';
 import styles from './AccountsPage.module.css';
 
-type Filter = 'all' | 'income' | 'expense';
+type Filter = 'all' | 'income' | 'expense' | 'session' | 'stock';
+
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'income', label: 'Income' },
+  { id: 'expense', label: 'Expense' },
+  { id: 'session', label: 'Sessions' },
+  { id: 'stock', label: 'Stock' },
+];
+
+function matchesFilter(row: Account, filter: Filter): boolean {
+  switch (filter) {
+    case 'all':
+      return true;
+    case 'income':
+    case 'expense':
+      return row.type === filter;
+    case 'session':
+      return row.type === 'income' && row.source === 'session';
+    case 'stock':
+      return row.type === 'income' && row.source === 'stock';
+  }
+}
 
 export function AccountsPage() {
   const [range, setRange] = useState(() => presetRange('30d'));
@@ -46,17 +68,16 @@ export function AccountsPage() {
     range,
   });
 
-  const filtered = useMemo(
-    () => (filter === 'all' ? rows : rows.filter((r) => r.type === filter)),
-    [rows, filter],
-  );
+  const filtered = useMemo(() => rows.filter((r) => matchesFilter(r, filter)), [rows, filter]);
 
+  // Stats follow the active filter so "Sessions" / "Stock" surface that
+  // slice's revenue (and its cash/online split) directly.
   const totals = useMemo(() => {
     let income = 0;
     let expense = 0;
     let cash = 0;
     let online = 0;
-    for (const r of rows) {
+    for (const r of filtered) {
       if (r.type === 'income') {
         income += r.amount;
         // Cash-in-hand reconciliation: only income brings money in.
@@ -79,7 +100,7 @@ export function AccountsPage() {
       cash: round2(cash),
       online: round2(online),
     };
-  }, [rows]);
+  }, [filtered]);
 
   const grouped = useMemo(() => groupByDate(filtered), [filtered]);
 
@@ -124,16 +145,16 @@ export function AccountsPage() {
       </section>
 
       <div className={styles.filterRow} role="tablist" aria-label="Filter">
-        {(['all', 'income', 'expense'] as const).map((f) => (
+        {FILTERS.map((f) => (
           <button
-            key={f}
+            key={f.id}
             type="button"
             role="tab"
-            aria-selected={filter === f}
-            className={`${styles.filterBtn} ${filter === f ? styles.filterBtnActive : ''}`}
-            onClick={() => setFilter(f)}
+            aria-selected={filter === f.id}
+            className={`${styles.filterBtn} ${filter === f.id ? styles.filterBtnActive : ''}`}
+            onClick={() => setFilter(f.id)}
           >
-            {f === 'all' ? 'All' : f === 'income' ? 'Income' : 'Expense'}
+            {f.label}
           </button>
         ))}
       </div>

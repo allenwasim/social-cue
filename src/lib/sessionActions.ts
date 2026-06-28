@@ -3,6 +3,7 @@ import {
   deleteField,
   doc,
   getDocs,
+  increment,
   query,
   runTransaction,
   serverTimestamp,
@@ -328,13 +329,16 @@ export async function checkoutSession({
     // Record each snack drawn from stock as a sale movement (inventory was
     // already decremented when it was added to the session). This is what the
     // stock analytics read; the bill itself stays the single accounts row.
+    const soldByItem = new Map<string, number>();
     for (const item of data.extrasItems) {
       if (!item.stockItemId) continue;
+      const qty = item.qty ?? 1;
+      soldByItem.set(item.stockItemId, (soldByItem.get(item.stockItemId) ?? 0) + qty);
       tx.set(doc(collection(db, 'stockMovements')), {
         stockItemId: item.stockItemId,
         name: item.name,
         type: 'sale' as const,
-        qty: item.qty ?? 1,
+        qty,
         ...(item.unitPrice != null ? { unitPrice: item.unitPrice } : {}),
         amount: item.amount,
         source: 'session' as const,
@@ -343,6 +347,10 @@ export async function checkoutSession({
         businessMonth: businessMo,
         createdAt: serverTimestamp(),
       });
+    }
+    // Popularity tally for "most sold first" ordering — one update per snack.
+    for (const [stockItemId, qty] of soldByItem) {
+      tx.update(doc(db, 'stockItems', stockItemId), { soldCount: increment(qty) });
     }
 
     tx.set(logRef, logPayload);
