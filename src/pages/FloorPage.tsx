@@ -1,5 +1,6 @@
 import { FloorPlan } from '@/components/floor';
 import { TableModeSwitch } from '@/components/floor/TableModeSwitch';
+import { ShopToggle } from '@/components/floor/ShopToggle';
 import { usePricing } from '@/hooks/usePricing';
 import { useSessions } from '@/hooks/useSessions';
 import { useTableMode } from '@/hooks/useTableMode';
@@ -20,7 +21,10 @@ export function FloorPage() {
           <h1 className={styles.heading}>Floor</h1>
           <p className={styles.lede}>Tap any station to start, manage, or close a session.</p>
         </div>
-        <TableModeSwitch sessions={sessions} />
+        <div className={styles.controls}>
+          <ShopToggle />
+          <TableModeSwitch sessions={sessions} />
+        </div>
       </header>
 
       {error ? <p className={styles.error}>{describeFirestoreError(error)}</p> : null}

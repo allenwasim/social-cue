@@ -35,12 +35,6 @@
   background: var(--color-paper-2);
 }
 
-@media (min-width: 1024px) {
-  .menu {
-    display: none;
-  }
-}
-
 .date {
   font-size: var(--fs-sm);
   color: var(--color-ink-soft);
@@ -102,7 +96,7 @@
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
   .menu {
     display: none;
   }

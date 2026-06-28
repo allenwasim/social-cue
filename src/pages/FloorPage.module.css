@@ -31,6 +31,13 @@
   border: 1px solid color-mix(in srgb, var(--color-stamp-red) 30%, transparent);
 }
 
+.controls {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+
 /* Tablet + desktop: lock the page to the visible viewport so the floor grid
    resizes to fit instead of pushing content below the fold. */
 @media (min-width: 768px) {

@@ -43,7 +43,7 @@
   display: none;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
   .frame {
     display: block;
     position: absolute;
@@ -150,7 +150,7 @@
    session details over it in a translucent dark panel anchored to the
    bottom of the card. Title + status pill float at the top with just a
    text shadow so they sit "in" the image, not on a chip. */
-@media (max-width: 1023px) {
+@media (max-width: 1279px) {
   /* Layout: title overlaid on the image at the top, a solid theme-colored
      "name plate" strip across the very bottom of the card with guest /
      time / bill on one line. */
@@ -240,8 +240,8 @@
   }
 }
 
-/* On desktop the cards are large enough to show vertical orientation SVGs
-   for pool / PS4. On mobile we keep the horizontal SVG variants. */
+/* Tablet landscape + desktop: cells become portrait, so swap to the
+   vertical SVG variant for pool and PS4. */
 @media (min-width: 1024px) {
   .svgVertical {
     display: block;
@@ -249,7 +249,10 @@
   .svgHorizontal {
     display: none;
   }
+}
 
+/* Real desktop only — bigger type for the floating overlay body. */
+@media (min-width: 1280px) {
   .title {
     font-size: var(--fs-md);
   }

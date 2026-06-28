@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { StampCard, StampPill } from '@/components/ui';
 import { BoardTableSvg, PoolTableSvg, Ps4RoomSvg, SplittableBoardSvg } from './svg';
+import { fmtDuration } from '@/lib/billing';
 import type { StationDef } from '@/lib/stations';
 import type { PublicStationStatus } from '@/lib/schemas';
 import stationStyles from './StationCard.module.css';
@@ -11,11 +12,14 @@ interface PublicStationCardProps {
   className?: string | undefined;
   /** Force a specific SVG (used for the merged full-board card). */
   variant?: 'auto' | 'full-board';
+  /** Epoch ms the occupant started; renders a live "for HH:MM" when present. */
+  sinceMs?: number | undefined;
+  nowMs?: number | undefined;
 }
 
 const LABEL: Record<PublicStationStatus, string> = {
   available: 'Available',
-  occupied: 'Booked',
+  occupied: 'Occupied',
   billing: 'Billing',
 };
 
@@ -30,8 +34,14 @@ export function PublicStationCard({
   status,
   className,
   variant = 'auto',
+  sinceMs,
+  nowMs,
 }: PublicStationCardProps) {
   const inUse = status !== 'available';
+  const elapsedLabel =
+    status === 'occupied' && sinceMs != null && nowMs != null
+      ? fmtDuration(Math.max(0, Math.floor((nowMs - sinceMs) / 1000)))
+      : null;
   const accent =
     status === 'occupied'
       ? 'red'
@@ -53,7 +63,9 @@ export function PublicStationCard({
         <div className={stationStyles.body}>
           <div className={stationStyles.headerRow}>
             <span className={stationStyles.title}>{station.label}</span>
-            <StampPill tone={PILL_TONE[status]}>{LABEL[status]}</StampPill>
+            <StampPill tone={PILL_TONE[status]}>
+              {elapsedLabel ? `${LABEL[status]} · ${elapsedLabel}` : LABEL[status]}
+            </StampPill>
           </div>
         </div>
       </div>

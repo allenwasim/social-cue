@@ -74,7 +74,7 @@
   pointer-events: auto;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
   .sidebar {
     position: sticky;
     top: 0;

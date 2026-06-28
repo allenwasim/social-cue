@@ -5,8 +5,12 @@
   color: var(--color-ink);
 }
 
-.stamps {
+.mark {
   flex-shrink: 0;
+  width: var(--logo-size);
+  height: var(--logo-size);
+  object-fit: contain;
+  border-radius: calc(var(--logo-size) * 0.16);
 }
 
 .wordmark {

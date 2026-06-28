@@ -40,7 +40,7 @@
   display: none;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
   .frame {
     display: block;
     position: absolute;
@@ -127,7 +127,7 @@
   font-size: 0.72rem;
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 1279px) {
   .body {
     inset: 0;
     padding: 0;
@@ -218,7 +218,9 @@
   .svgHorizontal {
     display: none;
   }
+}
 
+@media (min-width: 1280px) {
   .title {
     font-size: var(--fs-md);
   }

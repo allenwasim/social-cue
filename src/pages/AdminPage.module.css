@@ -140,3 +140,112 @@
   font-size: var(--fs-sm);
   margin: 0 0 var(--space-3);
 }
+
+.gamesHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+@media (min-width: 600px) {
+  .gamesHead {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+}
+
+.gamesHeadActions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.gameList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.gameRow {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  border: var(--border-card);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+}
+
+@media (min-width: 600px) {
+  .gameRow {
+    grid-template-columns: 64px 1fr auto;
+  }
+}
+
+.gameThumbWrap {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--color-paper-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (min-width: 600px) {
+  .gameThumbWrap {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+.gameThumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gameThumbEmpty {
+  font-size: var(--fs-xs);
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.gameInfo {
+  min-width: 0;
+}
+
+.gameName {
+  margin: 0;
+  font-weight: 600;
+}
+
+.gameDesc {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--color-ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gameActions {
+  display: flex;
+  gap: var(--space-2);
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+
+@media (min-width: 600px) {
+  .gameActions {
+    grid-column: auto;
+  }
+}

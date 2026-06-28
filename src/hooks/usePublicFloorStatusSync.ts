@@ -30,6 +30,7 @@ const DEBOUNCE_MS = 400;
 export function usePublicFloorStatusSync(enabled: boolean): void {
   const sessionsRef = useRef<DocumentData[]>([]);
   const tableModeRef = useRef<TableMode>('split');
+  const shopOpenRef = useRef<boolean>(true);
   const flushTimer = useRef<number | null>(null);
   const lastWrittenJson = useRef<string>('');
 
@@ -40,7 +41,12 @@ export function usePublicFloorStatusSync(enabled: boolean): void {
       if (flushTimer.current != null) window.clearTimeout(flushTimer.current);
       flushTimer.current = window.setTimeout(() => {
         flushTimer.current = null;
-        void publish(sessionsRef.current, tableModeRef.current, lastWrittenJson);
+        void publish(
+          sessionsRef.current,
+          tableModeRef.current,
+          shopOpenRef.current,
+          lastWrittenJson,
+        );
       }, DEBOUNCE_MS);
     };
 
@@ -56,9 +62,15 @@ export function usePublicFloorStatusSync(enabled: boolean): void {
       schedule();
     });
 
+    const unsubShop = onSnapshot(doc(db, 'settings/shopStatus'), (snap) => {
+      shopOpenRef.current = snap.data()?.open !== false;
+      schedule();
+    });
+
     return () => {
       unsubSessions();
       unsubMode();
+      unsubShop();
       if (flushTimer.current != null) {
         window.clearTimeout(flushTimer.current);
         flushTimer.current = null;
@@ -70,24 +82,32 @@ export function usePublicFloorStatusSync(enabled: boolean): void {
 async function publish(
   sessions: DocumentData[],
   tableMode: TableMode,
+  shopOpen: boolean,
   lastWrittenJson: { current: string },
 ): Promise<void> {
   const statusById = new Map<string, PublicStationStatus>();
+  const sinceById = new Map<string, number>();
   for (const s of sessions) {
     const id = s.id as string;
     const status = s.status as string | undefined;
-    if (status === 'active') statusById.set(id, 'occupied');
-    else if (status === 'stopped') statusById.set(id, 'billing');
+    if (status === 'active') {
+      statusById.set(id, 'occupied');
+      const start = s.startTime as { toMillis?: () => number } | undefined;
+      if (start?.toMillis) sinceById.set(id, start.toMillis());
+    } else if (status === 'stopped') {
+      statusById.set(id, 'billing');
+    }
   }
 
   const stations = STATION_IDS.map((id) => {
     const status: PublicStationStatus = statusById.get(id) ?? 'available';
-    return { id, status };
+    const since = sinceById.get(id);
+    return since != null ? { id, status, sinceMs: since } : { id, status };
   });
 
   // Skip the write if nothing has actually changed (avoids burning quota
   // on idle re-renders from the underlying listeners).
-  const fingerprint = JSON.stringify({ tableMode, stations });
+  const fingerprint = JSON.stringify({ tableMode, shopOpen, stations });
   if (fingerprint === lastWrittenJson.current) return;
   lastWrittenJson.current = fingerprint;
 
@@ -95,6 +115,7 @@ async function publish(
     await setDoc(doc(db, 'public/floorStatus'), {
       updatedAt: serverTimestamp(),
       tableMode,
+      shopOpen,
       stations,
     });
   } catch (err) {

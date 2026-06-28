@@ -1,18 +1,28 @@
 import { useMemo, useState } from 'react';
-import { Button, Input, StampCard } from '@/components/ui';
+import { Button, ConfirmDialog, Input, StampCard } from '@/components/ui';
 import { AddGuestForm } from '@/components/modals/AddGuestForm';
 import { BottomSheet } from '@/components/ui';
 import { useAuthContext } from '@/auth/useAuthContext';
 import { useGuests } from '@/hooks/useGuests';
+import { useSessions } from '@/hooks/useSessions';
+import { dialNumber, downloadAllVCards } from '@/lib/vcard';
 import type { Guest } from '@/lib/schemas';
 import styles from './GuestsPage.module.css';
 
 export function GuestsPage() {
   const { guests, loading, addGuest, deleteGuest } = useGuests();
+  const { sessions } = useSessions();
   const auth = useAuthContext();
   const isAdmin = auth.status.state === 'authed' && auth.status.user.role === 'admin';
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Guest | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const activeGuestIds = useMemo(
+    () => new Set([...sessions.values()].map((s) => s.guestId)),
+    [sessions],
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -21,6 +31,19 @@ export function GuestsPage() {
       (g) => g.name.toLowerCase().includes(q) || g.phone.toLowerCase().includes(q),
     );
   }, [guests, search]);
+
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await deleteGuest(pendingDelete.id);
+      setPendingDelete(null);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  const hasActive = pendingDelete ? activeGuestIds.has(pendingDelete.id) : false;
 
   return (
     <div className={styles.page}>
@@ -31,7 +54,17 @@ export function GuestsPage() {
             {loading ? 'Loading…' : `${guests.length} guest${guests.length === 1 ? '' : 's'}.`}
           </p>
         </div>
-        <Button onClick={() => setAdding(true)}>Add guest</Button>
+        <div className={styles.headerActions}>
+          <Button
+            variant="secondary"
+            onClick={() => downloadAllVCards(guests)}
+            disabled={guests.length === 0}
+            title="Download a .vcf containing every guest — open it to import them all into your phone Contacts."
+          >
+            Save all to contacts
+          </Button>
+          <Button onClick={() => setAdding(true)}>Add guest</Button>
+        </div>
       </header>
 
       <Input
@@ -49,7 +82,7 @@ export function GuestsPage() {
         ) : null}
         {filtered.map((g) => (
           <li key={g.id}>
-            <GuestRow guest={g} canDelete={isAdmin} onDelete={() => void deleteGuest(g.id)} />
+            <GuestRow guest={g} canDelete={isAdmin} onDelete={() => setPendingDelete(g)} />
           </li>
         ))}
       </ul>
@@ -61,6 +94,27 @@ export function GuestsPage() {
           onAdded={() => setAdding(false)}
         />
       </BottomSheet>
+
+      <ConfirmDialog
+        open={pendingDelete != null}
+        title={pendingDelete ? `Delete ${pendingDelete.name}?` : ''}
+        body={
+          <>
+            Only this contact will be removed. Past <strong>session log</strong> and{' '}
+            <strong>accounts</strong> rows already store the guest&apos;s name and stay intact for
+            reporting.
+          </>
+        }
+        disabled={hasActive}
+        disabledReason={
+          hasActive
+            ? 'This guest has an active session. Stop the session before deleting.'
+            : undefined
+        }
+        busy={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }
@@ -72,8 +126,6 @@ interface GuestRowProps {
 }
 
 function GuestRow({ guest, canDelete, onDelete }: GuestRowProps) {
-  const [confirming, setConfirming] = useState(false);
-
   return (
     <StampCard accent="paper" padded={false} className={styles.row}>
       <div className={styles.rowBody}>
@@ -82,22 +134,21 @@ function GuestRow({ guest, canDelete, onDelete }: GuestRowProps) {
           {guest.email ? <p className={styles.email}>{guest.email}</p> : null}
         </div>
         <p className={styles.phone}>{guest.phone}</p>
-        {canDelete ? (
-          confirming ? (
-            <div className={styles.confirm}>
-              <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
-                Cancel
-              </Button>
-              <Button size="sm" variant="danger" onClick={onDelete}>
-                Delete
-              </Button>
-            </div>
-          ) : (
-            <Button size="sm" variant="ghost" onClick={() => setConfirming(true)}>
+        <div className={styles.actions}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => dialNumber(guest.phone)}
+            title="Opens your phone dialer — long-press the number there to save to contacts"
+          >
+            Call
+          </Button>
+          {canDelete ? (
+            <Button size="sm" variant="ghost" onClick={onDelete}>
               Delete
             </Button>
-          )
-        ) : null}
+          ) : null}
+        </div>
       </div>
     </StampCard>
   );
