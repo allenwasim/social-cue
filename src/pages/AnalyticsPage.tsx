@@ -1,10 +1,16 @@
 import { useMemo, useState } from 'react';
 import { DateRangeFilter, StampCard } from '@/components/ui';
 import { useDateRangeRows } from '@/hooks/useDateRangeRows';
-import { summarize } from '@/lib/analytics';
+import { summarize, summarizeStock } from '@/lib/analytics';
 import { fmtCurrency, fmtDuration } from '@/lib/billing';
 import { presetRange } from '@/lib/dateRange';
-import { sessionLogSchema, type SessionLog, type StationType } from '@/lib/schemas';
+import {
+  sessionLogSchema,
+  stockMovementSchema,
+  type SessionLog,
+  type StationType,
+  type StockMovement,
+} from '@/lib/schemas';
 import styles from './AnalyticsPage.module.css';
 
 export function AnalyticsPage() {
@@ -20,6 +26,18 @@ export function AnalyticsPage() {
     range,
   });
   const summary = useMemo(() => summarize(rows), [rows]);
+
+  const { rows: movements } = useDateRangeRows<StockMovement>({
+    collectionPath: 'stockMovements',
+    orderByField: 'createdAt',
+    orderByDir: 'desc',
+    parse: (id, data) => {
+      const parsed = stockMovementSchema.safeParse({ ...data, id });
+      return parsed.success ? parsed.data : undefined;
+    },
+    range,
+  });
+  const stock = useMemo(() => summarizeStock(movements), [movements]);
 
   return (
     <div className={styles.page}>
@@ -58,6 +76,7 @@ export function AnalyticsPage() {
 
         <StampCard accent="purple">
           <h2 className={styles.cardHeading}>Payment mix</h2>
+          <p className={styles.cardNote}>Money collected by method (mixed bills split in).</p>
           <ul className={styles.kv}>
             {(['cash', 'card', 'online'] as const).map((p) => (
               <li key={p}>
@@ -68,6 +87,14 @@ export function AnalyticsPage() {
                 </span>
               </li>
             ))}
+            {summary.mixedCount > 0 ? (
+              <li>
+                <span>Mixed bills</span>
+                <span className={styles.numeric}>
+                  <em className={styles.muted}>{summary.mixedCount} split</em>
+                </span>
+              </li>
+            ) : null}
           </ul>
         </StampCard>
 
@@ -93,6 +120,43 @@ export function AnalyticsPage() {
         <StampCard accent="paper" className={styles.wide}>
           <h2 className={styles.cardHeading}>Revenue by weekday</h2>
           <WeekdayChart byWeekday={summary.byWeekday} />
+        </StampCard>
+
+        <StampCard accent="green" className={styles.wide}>
+          <h2 className={styles.cardHeading}>Snack sales</h2>
+          {stock.unitsSold === 0 ? (
+            <p className={styles.empty}>No snacks sold in this range.</p>
+          ) : (
+            <>
+              <ul className={styles.kv}>
+                <li>
+                  <span>Revenue</span>
+                  <span className={styles.numeric}>{fmtCurrency(stock.totalRevenue)}</span>
+                </li>
+                <li>
+                  <span>Units sold</span>
+                  <span className={styles.numeric}>{stock.unitsSold}</span>
+                </li>
+                <li>
+                  <span>In sessions · counter</span>
+                  <span className={styles.numeric}>
+                    {fmtCurrency(stock.bySource.session)} · {fmtCurrency(stock.bySource.standalone)}
+                  </span>
+                </li>
+              </ul>
+              <p className={styles.cardNote}>Top sellers</p>
+              <ul className={styles.kv}>
+                {stock.byItem.slice(0, 5).map((it) => (
+                  <li key={it.name}>
+                    <span>{it.name}</span>
+                    <span className={styles.numeric}>
+                      {fmtCurrency(it.revenue)} <em className={styles.muted}>· {it.units}</em>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </StampCard>
 
         <StampCard accent="yellow" className={styles.wide}>

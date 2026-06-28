@@ -16,6 +16,7 @@ interface DateRangeFilterProps {
 }
 
 const CHIPS: { id: RangePreset; label: string }[] = [
+  { id: 'today', label: 'Today' },
   { id: '7d', label: '7 days' },
   { id: '30d', label: '30 days' },
   { id: 'custom', label: 'Custom' },

@@ -1,7 +1,7 @@
 import { startOfDay, endOfDay, subDays, format } from 'date-fns';
 import { businessMonth } from './businessDay';
 
-export type RangePreset = '7d' | '30d' | 'custom';
+export type RangePreset = 'today' | '7d' | '30d' | 'custom';
 
 export interface DateRange {
   preset: RangePreset;
@@ -9,9 +9,9 @@ export interface DateRange {
   to: Date;
 }
 
-export function presetRange(preset: '7d' | '30d', now: Date = new Date()): DateRange {
+export function presetRange(preset: 'today' | '7d' | '30d', now: Date = new Date()): DateRange {
   const to = endOfDay(now);
-  const days = preset === '7d' ? 7 : 30;
+  const days = preset === 'today' ? 1 : preset === '7d' ? 7 : 30;
   const from = startOfDay(subDays(now, days - 1));
   return { preset, from, to };
 }

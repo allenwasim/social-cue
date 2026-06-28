@@ -3,18 +3,22 @@ import { BottomSheet } from '@/components/ui';
 import { useGuests } from '@/hooks/useGuests';
 import { usePricing } from '@/hooks/usePricing';
 import { useSessionDoc } from '@/hooks/useSessionDoc';
+import { useSessions } from '@/hooks/useSessions';
+import { useStockItems } from '@/hooks/useStockItems';
 import { useTableMode } from '@/hooks/useTableMode';
 import { useUIStore } from '@/store/useUIStore';
-import { getStation, type StationDef } from '@/lib/stations';
+import { getStation, visibleStations, type StationDef } from '@/lib/stations';
 import {
   addExtra,
   checkoutSession,
+  moveSession,
   removeExtra,
   resumeSession,
   startSession,
   stopSession,
 } from '@/lib/sessionActions';
-import type { Guest, Pricing, Session, TableMode } from '@/lib/schemas';
+import { addStockExtra } from '@/lib/stockActions';
+import type { Guest, Pricing, Session, StockItem, TableMode } from '@/lib/schemas';
 import { describeFirestoreError } from '@/lib/firestoreErrors';
 import { GuestPicker } from './GuestPicker';
 import { AddGuestForm } from './AddGuestForm';
@@ -23,15 +27,24 @@ import { CheckoutPanel } from './CheckoutPanel';
 
 export function SessionModal() {
   const activeStationId = useUIStore((s) => s.activeStationId);
+  const openStation = useUIStore((s) => s.openStation);
   const close = useUIStore((s) => s.closeStation);
   const { session } = useSessionDoc(activeStationId);
+  const { sessions } = useSessions();
   const pricing = usePricing();
   const { mode } = useTableMode();
   const guestsHook = useGuests();
+  const { items: stockItems } = useStockItems();
 
   if (!activeStationId) return null;
   const station = getStation(activeStationId);
   if (!station) return null;
+
+  // Idle stations the current session can be moved to, respecting the large
+  // board's split/full mode so we never offer a hidden half.
+  const moveTargets = visibleStations(mode).filter(
+    (s) => s.id !== activeStationId && !sessions.has(s.id),
+  );
 
   return (
     <SessionModalBody
@@ -40,7 +53,10 @@ export function SessionModal() {
       pricing={pricing}
       tableMode={mode}
       guests={guestsHook.guests}
+      moveTargets={moveTargets}
+      stockItems={stockItems}
       addGuest={guestsHook.addGuest}
+      onMoved={openStation}
       onClose={close}
     />
   );
@@ -52,7 +68,10 @@ interface SessionModalBodyProps {
   pricing: Pricing;
   tableMode: TableMode;
   guests: Guest[];
+  moveTargets: StationDef[];
+  stockItems: StockItem[];
   addGuest: (input: { name: string; phone: string; email?: string }) => Promise<Guest>;
+  onMoved: (stationId: string) => void;
   onClose: () => void;
 }
 
@@ -62,7 +81,10 @@ function SessionModalBody({
   pricing,
   tableMode,
   guests,
+  moveTargets,
+  stockItems,
   addGuest,
+  onMoved,
   onClose,
 }: SessionModalBodyProps) {
   const [addingNew, setAddingNew] = useState<{ name: string; phone: string } | null>(null);
@@ -120,19 +142,28 @@ function SessionModalBody({
       ) : session.status === 'active' ? (
         <ActiveSessionPanel
           session={session}
+          moveTargets={moveTargets}
+          stockItems={stockItems}
           onAddExtra={(item) => addExtra(station.id, item)}
+          onAddStock={(item) => addStockExtra(station.id, item)}
           onRemoveExtra={(id) => removeExtra(station.id, id)}
           onStop={() => stopSession({ stationId: station.id })}
+          onMove={async (toStationId) => {
+            await moveSession({ fromStationId: station.id, toStationId, pricing });
+            onMoved(toStationId);
+          }}
         />
       ) : (
         <CheckoutPanel
           session={session}
           onResume={() => resumeSession(station.id)}
-          onCheckout={async ({ payment, finalBill, remark }) => {
+          onCheckout={async ({ payment, finalBill, cashAmount, onlineAmount, remark }) => {
             await checkoutSession({
               stationId: station.id,
               payment,
               finalBill,
+              ...(cashAmount != null ? { cashAmount } : {}),
+              ...(onlineAmount != null ? { onlineAmount } : {}),
               remark,
               ...(station.isLarge ? { tableMode } : {}),
             });

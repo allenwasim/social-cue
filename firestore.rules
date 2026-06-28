@@ -56,7 +56,7 @@ service cloud.firestore {
       // through a strict shape (no PII, just station status). Anonymous
       // reads still don't get anything sensitive.
       allow write: if isStaff()
-        && request.resource.data.keys().hasOnly(['updatedAt', 'tableMode', 'stations']);
+        && request.resource.data.keys().hasOnly(['updatedAt', 'tableMode', 'stations', 'shopOpen']);
     }
 
     match /sessions/{stationId} {
@@ -71,19 +71,41 @@ service cloud.firestore {
     match /sessionLog/{entryId} {
       allow read: if isStaff();
       allow create: if isStaff();
-      allow update: if isStaff()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remark']);
+      // Staff may amend the free-text remark; admins may also correct the
+      // final bill (the client keeps the linked accounts row in sync).
+      allow update: if (isStaff()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remark']))
+        || (isAdmin()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bill', 'remark']));
       allow delete: if isAdmin();
     }
 
     match /accounts/{entryId} {
       allow read: if isAdmin();
-      allow create: if isStaff() && request.resource.data.source == 'session';
+      // Staff write the income rows for session checkouts and counter snack
+      // sales; everything else (manual entries, edits, deletes) is admin-only.
+      allow create: if isStaff()
+        && (request.resource.data.source == 'session' || request.resource.data.source == 'stock');
       allow create, delete: if isAdmin();
       allow update: if isAdmin()
         || (isStaff()
             && resource.data.source == 'session'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remark']));
+    }
+
+    // Snack catalogue: admins define types & prices; staff restock and sell,
+    // which only ever changes the on-hand quantity.
+    match /stockItems/{itemId} {
+      allow read: if isStaff();
+      allow create, delete: if isAdmin();
+      allow update: if isStaff();
+    }
+
+    // Immutable stock ledger (restocks + sales). Staff append; admins prune.
+    match /stockMovements/{moveId} {
+      allow read: if isStaff();
+      allow create: if isStaff();
+      allow delete: if isAdmin();
     }
 
     match /settings/pricing {
@@ -96,8 +118,21 @@ service cloud.firestore {
       allow write: if isStaff() && tableModeFlipAllowed();
     }
 
+    match /settings/shopStatus {
+      allow read: if isStaff();
+      allow write: if isStaff()
+        && request.resource.data.keys().hasOnly(['open'])
+        && request.resource.data.open is bool;
+    }
+
     match /settings/whitelist {
       allow read, write: if isAdmin();
+    }
+
+    // Public game descriptions shown on the status page; admins curate them.
+    match /games/{gameId} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     match /users/{uid} {

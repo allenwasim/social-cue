@@ -14,7 +14,9 @@ const NAV: NavItem[] = [
   { to: '/', label: 'Floor', icon: <IconFloor /> },
   { to: '/guests', label: 'Guests', icon: <IconGuests /> },
   { to: '/session-log', label: 'Session log', icon: <IconLog /> },
+  { to: '/stock', label: 'Stock', icon: <IconStock /> },
   { to: '/pricing', label: 'Pricing', icon: <IconPricing /> },
+  { to: '/games', label: 'Games', icon: <IconGames />, adminOnly: true },
   { to: '/accounts', label: 'Accounts', icon: <IconAccounts />, adminOnly: true },
   { to: '/analytics', label: 'Analytics', icon: <IconAnalytics />, adminOnly: true },
   { to: '/dashboard', label: 'Dashboard', icon: <IconDashboard />, adminOnly: true },
@@ -104,6 +106,21 @@ function IconLog() {
     </svg>
   );
 }
+function IconStock() {
+  return (
+    <svg
+      width={20}
+      height={20}
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+    >
+      <path d="M3 6 L10 3 L17 6 V14 L10 17 L3 14 Z" />
+      <path d="M3 6 L10 9 L17 6 M10 9 V17" />
+    </svg>
+  );
+}
 function IconPricing() {
   return (
     <svg
@@ -116,6 +133,22 @@ function IconPricing() {
     >
       <path d="M4 10 L10 4 L17 4 L17 11 L11 17 Z" />
       <circle cx={14} cy={7} r={1} fill="currentColor" />
+    </svg>
+  );
+}
+function IconGames() {
+  return (
+    <svg
+      width={20}
+      height={20}
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+    >
+      <rect x={3} y={6} width={14} height={10} rx={2} />
+      <circle cx={7} cy={11} r={1.2} fill="currentColor" />
+      <path d="M13 9.5 V12.5 M11.5 11 H14.5" />
     </svg>
   );
 }

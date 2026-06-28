@@ -1,17 +1,24 @@
 import { useMemo, useState } from 'react';
 import { format } from 'date-fns';
-import { Button, DateRangeFilter, StampCard, StampPill } from '@/components/ui';
+import { Button, ConfirmDialog, DateRangeFilter, StampCard, StampPill } from '@/components/ui';
+import { useAuthContext } from '@/auth/useAuthContext';
 import { useDateRangeRows } from '@/hooks/useDateRangeRows';
 import { downloadXlsx } from '@/lib/exportXlsx';
 import { fmtCurrency, fmtDuration } from '@/lib/billing';
 import { requireStation } from '@/lib/stations';
 import { presetRange } from '@/lib/dateRange';
-import { copyLogoToClipboard, openWhatsAppReceipt } from '@/lib/receipt';
+import { labelPayment, paymentSplit } from '@/lib/payments';
+import { openWhatsAppReceipt } from '@/lib/receipt';
+import { copyReceiptImageToClipboard } from '@/lib/receiptImage';
+import { deleteSessionLogEntry, updateSessionLogAmount } from '@/lib/sessionActions';
+import { EditAmountSheet } from '@/components/modals/EditAmountSheet';
 import { sessionLogSchema, type SessionLog } from '@/lib/schemas';
 import styles from './SessionLogPage.module.css';
 
 export function SessionLogPage() {
   const [range, setRange] = useState(() => presetRange('7d'));
+  const auth = useAuthContext();
+  const isAdmin = auth.status.state === 'authed' && auth.status.user.role === 'admin';
   const { rows, loading } = useDateRangeRows<SessionLog>({
     collectionPath: 'sessionLog',
     orderByField: 'startTime',
@@ -24,11 +31,17 @@ export function SessionLogPage() {
   });
 
   const grouped = useMemo(() => groupByDay(rows), [rows]);
+  const [pendingDelete, setPendingDelete] = useState<SessionLog | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [pendingEdit, setPendingEdit] = useState<SessionLog | null>(null);
 
   function exportAll() {
     const data = rows.map((r) => ({
       Date: r.businessDate,
-      Station: requireStation(r.stationId).label,
+      Station:
+        (r.legs?.length ?? 0) > 1
+          ? r.legs!.map((l) => requireStation(l.stationId).label).join(' → ')
+          : requireStation(r.stationId).label,
       Guest: r.guestName,
       Phone: r.guestPhone ?? '',
       Start: format(r.startTime.toDate(), 'yyyy-MM-dd HH:mm'),
@@ -40,11 +53,24 @@ export function SessionLogPage() {
       Total: r.bill,
       'Min applied': r.minApplied ? 'yes' : '',
       Payment: r.payment,
+      Cash: r.payment === 'mixed' ? (r.cashAmount ?? '') : r.payment === 'cash' ? r.bill : '',
+      Online: r.payment === 'mixed' ? (r.onlineAmount ?? '') : r.payment === 'online' ? r.bill : '',
       Remark: r.remark,
       'Table mode': r.tableMode ?? '',
     }));
     const stamp = `${format(range.from, 'yyyy-MM-dd')}_to_${format(range.to, 'yyyy-MM-dd')}`;
     downloadXlsx(data, `session-log_${stamp}.xlsx`);
+  }
+
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await deleteSessionLogEntry(pendingDelete.id);
+      setPendingDelete(null);
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -78,90 +104,209 @@ export function SessionLogPage() {
           <ul className={styles.entries}>
             {entries.map((r) => (
               <li key={r.id}>
-                <Entry row={r} />
+                <Entry
+                  row={r}
+                  isAdmin={isAdmin}
+                  onDelete={() => setPendingDelete(r)}
+                  onEdit={() => setPendingEdit(r)}
+                />
               </li>
             ))}
           </ul>
         </div>
       ))}
+
+      <ConfirmDialog
+        open={pendingDelete != null}
+        title="Delete this session log?"
+        body={
+          pendingDelete ? (
+            <>
+              Removing <strong>{pendingDelete.guestName}</strong>&apos;s session on{' '}
+              <strong>{requireStation(pendingDelete.stationId).label}</strong> (
+              {fmtCurrency(pendingDelete.bill)}). The matching income entry in{' '}
+              <strong>accounts</strong> will be removed too so the ledger stays in sync.
+            </>
+          ) : null
+        }
+        busy={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDelete(null)}
+      />
+
+      {pendingEdit ? (
+        <EditAmountSheet
+          open
+          title={`Edit bill · ${pendingEdit.guestName}`}
+          currentAmount={pendingEdit.bill}
+          cascadeNote="The matching income entry in accounts will be updated to the same amount."
+          onSave={(amount) => updateSessionLogAmount(pendingEdit.id, amount)}
+          onClose={() => setPendingEdit(null)}
+        />
+      ) : null}
     </div>
   );
 }
 
-function Entry({ row }: { row: SessionLog }) {
+interface EntryProps {
+  row: SessionLog;
+  isAdmin: boolean;
+  onDelete: () => void;
+  onEdit: () => void;
+}
+
+function Entry({ row, isAdmin, onDelete, onEdit }: EntryProps) {
   const station = requireStation(row.stationId);
-  const [logoState, setLogoState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const moved = (row.legs?.length ?? 0) > 1;
+  const stationLabel = moved
+    ? `Multiple · ${row.legs!.map((l) => requireStation(l.stationId).label).join(' → ')}`
+    : station.label;
+  const [billState, setBillState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const [expanded, setExpanded] = useState(false);
 
-  function sendOnWhatsApp() {
-    openWhatsAppReceipt({
-      session: {
-        stationId: row.stationId,
-        guestName: row.guestName,
-        ...(row.guestPhone ? { guestPhone: row.guestPhone } : {}),
-        startTime: row.startTime,
-        totalSec: row.durationSec,
-        sessionBill: row.sessionBill,
-        extras: row.extras,
-        extrasItems: row.extrasItems,
-        minApplied: row.minApplied,
-      },
-      finalBill: row.bill,
-      payment: row.payment,
-      endTime: row.endTime.toDate(),
-    });
-  }
+  const receiptInput = {
+    session: {
+      stationId: row.stationId,
+      guestName: row.guestName,
+      ...(row.guestPhone ? { guestPhone: row.guestPhone } : {}),
+      startTime: row.startTime,
+      totalSec: row.durationSec,
+      sessionBill: row.sessionBill,
+      extras: row.extras,
+      extrasItems: row.extrasItems,
+      minApplied: row.minApplied,
+      ...(row.legs ? { legs: row.legs } : {}),
+    },
+    finalBill: row.bill,
+    payment: row.payment,
+    cashAmount: row.cashAmount,
+    onlineAmount: row.onlineAmount,
+    endTime: row.endTime.toDate(),
+  };
 
-  async function copyLogo() {
-    setLogoState('idle');
+  async function copyBill() {
+    setBillState('idle');
     try {
-      await copyLogoToClipboard();
-      setLogoState('copied');
-      setTimeout(() => setLogoState('idle'), 2000);
+      await copyReceiptImageToClipboard(receiptInput);
+      setBillState('copied');
+      setTimeout(() => setBillState('idle'), 2000);
     } catch (err) {
       console.error(err);
-      setLogoState('error');
-      setTimeout(() => setLogoState('idle'), 2500);
+      setBillState('error');
+      setTimeout(() => setBillState('idle'), 2500);
     }
   }
 
   return (
     <StampCard accent="paper" padded={false} className={styles.entry}>
       <div className={styles.entryBody}>
-        <div className={styles.entryLead}>
-          <p className={styles.entryGuest}>{row.guestName}</p>
-          <p className={styles.entryMeta}>
-            {station.label} · {format(row.startTime.toDate(), 'h:mm a')} →{' '}
-            {format(row.endTime.toDate(), 'h:mm a')} · {fmtDuration(row.durationSec)}
-          </p>
-        </div>
+        <button
+          type="button"
+          className={styles.entryLead}
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+        >
+          <span className={styles.chevron} aria-hidden="true" data-open={expanded}>
+            ▸
+          </span>
+          <span>
+            <span className={styles.entryGuest}>{row.guestName}</span>
+            <span className={styles.entryMeta}>
+              {stationLabel} · {format(row.startTime.toDate(), 'h:mm a')} →{' '}
+              {format(row.endTime.toDate(), 'h:mm a')} · {fmtDuration(row.durationSec)}
+            </span>
+          </span>
+        </button>
         <div className={styles.entryRight}>
           <StampPill tone="info">{labelPayment(row.payment)}</StampPill>
           <span className={styles.entryAmount}>{fmtCurrency(row.bill)}</span>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => void copyLogo()}
-            title="Copy the logo image to your clipboard"
-          >
-            {logoState === 'copied' ? 'Copied ✓' : logoState === 'error' ? 'Failed' : 'Logo'}
+          <Button size="sm" variant="ghost" onClick={() => void copyBill()} title="Copy bill image">
+            {billState === 'copied' ? 'Copied ✓' : billState === 'error' ? 'Failed' : 'Bill'}
           </Button>
           <Button
             size="sm"
             variant="ghost"
-            onClick={sendOnWhatsApp}
-            title="Open WhatsApp with the receipt pre-typed"
+            onClick={() => openWhatsAppReceipt(receiptInput)}
+            title="WhatsApp receipt"
           >
             WhatsApp
           </Button>
+          {isAdmin ? (
+            <>
+              <Button size="sm" variant="ghost" onClick={onEdit}>
+                Edit
+              </Button>
+              <Button size="sm" variant="ghost" onClick={onDelete}>
+                Delete
+              </Button>
+            </>
+          ) : null}
         </div>
       </div>
+      {expanded ? <EntryBreakdown row={row} /> : null}
       {row.remark ? <p className={styles.remark}>{row.remark}</p> : null}
     </StampCard>
   );
 }
 
-function labelPayment(p: SessionLog['payment']): string {
-  return p === 'cash' ? 'Cash' : p === 'card' ? 'Card' : 'Online';
+/** Itemised charges shown when a session-log card is expanded. */
+function EntryBreakdown({ row }: { row: SessionLog }) {
+  const moved = (row.legs?.length ?? 0) > 1;
+  const split =
+    row.payment === 'mixed'
+      ? paymentSplit({
+          payment: row.payment,
+          amount: row.bill,
+          cashAmount: row.cashAmount,
+          onlineAmount: row.onlineAmount,
+        })
+      : null;
+
+  return (
+    <dl className={styles.breakdown}>
+      {moved ? (
+        row.legs!.map((leg, i) => (
+          <div className={styles.breakdownRow} key={i}>
+            <dt>
+              {requireStation(leg.stationId).label} · {fmtDuration(leg.durationSec)}
+            </dt>
+            <dd>{fmtCurrency(leg.amount)}</dd>
+          </div>
+        ))
+      ) : (
+        <div className={styles.breakdownRow}>
+          <dt>Time {row.minApplied ? '(min charge)' : ''}</dt>
+          <dd>{fmtCurrency(row.sessionBill)}</dd>
+        </div>
+      )}
+
+      {row.extrasItems.length > 0 ? (
+        <>
+          <p className={styles.breakdownGroup}>Extras</p>
+          {row.extrasItems.map((item) => (
+            <div className={styles.breakdownRow} key={item.id}>
+              <dt>
+                {item.stockItemId ? '🍫 ' : ''}
+                {item.name}
+                {item.qty && item.qty > 1 ? ` × ${item.qty}` : ''}
+              </dt>
+              <dd>{fmtCurrency(item.amount)}</dd>
+            </div>
+          ))}
+        </>
+      ) : null}
+
+      <div className={`${styles.breakdownRow} ${styles.breakdownTotal}`}>
+        <dt>Total · {labelPayment(row.payment)}</dt>
+        <dd>{fmtCurrency(row.bill)}</dd>
+      </div>
+      {split ? (
+        <p className={styles.breakdownSplit}>
+          Cash {fmtCurrency(split.cash)} · Online {fmtCurrency(split.online)}
+        </p>
+      ) : null}
+    </dl>
+  );
 }
 
 interface DayGroup {

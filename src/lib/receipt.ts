@@ -1,6 +1,7 @@
 import { format } from 'date-fns';
 import { fmtCurrency, fmtDuration } from './billing';
-import type { PaymentMethod, Session } from './schemas';
+import { labelPayment, paymentSplit } from './payments';
+import type { PaymentMethod, Session, SessionLeg } from './schemas';
 import { requireStation } from './stations';
 
 /** Both `Session` and `SessionLog` satisfy this. */
@@ -15,35 +16,65 @@ export type ReceiptSession = Pick<
   | 'extras'
   | 'extrasItems'
   | 'minApplied'
->;
+> & {
+  /** Per-table breakdown when the guest moved between stations in one session. */
+  legs?: SessionLeg[];
+};
 
 export interface ReceiptInput {
   session: ReceiptSession;
   finalBill: number;
   payment: PaymentMethod;
+  /** Cash / online split, present only when `payment === 'mixed'`. */
+  cashAmount?: number | undefined;
+  onlineAmount?: number | undefined;
   endTime: Date;
+}
+
+/**
+ * The short text we drop into the WhatsApp chat. The itemised bill now travels
+ * as a pasted image ({@link renderReceiptImage}), so the message stays warm and
+ * brief rather than repeating every line.
+ */
+export function buildShortMessage(session: Pick<ReceiptSession, 'guestName'>): string {
+  const firstName = session.guestName.split(' ')[0] ?? session.guestName;
+  return `Hi ${firstName}, thanks for hanging out at THE SOCIAL CUE today — your bill is attached. Visit us again soon! 🎱🎲`;
 }
 
 export function buildWhatsAppReceipt({
   session,
   finalBill,
   payment,
+  cashAmount,
+  onlineAmount,
   endTime,
 }: ReceiptInput): string {
   const station = requireStation(session.stationId);
   const start = format(session.startTime.toDate(), 'd MMM, h:mm a');
   const end = format(endTime, 'h:mm a');
   const firstName = session.guestName.split(' ')[0] ?? session.guestName;
+  const legs = session.legs && session.legs.length > 1 ? session.legs : null;
 
   const lines: string[] = [];
   lines.push(`🎱 *THE SOCIAL CUE* — Calicut`);
   lines.push(`━━━━━━━━━━━━━━━━━━`);
   lines.push(`Hi ${firstName}, thanks for hanging out today.`);
   lines.push(``);
-  lines.push(`📍 *${station.label}*`);
   lines.push(`🕒 ${start} → ${end}  (${fmtDuration(session.totalSec)})`);
   lines.push(``);
-  lines.push(`Time     ${fmtCurrency(session.sessionBill)}`);
+  if (legs) {
+    lines.push(`🎮 *Tables this session*`);
+    for (const leg of legs) {
+      lines.push(
+        `• *${requireStation(leg.stationId).label}*  ${fmtDuration(leg.durationSec)}  —  ${fmtCurrency(leg.amount)}`,
+      );
+    }
+    lines.push(``);
+    lines.push(`Tables subtotal   ${fmtCurrency(session.sessionBill)}`);
+  } else {
+    lines.push(`📍 *${station.label}*`);
+    lines.push(`Time     ${fmtCurrency(session.sessionBill)}`);
+  }
   if (session.extras > 0) {
     lines.push(`Extras   ${fmtCurrency(session.extras)}`);
     for (const item of session.extrasItems) {
@@ -55,6 +86,10 @@ export function buildWhatsAppReceipt({
   }
   lines.push(`━━━━━━━━━━━━━━━━━━`);
   lines.push(`*TOTAL  ${fmtCurrency(finalBill)}*  (${labelPayment(payment)})`);
+  if (payment === 'mixed') {
+    const split = paymentSplit({ payment, amount: finalBill, cashAmount, onlineAmount });
+    lines.push(`Cash ${fmtCurrency(split.cash)} · Online ${fmtCurrency(split.online)}`);
+  }
   lines.push(``);
   lines.push(`Your stamp card is waiting — come back soon. 🎲🎮`);
   return lines.join('\n');
@@ -87,7 +122,7 @@ export function whatsAppUrl(phone: string | undefined, text: string): string {
  *  - Chrome/Firefox popup blockers don't intercept anchor clicks.
  */
 export function openWhatsAppReceipt(input: ReceiptInput): void {
-  const text = buildWhatsAppReceipt(input);
+  const text = buildShortMessage(input.session);
   const url = whatsAppUrl(input.session.guestPhone, text);
 
   if (typeof document === 'undefined') return;
@@ -103,28 +138,4 @@ export function openWhatsAppReceipt(input: ReceiptInput): void {
   } finally {
     document.body.removeChild(link);
   }
-}
-
-/**
- * Copies the brand logo PNG to the system clipboard so the staff can paste it
- * into the WhatsApp chat that just opened. Requires a user gesture (it must
- * be called from a click handler).
- */
-export async function copyLogoToClipboard(): Promise<void> {
-  if (typeof navigator === 'undefined' || !navigator.clipboard?.write) {
-    throw new Error('Your browser does not support copying images to the clipboard.');
-  }
-  if (typeof ClipboardItem === 'undefined') {
-    throw new Error('ClipboardItem is unavailable in this browser.');
-  }
-  const response = await fetch('/social-cue-logo.png');
-  if (!response.ok) {
-    throw new Error('Could not load the logo image.');
-  }
-  const blob = await response.blob();
-  await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
-}
-
-function labelPayment(p: PaymentMethod): string {
-  return p === 'cash' ? 'Cash' : p === 'card' ? 'Card' : 'Online';
 }

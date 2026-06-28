@@ -2,13 +2,38 @@ import {
   calcBill,
   fmtCurrency,
   fmtDuration,
+  legCharge,
   MIN_DURATION_SEC,
+  netElapsedSec,
+  priorLegsTotal,
   rateForStation,
+  round2,
   sumExtras,
 } from './billing';
 import type { Pricing } from './schemas';
 
 const PRICING: Pricing = { ps4: 150, board: 80, pool: 100 };
+
+test('legCharge pro-rates a moved leg with no minimum applied', () => {
+  // 15 min at ₹100/hr → ₹25, even though it is under the 30-min threshold.
+  expect(legCharge(15 * 60, 100)).toBe(25);
+  expect(legCharge(3600, 80)).toBe(80);
+  expect(legCharge(0, 100)).toBe(0);
+});
+
+test('priorLegsTotal sums banked legs', () => {
+  expect(priorLegsTotal([])).toBe(0);
+  expect(priorLegsTotal([{ amount: 25 }, { amount: 80 }, { amount: 12.5 }])).toBe(117.5);
+});
+
+test('moved session bill = banked legs + final leg + extras', () => {
+  // Pool 20 min (banked ₹33.33) → Board 1 hour (₹80) + ₹50 extras.
+  const banked = legCharge(20 * 60, 100);
+  const finalLeg = calcBill(3600, 80, 50);
+  const total = round2(priorLegsTotal([{ amount: banked }]) + finalLeg.bill);
+  expect(banked).toBe(33.33);
+  expect(total).toBe(163.33);
+});
 
 test('rateForStation: normal pool table', () => {
   expect(rateForStation('pool-1', PRICING)).toBe(100);
@@ -29,6 +54,14 @@ test('rateForStation: the full large board is double the board rate', () => {
 test('rateForStation: each half of the large board is the normal board rate', () => {
   expect(rateForStation('board-large-A', PRICING)).toBe(80);
   expect(rateForStation('board-large-B', PRICING)).toBe(80);
+});
+
+test('rateForStation: a split half always matches the normal board tables', () => {
+  for (const p of [PRICING, { ps4: 200, board: 120, pool: 90 }] satisfies Pricing[]) {
+    expect(rateForStation('board-large-A', p)).toBe(rateForStation('board-2', p));
+    expect(rateForStation('board-large-B', p)).toBe(rateForStation('board-3', p));
+    expect(rateForStation('board-large-full', p)).toBe(rateForStation('board-2', p) * 2);
+  }
 });
 
 test('rateForStation throws on unknown stations', () => {
@@ -113,4 +146,16 @@ test('fmtDuration ≥ 1 hour shows H:MM:SS', () => {
 test('fmtCurrency formats as INR', () => {
   expect(fmtCurrency(100)).toMatch(/100/);
   expect(fmtCurrency(100)).toMatch(/₹/);
+});
+
+test('netElapsedSec subtracts paused time and never goes negative', () => {
+  const start = 1_000_000;
+  // 1 hour wall-clock, no pause → 3600s.
+  expect(netElapsedSec(start, start + 3600_000)).toBe(3600);
+  // 1 hour wall-clock minus 10 min paused → 3000s.
+  expect(netElapsedSec(start, start + 3600_000, 600)).toBe(3000);
+  // Paused longer than elapsed clamps to 0 (can't bill negative time).
+  expect(netElapsedSec(start, start + 60_000, 600)).toBe(0);
+  // A clock skew where now < start also clamps to 0.
+  expect(netElapsedSec(start, start - 5_000)).toBe(0);
 });

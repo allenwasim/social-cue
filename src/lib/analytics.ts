@@ -1,4 +1,5 @@
-import type { Account, SessionLog, StationType } from './schemas';
+import { paymentSplit } from './payments';
+import type { Account, SessionLog, StationType, StockMovement } from './schemas';
 
 export interface AnalyticsSummary {
   totalSessions: number;
@@ -6,7 +7,10 @@ export interface AnalyticsSummary {
   avgDurationSec: number;
 
   byType: Record<StationType, { sessions: number; revenue: number; avgDurationSec: number }>;
+  /** `amount` is money actually collected by that method (mixed bills split in). */
   byPayment: Record<'cash' | 'card' | 'online', { count: number; amount: number }>;
+  /** Number of bills settled with a cash+online split. */
+  mixedCount: number;
   byHour: number[]; // 24 buckets, revenue per starting hour
   byWeekday: number[]; // 7 buckets, Sun..Sat, revenue
   topGuests: { name: string; total: number; count: number }[];
@@ -30,6 +34,7 @@ export function summarize(rows: SessionLog[]): AnalyticsSummary {
   const largeTableSplit = { split: 0, full: 0 };
 
   let totalDuration = 0;
+  let mixedCount = 0;
 
   for (const r of rows) {
     const type = r.stationType;
@@ -37,8 +42,18 @@ export function summarize(rows: SessionLog[]): AnalyticsSummary {
     byType[type].revenue += r.bill;
     byType[type].avgDurationSec += r.durationSec;
 
-    byPayment[r.payment].count += 1;
-    byPayment[r.payment].amount += r.bill;
+    // Route collected money into the right buckets; mixed bills split across two.
+    const split = paymentSplit({
+      payment: r.payment,
+      amount: r.bill,
+      cashAmount: r.cashAmount,
+      onlineAmount: r.onlineAmount,
+    });
+    byPayment.cash.amount += split.cash;
+    byPayment.card.amount += split.card;
+    byPayment.online.amount += split.online;
+    if (r.payment === 'mixed') mixedCount += 1;
+    else byPayment[r.payment].count += 1;
 
     const start = r.startTime.toDate();
     byHour[start.getHours()] = (byHour[start.getHours()] ?? 0) + r.bill;
@@ -73,11 +88,46 @@ export function summarize(rows: SessionLog[]): AnalyticsSummary {
     avgDurationSec,
     byType,
     byPayment,
+    mixedCount,
     byHour,
     byWeekday,
     topGuests,
     largeTableSplit,
   };
+}
+
+export interface StockSummary {
+  totalRevenue: number;
+  unitsSold: number;
+  /** Snack revenue split by where the sale happened. */
+  bySource: { session: number; standalone: number };
+  /** Best sellers by revenue. */
+  byItem: { name: string; units: number; revenue: number }[];
+}
+
+/** Aggregates `sale` stock movements for the Analytics snack section. */
+export function summarizeStock(movements: StockMovement[]): StockSummary {
+  const itemAcc = new Map<string, { name: string; units: number; revenue: number }>();
+  const bySource = { session: 0, standalone: 0 };
+  let totalRevenue = 0;
+  let unitsSold = 0;
+
+  for (const m of movements) {
+    if (m.type !== 'sale') continue;
+    const revenue = m.amount ?? (m.unitPrice ?? 0) * m.qty;
+    totalRevenue += revenue;
+    unitsSold += m.qty;
+    if (m.source === 'session') bySource.session += revenue;
+    else if (m.source === 'standalone') bySource.standalone += revenue;
+
+    const acc = itemAcc.get(m.stockItemId) ?? { name: m.name, units: 0, revenue: 0 };
+    acc.units += m.qty;
+    acc.revenue += revenue;
+    itemAcc.set(m.stockItemId, acc);
+  }
+
+  const byItem = [...itemAcc.values()].sort((a, b) => b.revenue - a.revenue);
+  return { totalRevenue, unitsSold, bySource, byItem };
 }
 
 export interface MonthTotals {

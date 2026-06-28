@@ -53,7 +53,42 @@ export function sumExtras(items: { amount: number }[]): number {
   return items.reduce((acc, i) => acc + i.amount, 0);
 }
 
-function round2(n: number): number {
+/** Total banked time-charge from completed legs of a moved session. */
+export function priorLegsTotal(legs: { amount: number }[]): number {
+  return round2(legs.reduce((acc, l) => acc + l.amount, 0));
+}
+
+/** Pro-rated charge for one leg, no minimum (a leg the guest passed through). */
+export function legCharge(durationSec: number, rate: number): number {
+  return round2((rate * Math.max(0, durationSec)) / 3600);
+}
+
+/**
+ * Time charge for the leg being banked or finalised. The 30-minute minimum
+ * only applies to the FIRST game of a session — once a guest has moved tables
+ * (`hasPriorLegs`), every later table is billed at pure pro-rated time.
+ */
+export function legTimeCharge(
+  durationSec: number,
+  rate: number,
+  hasPriorLegs: boolean,
+): { sessionBill: number; minApplied: boolean } {
+  if (hasPriorLegs) {
+    return { sessionBill: legCharge(durationSec, rate), minApplied: false };
+  }
+  const b = calcBill(durationSec, rate);
+  return { sessionBill: b.sessionBill, minApplied: b.minApplied };
+}
+
+/**
+ * Billable seconds for a table: wall-clock since `startMs` minus any time the
+ * session spent paused (Stop & bill → Continue). Clamped to ≥ 0.
+ */
+export function netElapsedSec(startMs: number, nowMs: number, pausedSec = 0): number {
+  return Math.max(0, Math.floor((nowMs - startMs) / 1000) - Math.max(0, Math.floor(pausedSec)));
+}
+
+export function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 

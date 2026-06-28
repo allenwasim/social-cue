@@ -1,6 +1,6 @@
 import { Timestamp } from 'firebase/firestore';
-import { monthTotals, summarize } from './analytics';
-import type { Account, SessionLog } from './schemas';
+import { monthTotals, summarize, summarizeStock } from './analytics';
+import type { Account, SessionLog, StockMovement } from './schemas';
 
 function ts(iso: string): Timestamp {
   return Timestamp.fromDate(new Date(iso));
@@ -62,6 +62,55 @@ test('summarize: top guests ranked by revenue', () => {
   expect(s.topGuests[0]?.name).toBe('Alex');
   expect(s.topGuests[0]?.total).toBe(300);
   expect(s.topGuests[1]?.name).toBe('Bo');
+});
+
+test('summarize: mixed payment splits collected money into cash and online', () => {
+  const rows: SessionLog[] = [
+    { ...baseLog, id: 'm', payment: 'mixed', bill: 300, cashAmount: 200, onlineAmount: 100 },
+  ];
+  const s = summarize(rows);
+  expect(s.byPayment.cash.amount).toBe(200);
+  expect(s.byPayment.online.amount).toBe(100);
+  expect(s.mixedCount).toBe(1);
+  // A mixed bill isn't counted as a pure cash/online transaction.
+  expect(s.byPayment.cash.count).toBe(0);
+});
+
+const baseMove: StockMovement = {
+  id: 'm1',
+  stockItemId: 'pepsi',
+  name: 'Pepsi 500ml',
+  type: 'sale',
+  qty: 2,
+  unitPrice: 40,
+  amount: 80,
+  source: 'standalone',
+  businessDate: '2026-05-24',
+  businessMonth: '2026-05',
+  createdAt: ts('2026-05-24T14:00:00'),
+};
+
+test('summarizeStock: aggregates sales, ignores restocks, ranks sellers', () => {
+  const moves: StockMovement[] = [
+    baseMove,
+    {
+      ...baseMove,
+      id: 'm2',
+      stockItemId: 'lays',
+      name: 'Lays',
+      qty: 1,
+      amount: 20,
+      source: 'session',
+    },
+    { ...baseMove, id: 'm3', type: 'restock', qty: 50, amount: undefined, unitPrice: undefined },
+  ];
+  const s = summarizeStock(moves);
+  expect(s.totalRevenue).toBe(100);
+  expect(s.unitsSold).toBe(3);
+  expect(s.bySource.standalone).toBe(80);
+  expect(s.bySource.session).toBe(20);
+  expect(s.byItem[0]?.name).toBe('Pepsi 500ml');
+  expect(s.byItem[0]?.revenue).toBe(80);
 });
 
 test('summarize: large-table mode split is tallied', () => {

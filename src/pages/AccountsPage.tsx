@@ -1,14 +1,26 @@
 import { useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import { addDoc, collection, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
-import { Button, BottomSheet, DateRangeFilter, Input, StampCard, StampPill } from '@/components/ui';
+import {
+  Button,
+  BottomSheet,
+  ConfirmDialog,
+  DateRangeFilter,
+  Input,
+  StampCard,
+  StampPill,
+} from '@/components/ui';
+import { useAuthContext } from '@/auth/useAuthContext';
 import { useDateRangeRows } from '@/hooks/useDateRangeRows';
 import { db } from '@/lib/firebase';
 import { businessDate, businessMonth } from '@/lib/businessDay';
-import { fmtCurrency } from '@/lib/billing';
+import { fmtCurrency, round2 } from '@/lib/billing';
+import { labelPayment, paymentSplit } from '@/lib/payments';
 import { downloadXlsx } from '@/lib/exportXlsx';
 import { presetRange } from '@/lib/dateRange';
 import { accountSchema, type Account, type AccountType, type PaymentMethod } from '@/lib/schemas';
+import { updateAccountAmount } from '@/lib/sessionActions';
+import { EditAmountSheet } from '@/components/modals/EditAmountSheet';
 import styles from './AccountsPage.module.css';
 
 type Filter = 'all' | 'income' | 'expense';
@@ -17,6 +29,11 @@ export function AccountsPage() {
   const [range, setRange] = useState(() => presetRange('30d'));
   const [filter, setFilter] = useState<Filter>('all');
   const [adding, setAdding] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Account | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [pendingEdit, setPendingEdit] = useState<Account | null>(null);
+  const auth = useAuthContext();
+  const isAdmin = auth.status.state === 'authed' && auth.status.user.role === 'admin';
 
   const { rows, loading } = useDateRangeRows<Account>({
     collectionPath: 'accounts',
@@ -37,11 +54,31 @@ export function AccountsPage() {
   const totals = useMemo(() => {
     let income = 0;
     let expense = 0;
+    let cash = 0;
+    let online = 0;
     for (const r of rows) {
-      if (r.type === 'income') income += r.amount;
-      else expense += r.amount;
+      if (r.type === 'income') {
+        income += r.amount;
+        // Cash-in-hand reconciliation: only income brings money in.
+        const s = paymentSplit({
+          payment: r.payment ?? 'cash',
+          amount: r.amount,
+          cashAmount: r.cashAmount,
+          onlineAmount: r.onlineAmount,
+        });
+        cash += s.cash;
+        online += s.online;
+      } else {
+        expense += r.amount;
+      }
     }
-    return { income, expense, profit: income - expense };
+    return {
+      income,
+      expense,
+      profit: round2(income - expense),
+      cash: round2(cash),
+      online: round2(online),
+    };
   }, [rows]);
 
   const grouped = useMemo(() => groupByDate(filtered), [filtered]);
@@ -82,6 +119,8 @@ export function AccountsPage() {
         <Stat label="Income" amount={totals.income} accent="green" />
         <Stat label="Expense" amount={totals.expense} accent="red" />
         <Stat label="Profit" amount={totals.profit} accent="ink" />
+        <Stat label="Cash collected" amount={totals.cash} accent="yellow" />
+        <Stat label="Online collected" amount={totals.online} accent="purple" />
       </section>
 
       <div className={styles.filterRow} role="tablist" aria-label="Filter">
@@ -109,7 +148,12 @@ export function AccountsPage() {
           <ul className={styles.entries}>
             {entries.map((r) => (
               <li key={r.id}>
-                <Row row={r} />
+                <Row
+                  row={r}
+                  isAdmin={isAdmin}
+                  onDelete={() => setPendingDelete(r)}
+                  onEdit={() => setPendingEdit(r)}
+                />
               </li>
             ))}
           </ul>
@@ -119,8 +163,62 @@ export function AccountsPage() {
       <BottomSheet open={adding} onClose={() => setAdding(false)} title="Add ledger entry">
         <AddEntryForm onDone={() => setAdding(false)} />
       </BottomSheet>
+
+      <ConfirmDialog
+        open={pendingDelete != null}
+        title="Delete this entry?"
+        body={
+          pendingDelete ? (
+            <>
+              Removing the <strong>{pendingDelete.type}</strong> of{' '}
+              <strong>{fmtCurrency(pendingDelete.amount)}</strong> ({pendingDelete.category}).
+              {pendingDelete.source === 'session' ? (
+                <>
+                  {' '}
+                  This entry was created automatically by a session checkout — the matching
+                  session-log row will stay.
+                </>
+              ) : null}
+            </>
+          ) : null
+        }
+        busy={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDelete(null)}
+      />
+
+      {pendingEdit ? (
+        <EditAmountSheet
+          open
+          title={`Edit amount · ${pendingEdit.category}`}
+          currentAmount={pendingEdit.amount}
+          cascadeNote={
+            pendingEdit.sessionLogId
+              ? 'The linked session-log bill will be updated to the same amount.'
+              : undefined
+          }
+          onSave={(amount) =>
+            updateAccountAmount(
+              { id: pendingEdit.id, sessionLogId: pendingEdit.sessionLogId },
+              amount,
+            )
+          }
+          onClose={() => setPendingEdit(null)}
+        />
+      ) : null}
     </div>
   );
+
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await deleteDoc(doc(db, 'accounts', pendingDelete.id));
+      setPendingDelete(null);
+    } finally {
+      setDeleting(false);
+    }
+  }
 }
 
 function Stat({
@@ -130,7 +228,7 @@ function Stat({
 }: {
   label: string;
   amount: number;
-  accent: 'green' | 'red' | 'ink';
+  accent: 'green' | 'red' | 'ink' | 'yellow' | 'purple';
 }) {
   return (
     <StampCard accent={accent} className={styles.statCard}>
@@ -140,10 +238,17 @@ function Stat({
   );
 }
 
-function Row({ row }: { row: Account }) {
-  async function remove() {
-    await deleteDoc(doc(db, 'accounts', row.id));
-  }
+function Row({
+  row,
+  isAdmin,
+  onDelete,
+  onEdit,
+}: {
+  row: Account;
+  isAdmin: boolean;
+  onDelete: () => void;
+  onEdit: () => void;
+}) {
   return (
     <StampCard accent="paper" padded={false} className={styles.entryCard}>
       <div className={styles.entryBody}>
@@ -156,17 +261,29 @@ function Row({ row }: { row: Account }) {
           </p>
           <p className={styles.entryMeta}>
             {row.businessDate}
-            {row.payment ? <> · {row.payment}</> : null} · {row.source}
+            {row.payment ? <> · {labelPayment(row.payment)}</> : null} · {row.source}
+            {row.payment === 'mixed' ? (
+              <>
+                {' '}
+                (Cash {fmtCurrency(row.cashAmount ?? 0)} · Online{' '}
+                {fmtCurrency(row.onlineAmount ?? 0)})
+              </>
+            ) : null}
           </p>
         </div>
         <div className={styles.entryRight}>
           <StampPill tone={row.type === 'income' ? 'available' : 'occupied'}>
             {row.type === 'income' ? '+' : '−'} {fmtCurrency(row.amount)}
           </StampPill>
-          {row.source === 'manual' ? (
-            <Button size="sm" variant="ghost" onClick={() => void remove()}>
-              Delete
-            </Button>
+          {isAdmin ? (
+            <>
+              <Button size="sm" variant="ghost" onClick={onEdit}>
+                Edit
+              </Button>
+              <Button size="sm" variant="ghost" onClick={onDelete}>
+                Delete
+              </Button>
+            </>
           ) : null}
         </div>
       </div>
@@ -200,15 +317,26 @@ function AddEntryForm({ onDone }: { onDone: () => void }) {
   const [category, setCategory] = useState('');
   const [amount, setAmount] = useState('');
   const [payment, setPayment] = useState<PaymentMethod | ''>('cash');
+  const [cash, setCash] = useState('');
   const [description, setDescription] = useState('');
   const [remark, setRemark] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const parsedAmount = Number(amount);
+  const parsedCash = Number(cash);
+  const onlineAmount = round2((parsedAmount || 0) - (parsedCash || 0));
+  const mixedValid =
+    payment !== 'mixed' ||
+    (Number.isFinite(parsedCash) && parsedCash >= 0 && parsedCash <= parsedAmount);
+
   async function submit() {
-    const parsedAmount = Number(amount);
     if (!category.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
       setError('Enter a category and a positive amount.');
+      return;
+    }
+    if (!mixedValid) {
+      setError('Cash must be between 0 and the amount.');
       return;
     }
     setBusy(true);
@@ -221,6 +349,7 @@ function AddEntryForm({ onDone }: { onDone: () => void }) {
         category: category.trim(),
         amount: parsedAmount,
         ...(payment ? { payment } : {}),
+        ...(payment === 'mixed' ? { cashAmount: round2(parsedCash || 0), onlineAmount } : {}),
         ...(description.trim() ? { description: description.trim() } : {}),
         remark: remark.trim(),
         businessDate: businessDate(now),
@@ -261,7 +390,7 @@ function AddEntryForm({ onDone }: { onDone: () => void }) {
       <div>
         <p className={styles.fieldLabel}>Payment</p>
         <div className={styles.paymentRow}>
-          {(['cash', 'card', 'online'] as const).map((p) => (
+          {(['cash', 'card', 'online', 'mixed'] as const).map((p) => (
             <button
               key={p}
               type="button"
@@ -269,11 +398,23 @@ function AddEntryForm({ onDone }: { onDone: () => void }) {
               onClick={() => setPayment(p)}
               aria-pressed={payment === p}
             >
-              {p === 'cash' ? 'Cash' : p === 'card' ? 'Card' : 'Online'}
+              {labelPayment(p)}
             </button>
           ))}
         </div>
       </div>
+      {payment === 'mixed' ? (
+        <div className={styles.mixedRow}>
+          <Input
+            label="Cash (₹)"
+            value={cash}
+            inputMode="decimal"
+            onChange={(e) => setCash(e.target.value)}
+            error={mixedValid ? undefined : 'Between 0 and amount'}
+          />
+          <Input label="Online (₹)" value={mixedValid ? String(onlineAmount) : '—'} readOnly />
+        </div>
+      ) : null}
       <Input
         label="Description"
         value={description}

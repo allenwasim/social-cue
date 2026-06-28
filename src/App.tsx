@@ -7,12 +7,17 @@ import { LoginPage } from '@/pages/LoginPage';
 import { FloorPage } from '@/pages/FloorPage';
 import { GuestsPage } from '@/pages/GuestsPage';
 import { PricingPage } from '@/pages/PricingPage';
+import { Flip7Page } from '@/pages/Flip7Page';
 import { SessionLogPage } from '@/pages/SessionLogPage';
+import { StockPage } from '@/pages/StockPage';
 import { AccountsPage } from '@/pages/AccountsPage';
 import { AnalyticsPage } from '@/pages/AnalyticsPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { AdminPage } from '@/pages/AdminPage';
+import { GamesAdminPage } from '@/pages/GamesAdminPage';
 import { StatusPage } from '@/pages/StatusPage';
+import { PublicFlip7Page } from '@/pages/PublicFlip7Page';
+import { GameArticlePage } from '@/pages/GameArticlePage';
 import { NotFound } from '@/pages/NotFound';
 
 export function App() {
@@ -22,15 +27,20 @@ export function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/status" element={<StatusPage />} />
+          <Route path="/play/flip7" element={<PublicFlip7Page />} />
+          <Route path="/games/:gameId" element={<GameArticlePage />} />
 
           <Route element={<RequireAuth />}>
             <Route element={<PageLayout />}>
               <Route path="/" element={<FloorPage />} />
               <Route path="/guests" element={<GuestsPage />} />
               <Route path="/session-log" element={<SessionLogPage />} />
+              <Route path="/stock" element={<StockPage />} />
               <Route path="/pricing" element={<PricingPage />} />
+              <Route path="/flip7" element={<Flip7Page />} />
 
               <Route element={<RequireAdmin />}>
+                <Route path="/games" element={<GamesAdminPage />} />
                 <Route path="/accounts" element={<AccountsPage />} />
                 <Route path="/analytics" element={<AnalyticsPage />} />
                 <Route path="/dashboard" element={<DashboardPage />} />

@@ -95,6 +95,12 @@
   margin: 0 0 var(--space-3);
 }
 
+.cardNote {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-xs);
+  color: var(--color-ink-soft);
+}
+
 .kv {
   list-style: none;
   padding: 0;
