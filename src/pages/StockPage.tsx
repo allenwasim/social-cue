@@ -110,7 +110,7 @@ export function StockPage() {
       </div>
 
       {tab === 'history' ? (
-        <StockHistory isAdmin={isAdmin} />
+        <StockHistory isAdmin={isAdmin} items={items} />
       ) : (
         <>
           {!loading && active.length === 0 ? (
@@ -400,10 +400,11 @@ function SellSheet({ items, onDone }: { items: StockItem[]; onDone: () => void }
   );
 }
 
-function StockHistory({ isAdmin }: { isAdmin: boolean }) {
+function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[] }) {
   const [range, setRange] = useState(() => presetRange('7d'));
   const [pendingDelete, setPendingDelete] = useState<StockMovement | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const costById = useMemo(() => new Map(items.map((i) => [i.id, i.cost])), [items]);
   const { rows, loading } = useDateRangeRows<StockMovement>({
     collectionPath: 'stockMovements',
     orderByField: 'createdAt',
@@ -416,13 +417,21 @@ function StockHistory({ isAdmin }: { isAdmin: boolean }) {
   });
   const sales = useMemo(() => rows.filter((r) => r.type === 'sale'), [rows]);
   const grouped = useMemo(() => groupByDay(sales), [sales]);
-  const totals = useMemo(
-    () => ({
-      revenue: sales.reduce((a, r) => a + (r.amount ?? 0), 0),
-      units: sales.reduce((a, r) => a + r.qty, 0),
-    }),
-    [sales],
-  );
+  const totals = useMemo(() => {
+    let revenue = 0;
+    let units = 0;
+    let profit = 0;
+    for (const r of sales) {
+      const amount = r.amount ?? 0;
+      const unitCost = costById.get(r.stockItemId);
+      revenue += amount;
+      units += r.qty;
+      // Profit = sale value − purchase value. Snacks with no cost set count
+      // their full revenue as profit until a purchase value is entered.
+      profit += amount - (unitCost ?? 0) * r.qty;
+    }
+    return { revenue, units, profit: round2(profit) };
+  }, [sales, costById]);
 
   return (
     <section className={styles.history}>
@@ -433,6 +442,10 @@ function StockHistory({ isAdmin }: { isAdmin: boolean }) {
           <StampCard accent="green" className={styles.summaryCard}>
             <p className={styles.summaryLabel}>Snack revenue</p>
             <p className={styles.summaryValue}>{fmtCurrency(totals.revenue)}</p>
+          </StampCard>
+          <StampCard accent="orange" className={styles.summaryCard}>
+            <p className={styles.summaryLabel}>Profit</p>
+            <p className={styles.summaryValue}>{fmtCurrency(totals.profit)}</p>
           </StampCard>
           <StampCard accent="yellow" className={styles.summaryCard}>
             <p className={styles.summaryLabel}>Units sold</p>
@@ -538,6 +551,7 @@ function groupByDay(rows: StockMovement[]): DayGroup[] {
 function StockTypeForm({ item, onDone }: { item: StockItem | null; onDone: () => void }) {
   const [name, setName] = useState(item?.name ?? '');
   const [price, setPrice] = useState(item ? String(item.price) : '');
+  const [cost, setCost] = useState(item?.cost != null ? String(item.cost) : '');
   const [image, setImage] = useState<string | undefined>(item?.image);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -545,7 +559,10 @@ function StockTypeForm({ item, onDone }: { item: StockItem | null; onDone: () =>
   const fileRef = useRef<HTMLInputElement>(null);
 
   const parsedPrice = Number(price);
-  const valid = name.trim().length > 0 && Number.isFinite(parsedPrice) && parsedPrice > 0;
+  const parsedCost = cost.trim() === '' ? undefined : Number(cost);
+  const costValid = parsedCost === undefined || (Number.isFinite(parsedCost) && parsedCost >= 0);
+  const valid =
+    name.trim().length > 0 && Number.isFinite(parsedPrice) && parsedPrice > 0 && costValid;
 
   async function onFile(files: FileList | null) {
     const file = files?.[0];
@@ -571,12 +588,14 @@ function StockTypeForm({ item, onDone }: { item: StockItem | null; onDone: () =>
         await updateStockType(item.id, {
           name: name.trim(),
           price: parsedPrice,
+          ...(parsedCost !== undefined ? { cost: parsedCost } : {}),
           ...(image !== undefined ? { image } : {}),
         });
       } else {
         await addStockType({
           name: name.trim(),
           price: parsedPrice,
+          ...(parsedCost !== undefined ? { cost: parsedCost } : {}),
           ...(image ? { image } : {}),
         });
       }
@@ -596,12 +615,22 @@ function StockTypeForm({ item, onDone }: { item: StockItem | null; onDone: () =>
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
-      <Input
-        label="Price (₹)"
-        value={price}
-        inputMode="decimal"
-        onChange={(e) => setPrice(e.target.value)}
-      />
+      <div className={styles.formGrid}>
+        <Input
+          label="Selling price (₹)"
+          value={price}
+          inputMode="decimal"
+          onChange={(e) => setPrice(e.target.value)}
+        />
+        <Input
+          label="Purchase value (₹)"
+          placeholder="cost"
+          value={cost}
+          inputMode="decimal"
+          onChange={(e) => setCost(e.target.value)}
+          error={costValid ? undefined : 'Enter a non-negative number'}
+        />
+      </div>
 
       <div className={styles.imageField}>
         {image ? <img src={image} alt="" className={styles.imagePreview} /> : null}

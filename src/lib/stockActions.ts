@@ -20,17 +20,19 @@ function newId(): string {
 export interface NewStockType {
   name: string;
   price: number;
+  cost?: number;
   quantity?: number;
   image?: string;
   unit?: string;
   order?: number;
 }
 
-/** Admin: define a new snack type (name, sale price, optional image). */
+/** Staff: define a new snack type (name, sale price, optional cost & image). */
 export async function addStockType(input: NewStockType): Promise<void> {
   await addDoc(collection(db, 'stockItems'), {
     name: input.name.trim(),
     price: input.price,
+    ...(input.cost != null ? { cost: input.cost } : {}),
     quantity: input.quantity ?? 0,
     ...(input.image ? { image: input.image } : {}),
     ...(input.unit?.trim() ? { unit: input.unit.trim() } : {}),
@@ -41,10 +43,10 @@ export async function addStockType(input: NewStockType): Promise<void> {
   });
 }
 
-/** Admin: edit a snack type's name / price / image / unit. */
+/** Staff: edit a snack type's name / price / cost / image. */
 export async function updateStockType(
   id: string,
-  patch: Partial<Pick<StockItem, 'name' | 'price' | 'image' | 'unit' | 'archived'>>,
+  patch: Partial<Pick<StockItem, 'name' | 'price' | 'cost' | 'image' | 'unit' | 'archived'>>,
 ): Promise<void> {
   await updateDoc(doc(db, 'stockItems', id), patch);
 }

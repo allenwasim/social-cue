@@ -1,5 +1,5 @@
 import { format } from 'date-fns';
-import { fmtCurrency, fmtDuration } from './billing';
+import { fmtCurrency, fmtDuration, round2 } from './billing';
 import { labelPayment, paymentSplit } from './payments';
 import type { ReceiptInput } from './receipt';
 import { getStation } from './stations';
@@ -23,11 +23,19 @@ const PADX = 112; // content left edge (past the rail)
 const PADR = 56;
 const CR = W - PADR; // content right edge
 const SANS = "'Inter', system-ui, sans-serif";
-const BRAND_DISPLAY = "'Mexcellent 3D'";
 
 interface ChargeRow {
   label: string;
   amount: number;
+}
+
+function fmtCurrencyExact(amount: number): string {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
 }
 
 /** Pulls the displayable bits out of a receipt input. */
@@ -41,6 +49,7 @@ function receiptModel(input: ReceiptInput) {
   for (const e of session.extrasItems) {
     charges.push({ label: e.qty && e.qty > 1 ? `${e.name} × ${e.qty}` : e.name, amount: e.amount });
   }
+  const actualTotal = round2(charges.reduce((total, charge) => total + charge.amount, 0));
   return {
     firstName,
     start: format(session.startTime.toDate(), 'd MMM, h:mm a'),
@@ -50,6 +59,7 @@ function receiptModel(input: ReceiptInput) {
     timeCharge: session.sessionBill,
     minApplied: session.minApplied,
     charges,
+    actualTotal,
     finalBill,
     payment,
     split:
@@ -80,9 +90,12 @@ export async function renderReceiptImage(input: ReceiptInput): Promise<Blob> {
   const stationH = m.minApplied ? 150 : 116;
   const chargesTop = stationTop + stationH + 48;
   const rowH = 42;
+  const actualTotalH = 58;
   const totalBlockH = 150;
   const footerH = m.split ? 116 : 0;
-  const H = Math.ceil(chargesTop + 30 + m.charges.length * rowH + 26 + totalBlockH + footerH + 96);
+  const H = Math.ceil(
+    chargesTop + 30 + m.charges.length * rowH + actualTotalH + 26 + totalBlockH + footerH + 96,
+  );
 
   const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
   const canvas = document.createElement('canvas');
@@ -98,19 +111,8 @@ export async function renderReceiptImage(input: ReceiptInput): Promise<Blob> {
   ctx.fillRect(0, 0, RAIL_W, H);
   drawRailText(ctx, H);
 
-  // --- Header: cropped stamp row + separately rendered brand text. ---
-  if (logo) drawStackedMark(ctx, logo);
-  ctx.fillStyle = RAIL;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  const brandCenter = (PADX + CR) / 2;
-  const title = 'THE SOCIAL CUE';
-  const titleSize = fitFontSize(ctx, title, CR - PADX - 30, 54, 38, 400, BRAND_DISPLAY);
-  ctx.font = `${titleSize}px ${BRAND_DISPLAY}`;
-  ctx.fillText(title, brandCenter, 194);
-  ctx.font = `27px ${BRAND_DISPLAY}`;
-  ctx.fillText('RECREATIONAL LOUNGE', brandCenter, 228);
-  ctx.textAlign = 'left';
+  // --- Header: use the official transparent logo lockup as-is. ---
+  if (logo) drawImageContained(ctx, logo, PADX, 18, CR - PADX, 210);
   dashed(ctx, PADX, headerH, CR, headerH);
 
   // --- Greeting ---
@@ -180,6 +182,19 @@ export async function renderReceiptImage(input: ReceiptInput): Promise<Blob> {
     ctx.textAlign = 'left';
     y += rowH;
   }
+
+  // Exact, unrounded sum of the itemised time and snack charges.
+  dashed(ctx, PADX, y - 14, CR, y - 14);
+  ctx.fillStyle = INK_SOFT;
+  ctx.textAlign = 'left';
+  ctx.font = `700 18px ${SANS}`;
+  ctx.fillText('ACTUAL TOTAL', PADX, y + 20);
+  ctx.fillStyle = INK;
+  ctx.textAlign = 'right';
+  ctx.font = `700 20px ${SANS}`;
+  ctx.fillText(fmtCurrencyExact(m.actualTotal), CR, y + 20);
+  ctx.textAlign = 'left';
+  y += actualTotalH;
 
   // Rule above total.
   y += 4;
@@ -460,40 +475,31 @@ function dashed(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: numbe
 
 async function ensureFonts(): Promise<void> {
   try {
-    const fonts = (
-      document as Document & {
-        fonts?: {
-          ready: Promise<unknown>;
-          load(font: string, text?: string): Promise<unknown>;
-        };
-      }
-    ).fonts;
-    if (!fonts) return;
-    await Promise.all([
-      fonts.ready,
-      fonts.load(`54px ${BRAND_DISPLAY}`, 'THE SOCIAL CUE RECREATIONAL LOUNGE'),
-    ]);
+    await (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready;
   } catch {
     // Fonts not critical — fall back to system fonts.
   }
 }
 
-/** Loads and caches the stacked logo used as the bill header's stamp source. */
+/** Loads and caches the official transparent logo used by copied bill images. */
 let logoPromise: Promise<HTMLImageElement | null> | null = null;
 function brandLogo(): Promise<HTMLImageElement | null> {
-  logoPromise ??= loadImage('/logo-stacked-clear.png').catch(() => null);
+  logoPromise ??= loadImage('/logo-lockup-clear.png').catch(() => null);
   return logoPromise;
 }
 
-function drawStackedMark(ctx: CanvasRenderingContext2D, image: HTMLImageElement) {
-  // Crop out the wordmark from the source, retaining only the horizontal stamp row.
-  const sx = image.width * (36 / 800);
-  const sy = image.height * (25 / 348);
-  const sw = image.width * (728 / 800);
-  const sh = image.height * (146 / 348);
-  const width = CR - PADX - 24;
-  const height = width * (sh / sw);
-  ctx.drawImage(image, sx, sy, sw, sh, PADX + 12, 10, width, height);
+function drawImageContained(
+  ctx: CanvasRenderingContext2D,
+  image: CanvasImageSource & { width: number; height: number },
+  x: number,
+  y: number,
+  maxWidth: number,
+  maxHeight: number,
+) {
+  const scale = Math.min(maxWidth / image.width, maxHeight / image.height);
+  const width = image.width * scale;
+  const height = image.height * scale;
+  ctx.drawImage(image, x, y + (maxHeight - height) / 2, width, height);
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {

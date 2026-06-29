@@ -212,6 +212,8 @@ export const stockItemSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   price: z.number().positive(),
+  /** Purchase (cost) value per unit; profit = price − cost. */
+  cost: z.number().nonnegative().optional(),
   quantity: z.number().int().nonnegative(),
   image: z.string().optional(),
   /** Free-text unit shown next to the count, e.g. "bottle", "500 ml". */
