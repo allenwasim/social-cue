@@ -56,6 +56,11 @@
     gap: var(--space-4);
   }
 
+  /* Keep the Shop and Board 1 toggles on one row from tablet up. */
+  .controls {
+    flex-wrap: nowrap;
+  }
+
   .heading {
     font-size: var(--fs-2xl);
   }

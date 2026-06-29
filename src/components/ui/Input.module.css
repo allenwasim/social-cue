@@ -39,6 +39,13 @@
   min-width: 0;
 }
 
+/* The wrapper already shows the focus ring on :focus-within; suppress the
+   global :focus-visible ring on the inner input so a second, narrower box
+   (inset by the wrapper's padding) doesn't appear behind it. */
+.input:focus-visible {
+  box-shadow: none;
+}
+
 .input::placeholder {
   color: var(--color-muted);
 }

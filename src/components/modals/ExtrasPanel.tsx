@@ -47,6 +47,7 @@ export function ExtrasPanel({
     setAdding(item.id);
     try {
       await onAddStock(item);
+      setQuery(''); // reset the search so the list collapses after a pick
     } finally {
       setAdding(null);
     }
