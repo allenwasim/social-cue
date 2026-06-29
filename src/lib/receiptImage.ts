@@ -22,8 +22,8 @@ const RAIL_W = 74;
 const PADX = 112; // content left edge (past the rail)
 const PADR = 56;
 const CR = W - PADR; // content right edge
-const SERIF = "'Fraunces', Georgia, serif";
 const SANS = "'Inter', system-ui, sans-serif";
+const BRAND_DISPLAY = "'Mexcellent 3D'";
 
 interface ChargeRow {
   label: string;
@@ -70,10 +70,10 @@ export async function renderReceiptImage(input: ReceiptInput): Promise<Blob> {
   }
   await ensureFonts();
   const m = receiptModel(input);
-  const mark = await brandMark();
+  const logo = await brandLogo();
 
   // --- Content-driven height so long bills never clip. ---
-  const headerH = 232;
+  const headerH = 252;
   const infoTop = headerH + 92;
   const infoH = 76;
   const stationTop = infoTop + infoH + 20;
@@ -98,16 +98,19 @@ export async function renderReceiptImage(input: ReceiptInput): Promise<Blob> {
   ctx.fillRect(0, 0, RAIL_W, H);
   drawRailText(ctx, H);
 
-  // --- Header: the six-stamp brand mark + wordmark ---
-  // Keep this as a compact header mark; the old oversized stamp grid is gone.
-  if (mark) ctx.drawImage(mark, PADX, 54, 70, 124);
+  // --- Header: cropped stamp row + separately rendered brand text. ---
+  if (logo) drawStackedMark(ctx, logo);
+  ctx.fillStyle = RAIL;
+  ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = INK;
-  ctx.font = `800 44px ${SERIF}`;
-  ctx.fillText('THE SOCIAL CUE', PADX + 90, 110);
-  ctx.fillStyle = RED;
-  ctx.font = `700 19px ${SANS}`;
-  ctx.fillText('—  C A L I C U T  —', PADX + 92, 142);
+  const brandCenter = (PADX + CR) / 2;
+  const title = 'THE SOCIAL CUE';
+  const titleSize = fitFontSize(ctx, title, CR - PADX - 30, 54, 38, 400, BRAND_DISPLAY);
+  ctx.font = `${titleSize}px ${BRAND_DISPLAY}`;
+  ctx.fillText(title, brandCenter, 194);
+  ctx.font = `27px ${BRAND_DISPLAY}`;
+  ctx.fillText('RECREATIONAL LOUNGE', brandCenter, 228);
+  ctx.textAlign = 'left';
   dashed(ctx, PADX, headerH, CR, headerH);
 
   // --- Greeting ---
@@ -141,14 +144,15 @@ export async function renderReceiptImage(input: ReceiptInput): Promise<Blob> {
   ctx.font = `700 24px ${SANS}`;
   fillEllipsizedText(ctx, m.stationLabel, PADX + 62, stationTop + 40, CR - PADX - 88);
   dashed(ctx, PADX + 26, stationTop + 72, CR - 26, stationTop + 72);
-  glyph(ctx, 'rupee', PADX + 30, stationTop + 106);
+  const timeRowY = stationTop + 94;
+  glyph(ctx, 'rupee', PADX + 30, timeRowY);
   ctx.fillStyle = INK;
   ctx.font = `600 22px ${SANS}`;
   ctx.textAlign = 'left';
-  ctx.fillText('Time', PADX + 62, stationTop + 106);
+  ctx.fillText('Time', PADX + 62, timeRowY);
   ctx.textAlign = 'right';
   ctx.font = `700 24px ${SANS}`;
-  ctx.fillText(fmtCurrency(m.timeCharge), CR - 26, stationTop + 106);
+  ctx.fillText(fmtCurrency(m.timeCharge), CR - 26, timeRowY);
   ctx.textAlign = 'left';
   if (m.minApplied) {
     ctx.fillStyle = INK_SOFT;
@@ -456,44 +460,40 @@ function dashed(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: numbe
 
 async function ensureFonts(): Promise<void> {
   try {
-    await (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready;
+    const fonts = (
+      document as Document & {
+        fonts?: {
+          ready: Promise<unknown>;
+          load(font: string, text?: string): Promise<unknown>;
+        };
+      }
+    ).fonts;
+    if (!fonts) return;
+    await Promise.all([
+      fonts.ready,
+      fonts.load(`54px ${BRAND_DISPLAY}`, 'THE SOCIAL CUE RECREATIONAL LOUNGE'),
+    ]);
   } catch {
     // Fonts not critical — fall back to system fonts.
   }
 }
 
-/**
- * Loads the six-stamp logo from public/rework.jpg, crops away the large white
- * canvas, and keys out the remaining white backdrop. Cached after first use.
- */
-let markPromise: Promise<HTMLCanvasElement | null> | null = null;
-function brandMark(): Promise<HTMLCanvasElement | null> {
-  markPromise ??= loadImage('/rework.jpg')
-    .then((img) => {
-      const out = document.createElement('canvas');
-      out.width = 164;
-      out.height = 290;
-      const c = out.getContext('2d');
-      if (!c) return null;
-      // Bounds of the complete 2 x 3 stamp logo inside the 5906px source.
-      const sx = img.width * (1898 / 5906);
-      const sy = img.height * (1126 / 5906);
-      const sw = img.width * (1638 / 5906);
-      const sh = img.height * (2904 / 5906);
-      c.drawImage(img, sx, sy, sw, sh, 0, 0, out.width, out.height);
-      const data = c.getImageData(0, 0, out.width, out.height);
-      const px = data.data;
-      // Softly key out near-white while preserving the cream artwork.
-      for (let i = 0; i < px.length; i += 4) {
-        const lightestEdge = Math.min(px[i] ?? 0, px[i + 1] ?? 0, px[i + 2] ?? 0);
-        if (lightestEdge >= 248) px[i + 3] = 0;
-        else if (lightestEdge > 232) px[i + 3] = Math.round(((248 - lightestEdge) / 16) * 255);
-      }
-      c.putImageData(data, 0, 0);
-      return out;
-    })
-    .catch(() => null);
-  return markPromise;
+/** Loads and caches the stacked logo used as the bill header's stamp source. */
+let logoPromise: Promise<HTMLImageElement | null> | null = null;
+function brandLogo(): Promise<HTMLImageElement | null> {
+  logoPromise ??= loadImage('/logo-stacked-clear.png').catch(() => null);
+  return logoPromise;
+}
+
+function drawStackedMark(ctx: CanvasRenderingContext2D, image: HTMLImageElement) {
+  // Crop out the wordmark from the source, retaining only the horizontal stamp row.
+  const sx = image.width * (36 / 800);
+  const sy = image.height * (25 / 348);
+  const sw = image.width * (728 / 800);
+  const sh = image.height * (146 / 348);
+  const width = CR - PADX - 24;
+  const height = width * (sh / sw);
+  ctx.drawImage(image, sx, sy, sw, sh, PADX + 12, 10, width, height);
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {

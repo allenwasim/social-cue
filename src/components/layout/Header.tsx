@@ -52,8 +52,8 @@ export function Header({ onMenuClick }: HeaderProps) {
           </button>
         ) : null}
         <span className={styles.brand}>
-          <Logo variant="mark" size={40} />
-          <Logo variant="wordmark" size={36} />
+          <Logo variant="mark" size={48} />
+          <Logo variant="wordmark" size={48} />
         </span>
       </div>
       <div className={styles.right}>
