@@ -13,10 +13,13 @@ export function PricingPage() {
   const auth = useAuthContext();
   const isAdmin = auth.status.state === 'authed' && auth.status.user.role === 'admin';
 
-  const [draft, setDraft] = useState<Record<keyof Pricing, string>>({
+  // Default the full-table rate to the legacy 2× board when a doc predates it.
+  const fullDefault = pricing.boardFull ?? pricing.board * 2;
+  const [draft, setDraft] = useState<Record<PriceKey, string>>({
     ps4: String(pricing.ps4),
     board: String(pricing.board),
     pool: String(pricing.pool),
+    boardFull: String(fullDefault),
   });
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -27,19 +30,22 @@ export function PricingPage() {
       ps4: String(pricing.ps4),
       board: String(pricing.board),
       pool: String(pricing.pool),
+      boardFull: String(pricing.boardFull ?? pricing.board * 2),
     });
-  }, [pricing.ps4, pricing.board, pricing.pool]);
+  }, [pricing.ps4, pricing.board, pricing.pool, pricing.boardFull]);
 
   const parsed = pricingSchema.safeParse({
     ps4: Number(draft.ps4),
     board: Number(draft.board),
     pool: Number(draft.pool),
+    boardFull: Number(draft.boardFull),
   });
 
   const dirty =
     Number(draft.ps4) !== pricing.ps4 ||
     Number(draft.board) !== pricing.board ||
-    Number(draft.pool) !== pricing.pool;
+    Number(draft.pool) !== pricing.pool ||
+    Number(draft.boardFull) !== fullDefault;
 
   async function save() {
     if (!parsed.success) return;
@@ -66,10 +72,10 @@ export function PricingPage() {
       </header>
 
       <div className={styles.grid}>
-        {(['ps4', 'board', 'pool'] as const).map((key) => (
+        {(['ps4', 'board', 'pool', 'boardFull'] as const).map((key) => (
           <StampCard accent={accentFor(key)} key={key}>
             <p className={styles.label}>{labelFor(key)}</p>
-            <p className={styles.current}>{fmtCurrency(pricing[key])} / hour</p>
+            <p className={styles.current}>{fmtCurrency(currentFor(key, pricing))} / hour</p>
             <Input
               label="₹ per hour"
               value={draft[key]}
@@ -82,8 +88,9 @@ export function PricingPage() {
       </div>
 
       <p className={styles.note}>
-        The full Board 1 (when not split) bills at <strong>2× the board rate</strong>. Each half of
-        Board 1 bills at the board rate.
+        Each half of Board 1 bills at the <strong>board rate</strong>. The full Board 1 (when not
+        split) bills at its own <strong>full-table rate</strong> above — set it to whatever you
+        like.
       </p>
 
       {isAdmin ? (
@@ -103,10 +110,34 @@ export function PricingPage() {
   );
 }
 
-function labelFor(key: keyof Pricing): string {
-  return key === 'ps4' ? 'Private room' : key === 'board' ? 'Board table' : 'Pool table';
+type PriceKey = 'ps4' | 'board' | 'pool' | 'boardFull';
+
+function labelFor(key: PriceKey): string {
+  switch (key) {
+    case 'ps4':
+      return 'Private room';
+    case 'board':
+      return 'Board table';
+    case 'pool':
+      return 'Pool table';
+    case 'boardFull':
+      return 'Board 1 (full table)';
+  }
 }
 
-function accentFor(key: keyof Pricing): 'purple' | 'orange' | 'green' {
-  return key === 'ps4' ? 'purple' : key === 'board' ? 'orange' : 'green';
+function currentFor(key: PriceKey, pricing: Pricing): number {
+  return key === 'boardFull' ? (pricing.boardFull ?? pricing.board * 2) : pricing[key];
+}
+
+function accentFor(key: PriceKey): 'purple' | 'orange' | 'green' | 'red' {
+  switch (key) {
+    case 'ps4':
+      return 'purple';
+    case 'board':
+      return 'orange';
+    case 'pool':
+      return 'green';
+    case 'boardFull':
+      return 'red';
+  }
 }

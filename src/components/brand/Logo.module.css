@@ -1,32 +1,7 @@
 .logo {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--color-ink);
-}
-
-.mark {
-  flex-shrink: 0;
-  width: var(--logo-size);
-  height: var(--logo-size);
-  object-fit: contain;
-  border-radius: calc(var(--logo-size) * 0.16);
-}
-
-.wordmark {
-  display: flex;
-  flex-direction: column;
-  font-family: var(--font-display);
-  font-weight: 900;
-  line-height: 0.92;
-  letter-spacing: -0.02em;
-  font-size: calc(var(--logo-size) * 0.45);
-}
-
-.wordmark span {
   display: block;
-}
-
-.wordmark span:last-child {
-  color: var(--color-stamp-red);
+  width: auto;
+  object-fit: contain;
+  /* The artwork ships on a cream backdrop; multiply melts it into the paper. */
+  mix-blend-mode: multiply;
 }

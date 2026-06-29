@@ -12,24 +12,13 @@ const RED = '#c73e3a';
 const RAIL = '#8a2e28';
 const LINE = 'rgba(30,42,56,0.16)';
 
-const W = 1024;
+const W = 820;
 const RAIL_W = 74;
-const PADX = 104; // content left edge (past the rail)
-const PADR = 48;
-const CONTENT_R = W - PADR;
+const PADX = 112; // content left edge (past the rail)
+const PADR = 56;
+const CR = W - PADR; // content right edge
 const SERIF = "'Fraunces', Georgia, serif";
 const SANS = "'Inter', system-ui, sans-serif";
-
-/* The six brand "stamps" down the right side. */
-const STAMPS: { color: string; icon: StampIcon }[] = [
-  { color: '#2b7a8b', icon: 'dice' },
-  { color: '#e0972a', icon: 'cards' },
-  { color: '#1c1c1c', icon: 'eightball' },
-  { color: '#b5432a', icon: 'pool' },
-  { color: '#cf3b34', icon: 'gamepad' },
-  { color: '#5d7c3f', icon: 'projector' },
-];
-type StampIcon = 'dice' | 'cards' | 'eightball' | 'pool' | 'gamepad' | 'projector';
 
 interface ChargeRow {
   label: string;
@@ -40,42 +29,35 @@ interface ChargeRow {
 function receiptModel(input: ReceiptInput) {
   const { session, finalBill, payment, cashAmount, onlineAmount, endTime } = input;
   const firstName = session.guestName.split(' ')[0] ?? session.guestName;
-  const start = format(session.startTime.toDate(), 'd MMM, h:mm a');
-  const end = format(endTime, 'h:mm a');
   const moved = session.legs && session.legs.length > 1 ? session.legs : null;
-  const stationLabel = moved ? 'Multiple tables' : requireStation(session.stationId).label;
-
   const charges: ChargeRow[] = moved
     ? moved.map((l) => ({ label: requireStation(l.stationId).label, amount: l.amount }))
     : [{ label: 'Time', amount: session.sessionBill }];
   for (const e of session.extrasItems) {
     charges.push({ label: e.qty && e.qty > 1 ? `${e.name} × ${e.qty}` : e.name, amount: e.amount });
   }
-
-  const split =
-    payment === 'mixed'
-      ? paymentSplit({ payment, amount: finalBill, cashAmount, onlineAmount })
-      : null;
-
   return {
     firstName,
-    start,
-    end,
+    start: format(session.startTime.toDate(), 'd MMM, h:mm a'),
+    end: format(endTime, 'h:mm a'),
     duration: fmtDuration(session.totalSec),
-    stationLabel,
+    stationLabel: moved ? 'Multiple tables' : requireStation(session.stationId).label,
     timeCharge: session.sessionBill,
     minApplied: session.minApplied,
     charges,
     finalBill,
     payment,
-    split,
+    split:
+      payment === 'mixed'
+        ? paymentSplit({ payment, amount: finalBill, cashAmount, onlineAmount })
+        : null,
   };
 }
 
 /**
- * Renders a branded receipt PNG (red rail, 8-ball header, brand stamps, charges
- * breakdown, total + payment footer) so staff can paste one tidy image into the
- * WhatsApp chat. Returns the PNG blob.
+ * Renders a branded receipt PNG (red rail, brand mark header, itemised charges,
+ * total + payment, cash/online footer) so staff can paste one tidy image into
+ * the WhatsApp chat. Returns the PNG blob.
  */
 export async function renderReceiptImage(input: ReceiptInput): Promise<Blob> {
   if (typeof document === 'undefined') {
@@ -83,16 +65,19 @@ export async function renderReceiptImage(input: ReceiptInput): Promise<Blob> {
   }
   await ensureFonts();
   const m = receiptModel(input);
+  const mark = await brandMark();
 
-  // --- Height is content-driven so long bills don't clip. ---
-  const stampsTop = 300;
-  const stampSize = 132;
-  const stampGap = 22;
-  const stampsBottom = stampsTop + 3 * stampSize + 2 * stampGap;
-  const chargesTop = stampsBottom + 56;
-  const rowH = 44;
-  const chargesH = 48 + m.charges.length * rowH + 28 + 96 + (m.split ? 132 : 96) + 80;
-  const H = Math.ceil(chargesTop + chargesH);
+  // --- Content-driven height so long bills never clip. ---
+  const headerH = 232;
+  const infoTop = headerH + 92;
+  const infoH = 76;
+  const stationTop = infoTop + infoH + 20;
+  const stationH = m.minApplied ? 150 : 116;
+  const chargesTop = stationTop + stationH + 48;
+  const rowH = 42;
+  const totalBlockH = 150;
+  const footerH = m.split ? 116 : 0;
+  const H = Math.ceil(chargesTop + 30 + m.charges.length * rowH + 26 + totalBlockH + footerH + 96);
 
   const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
   const canvas = document.createElement('canvas');
@@ -102,151 +87,151 @@ export async function renderReceiptImage(input: ReceiptInput): Promise<Blob> {
   if (!ctx) throw new Error('Canvas is not supported on this device.');
   ctx.scale(dpr, dpr);
 
-  // Background + left rail.
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = RAIL;
   ctx.fillRect(0, 0, RAIL_W, H);
   drawRailText(ctx, H);
 
-  drawHeader(ctx);
-  dashed(ctx, PADX, 232, CONTENT_R, 232);
-
-  // Greeting.
+  // --- Header: the six-stamp brand mark + wordmark ---
+  // Keep this as a compact header mark; the old oversized stamp grid is gone.
+  if (mark) ctx.drawImage(mark, PADX, 54, 70, 124);
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = INK;
-  ctx.font = `700 30px ${SANS}`;
-  ctx.fillText(`Hi ${m.firstName},`, PADX, 286);
-  ctx.fillStyle = INK_SOFT;
-  ctx.font = `20px ${SANS}`;
-  ctx.fillText('thanks for hanging out today.', PADX, 320);
-
-  // Left info + station panels.
-  const colW = 470;
-  panel(ctx, PADX, stampsTop + 18, colW, 78);
-  glyph(ctx, 'clock', PADX + 28, stampsTop + 18 + 39);
-  const infoY = stampsTop + 18 + 39;
-  const timeStr = `${m.start}  →  ${m.end}`;
-  ctx.fillStyle = INK;
-  ctx.font = `600 21px ${SANS}`;
-  ctx.textBaseline = 'middle';
-  ctx.fillText(timeStr, PADX + 60, infoY);
-  const timeW = ctx.measureText(timeStr).width; // measure with the time font
+  ctx.font = `800 44px ${SERIF}`;
+  ctx.fillText('THE SOCIAL CUE', PADX + 90, 110);
   ctx.fillStyle = RED;
   ctx.font = `700 19px ${SANS}`;
-  ctx.fillText(`(${m.duration})`, PADX + 60 + timeW + 16, infoY);
+  ctx.fillText('—  C A L I C U T  —', PADX + 92, 142);
+  dashed(ctx, PADX, headerH, CR, headerH);
 
-  const sp = stampsTop + 18 + 78 + 22;
-  const spH = m.minApplied ? 168 : 132;
-  panel(ctx, PADX, sp, colW, spH);
-  glyph(ctx, 'pin', PADX + 28, sp + 38);
+  // --- Greeting ---
   ctx.fillStyle = INK;
-  ctx.font = `700 23px ${SANS}`;
+  ctx.font = `700 30px ${SANS}`;
+  ctx.fillText(`Hi ${m.firstName},`, PADX, headerH + 48);
+  ctx.fillStyle = INK_SOFT;
+  ctx.font = `20px ${SANS}`;
+  ctx.fillText('thanks for hanging out today.', PADX, headerH + 80);
+
+  // --- Time panel ---
+  panel(ctx, PADX, infoTop, CR - PADX, infoH);
+  glyph(ctx, 'clock', PADX + 30, infoTop + infoH / 2);
+  const timeStr = `${m.start}  →  ${m.end}`;
   ctx.textBaseline = 'middle';
-  ctx.fillText(m.stationLabel, PADX + 60, sp + 38);
-  dashed(ctx, PADX + 24, sp + 70, PADX + colW - 24, sp + 70);
-  glyph(ctx, 'rupee', PADX + 28, sp + 104);
+  ctx.fillStyle = INK;
+  const timeX = PADX + 62;
+  const durationStr = `(${m.duration})`;
+  const timeFont = fitInlineFonts(ctx, timeStr, durationStr, CR - 26 - timeX, 21, 19);
+  ctx.font = `600 ${timeFont.left}px ${SANS}`;
+  ctx.fillText(timeStr, timeX, infoTop + infoH / 2);
+  const timeW = ctx.measureText(timeStr).width;
+  ctx.fillStyle = RED;
+  ctx.font = `700 ${timeFont.right}px ${SANS}`;
+  ctx.fillText(durationStr, timeX + timeW + 16, infoTop + infoH / 2);
+
+  // --- Station panel ---
+  panel(ctx, PADX, stationTop, CR - PADX, stationH);
+  glyph(ctx, 'pin', PADX + 30, stationTop + 40);
+  ctx.fillStyle = INK;
+  ctx.font = `700 24px ${SANS}`;
+  fillEllipsizedText(ctx, m.stationLabel, PADX + 62, stationTop + 40, CR - PADX - 88);
+  dashed(ctx, PADX + 26, stationTop + 72, CR - 26, stationTop + 72);
+  glyph(ctx, 'rupee', PADX + 30, stationTop + 106);
   ctx.fillStyle = INK;
   ctx.font = `600 22px ${SANS}`;
-  ctx.fillText('Time', PADX + 60, sp + 104);
+  ctx.textAlign = 'left';
+  ctx.fillText('Time', PADX + 62, stationTop + 106);
   ctx.textAlign = 'right';
   ctx.font = `700 24px ${SANS}`;
-  ctx.fillText(fmtCurrency(m.timeCharge), PADX + colW - 24, sp + 104);
+  ctx.fillText(fmtCurrency(m.timeCharge), CR - 26, stationTop + 106);
   ctx.textAlign = 'left';
   if (m.minApplied) {
     ctx.fillStyle = INK_SOFT;
     ctx.font = `16px ${SANS}`;
-    ctx.fillText('Minimum charge applied (session under 30 min).', PADX + 60, sp + 138);
+    ctx.fillText('Minimum charge applied (session under 30 min).', PADX + 62, stationTop + 134);
   }
 
-  // Right-hand brand stamps (2 columns × 3 rows).
-  const gridLeft = PADX + colW + 40;
-  STAMPS.forEach((s, i) => {
-    const col = i % 2;
-    const row = Math.floor(i / 2);
-    drawStamp(
-      ctx,
-      gridLeft + col * (stampSize + stampGap),
-      stampsTop + row * (stampSize + stampGap),
-      stampSize,
-      s.color,
-      s.icon,
-    );
-  });
-
   // --- Charges ---
-  let y = chargesTop;
   ctx.textBaseline = 'alphabetic';
+  let y = chargesTop;
   ctx.fillStyle = RED;
   ctx.font = `700 18px ${SANS}`;
   ctx.fillText('CHARGES', PADX, y);
-  y += 26;
-  ctx.font = `20px ${SANS}`;
+  y += 30;
   for (const row of m.charges) {
+    const amount = fmtCurrency(row.amount);
     ctx.fillStyle = INK;
     ctx.textAlign = 'left';
-    ctx.fillText(row.label, PADX, y + 20);
+    ctx.font = `20px ${SANS}`;
+    const amountW = measureWithFont(ctx, `600 20px ${SANS}`, amount);
+    fillEllipsizedText(ctx, row.label, PADX, y, CR - PADX - amountW - 24);
     ctx.textAlign = 'right';
     ctx.font = `600 20px ${SANS}`;
-    ctx.fillText(fmtCurrency(row.amount), CONTENT_R, y + 20);
-    ctx.font = `20px ${SANS}`;
+    ctx.fillText(amount, CR, y);
     ctx.textAlign = 'left';
     y += rowH;
   }
 
-  // Solid rule above the total.
-  y += 6;
+  // Rule above total.
+  y += 4;
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(PADX, y);
-  ctx.lineTo(PADX + 360, y);
+  ctx.lineTo(PADX + 320, y);
   ctx.stroke();
 
   // TOTAL + payment stamp.
-  y += 36;
+  y += 40;
   ctx.fillStyle = INK;
   ctx.font = `700 20px ${SANS}`;
   ctx.fillText('TOTAL', PADX, y);
-  y += 46;
-  ctx.font = `800 52px ${SANS}`;
-  ctx.fillText(fmtCurrency(m.finalBill), PADX, y);
-  const totalW = ctx.measureText(fmtCurrency(m.finalBill)).width;
-  drawPaymentStamp(ctx, PADX + totalW + 30, y - 40, `(${labelPayment(m.payment).toUpperCase()})`);
+  y += 50;
+  const total = fmtCurrency(m.finalBill);
+  const paymentText = `(${labelPayment(m.payment).toUpperCase()})`;
+  const stampW = paymentStampWidth(ctx, paymentText);
+  const totalSize = fitFontSize(ctx, total, CR - PADX - stampW - 48, 52, 34, 800, SANS);
+  ctx.font = `800 ${totalSize}px ${SANS}`;
+  ctx.fillText(total, PADX, y);
+  drawPaymentStamp(ctx, CR - stampW, y - 42, paymentText);
 
-  // Payment footer.
-  y += 40;
+  // Mixed payment footer.
   if (m.split) {
-    panel(ctx, PADX, y, CONTENT_R - PADX, 96);
-    const mid = (PADX + CONTENT_R) / 2;
-    drawMoney(ctx, PADX + 36, y + 48);
-    ctx.fillStyle = INK_SOFT;
-    ctx.font = `600 18px ${SANS}`;
+    y += 40;
+    panel(ctx, PADX, y, CR - PADX, 96);
+    const mid = (PADX + CR) / 2;
+    drawMoney(ctx, PADX + 38, y + 48);
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.fillText('Cash', PADX + 92, y + 48);
-    ctx.fillStyle = INK;
-    ctx.font = `800 26px ${SANS}`;
-    ctx.fillText(fmtCurrency(m.split.cash), PADX + 150, y + 48);
-    dashed(ctx, mid, y + 22, mid, y + 74);
-    drawCard(ctx, mid + 36, y + 48);
     ctx.fillStyle = INK_SOFT;
     ctx.font = `600 18px ${SANS}`;
-    ctx.fillText('Online', mid + 96, y + 48);
+    ctx.fillText('Cash', PADX + 76, y + 48);
     ctx.fillStyle = INK;
-    ctx.font = `800 26px ${SANS}`;
-    ctx.fillText(fmtCurrency(m.split.online), mid + 168, y + 48);
+    ctx.font = `800 23px ${SANS}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(fmtCurrency(m.split.cash), mid - 24, y + 48);
+    dashed(ctx, mid, y + 22, mid, y + 74);
+    drawCard(ctx, mid + 38, y + 48);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = INK_SOFT;
+    ctx.font = `600 18px ${SANS}`;
+    ctx.fillText('Online', mid + 76, y + 48);
+    ctx.fillStyle = INK;
+    ctx.font = `800 23px ${SANS}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(fmtCurrency(m.split.online), CR - 24, y + 48);
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     y += 96;
   }
 
-  // Footer line.
-  y += 56;
-  dashed(ctx, PADX, y, CONTENT_R, y);
+  // Footer.
+  y += 54;
+  dashed(ctx, PADX, y, CR, y);
   ctx.fillStyle = INK_SOFT;
   ctx.font = `18px ${SANS}`;
   ctx.textAlign = 'center';
-  ctx.fillText('Come back soon for more good times. 🎲🎮', (PADX + CONTENT_R) / 2, y + 34);
+  ctx.fillText('Come back soon for more good times. 🎲🎮', (PADX + CR) / 2, y + 34);
   ctx.textAlign = 'left';
 
   return await new Promise<Blob>((resolve, reject) => {
@@ -258,28 +243,6 @@ export async function renderReceiptImage(input: ReceiptInput): Promise<Blob> {
 }
 
 /* ---------- drawing helpers ---------- */
-
-function drawHeader(ctx: CanvasRenderingContext2D) {
-  // 8-ball logo.
-  const cx = PADX + 34;
-  const cy = 110;
-  circle(ctx, cx, cy, 36, INK);
-  circle(ctx, cx, cy, 15, PAPER);
-  ctx.fillStyle = INK;
-  ctx.font = `700 16px ${SANS}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('8', cx, cy + 1);
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-
-  ctx.fillStyle = INK;
-  ctx.font = `800 46px ${SERIF}`;
-  ctx.fillText('THE SOCIAL CUE', PADX + 90, 122);
-  ctx.fillStyle = RED;
-  ctx.font = `700 20px ${SANS}`;
-  ctx.fillText('—  C A L I C U T  —', PADX + 92, 156);
-}
 
 function drawRailText(ctx: CanvasRenderingContext2D, h: number) {
   ctx.save();
@@ -323,114 +286,74 @@ function drawPaymentStamp(ctx: CanvasRenderingContext2D, x: number, y: number, t
   ctx.textBaseline = 'alphabetic';
 }
 
-function drawStamp(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  s: number,
-  color: string,
-  icon: StampIcon,
-) {
-  roundRect(ctx, x, y, s, s, 10);
-  ctx.fillStyle = color;
-  ctx.fill();
-  // Scalloped (postage) edge: stamp paper-coloured circles around the border.
-  const r = 6;
-  const n = Math.round(s / (r * 2.1));
-  const step = s / n;
-  ctx.fillStyle = PAPER;
-  for (let i = 0; i <= n; i++) {
-    const p = i * step;
-    circle(ctx, x + p, y, r);
-    circle(ctx, x + p, y + s, r);
-    circle(ctx, x, y + p, r);
-    circle(ctx, x + s, y + p, r);
-  }
-  drawStampIcon(ctx, icon, x, y, s);
+function paymentStampWidth(ctx: CanvasRenderingContext2D, text: string): number {
+  return measureWithFont(ctx, `800 22px ${SANS}`, text) + 36;
 }
 
-function drawStampIcon(
-  ctx: CanvasRenderingContext2D,
-  icon: StampIcon,
-  x: number,
-  y: number,
-  s: number,
-) {
-  const cx = x + s / 2;
-  const cy = y + s / 2;
+function measureWithFont(ctx: CanvasRenderingContext2D, font: string, text: string): number {
   ctx.save();
-  ctx.strokeStyle = PAPER;
-  ctx.fillStyle = PAPER;
-  ctx.lineWidth = s * 0.035;
-  ctx.lineJoin = 'round';
-  const u = s * 0.16;
-  switch (icon) {
-    case 'dice': {
-      strokeRound(ctx, cx - u * 1.7, cy - u * 0.3, u * 1.7, u * 1.7, 6);
-      strokeRound(ctx, cx + u * 0.1, cy - u * 1.6, u * 1.7, u * 1.7, 6);
-      const pips: [number, number][] = [
-        [-1, 0.5],
-        [-0.4, 1.1],
-      ];
-      for (const [dx, dy] of pips)
-        dot(ctx, cx - u * 0.85 + dx * u * 0.5, cy + u * 0.55 + dy * u * 0.5, s * 0.02);
-      break;
-    }
-    case 'cards': {
-      strokeRound(ctx, cx - u * 1.5, cy - u, u * 1.7, u * 2.2, 6);
-      strokeRound(ctx, cx - u * 0.3, cy - u * 1.3, u * 1.7, u * 2.2, 6);
-      break;
-    }
-    case 'eightball': {
-      circle(ctx, cx, cy, s * 0.26, PAPER);
-      ctx.fillStyle = '#1c1c1c';
-      ctx.font = `700 ${s * 0.22}px ${SANS}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('8', cx, cy + 1);
-      break;
-    }
-    case 'pool': {
-      strokeRound(ctx, cx - u * 1.4, cy - u * 1.4, u * 2.8, u * 2.8, 8);
-      ctx.beginPath();
-      ctx.arc(cx, cy, s * 0.06, 0, Math.PI * 2);
-      ctx.stroke();
-      const corners: [number, number][] = [
-        [-1, -1],
-        [1, -1],
-        [-1, 1],
-        [1, 1],
-      ];
-      for (const [dx, dy] of corners) dot(ctx, cx + dx * u, cy + dy * u, s * 0.018);
-      break;
-    }
-    case 'gamepad': {
-      strokeRound(ctx, cx - u * 1.8, cy - u, u * 3.6, u * 2, u);
-      dot(ctx, cx + u, cy - u * 0.2, s * 0.02);
-      dot(ctx, cx + u * 1.4, cy + u * 0.3, s * 0.02);
-      ctx.beginPath();
-      ctx.moveTo(cx - u * 1.2, cy);
-      ctx.lineTo(cx - u * 0.4, cy);
-      ctx.moveTo(cx - u * 0.8, cy - u * 0.4);
-      ctx.lineTo(cx - u * 0.8, cy + u * 0.4);
-      ctx.stroke();
-      break;
-    }
-    case 'projector': {
-      strokeRound(ctx, cx - u * 1.8, cy - u, u * 3.2, u * 2, 6);
-      ctx.beginPath();
-      ctx.arc(cx - u * 0.4, cy, s * 0.09, 0, Math.PI * 2);
-      ctx.stroke();
-      dot(ctx, cx + u * 0.9, cy - u * 0.4, s * 0.016);
-      break;
-    }
-  }
+  ctx.font = font;
+  const width = ctx.measureText(text).width;
   ctx.restore();
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
+  return width;
 }
 
-/* small icon glyphs used in the left-hand panels */
+function fitFontSize(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  preferred: number,
+  minimum: number,
+  weight: number,
+  family: string,
+): number {
+  let size = preferred;
+  while (size > minimum && measureWithFont(ctx, `${weight} ${size}px ${family}`, text) > maxWidth) {
+    size -= 1;
+  }
+  return size;
+}
+
+function fitInlineFonts(
+  ctx: CanvasRenderingContext2D,
+  left: string,
+  right: string,
+  maxWidth: number,
+  leftPreferred: number,
+  rightPreferred: number,
+): { left: number; right: number } {
+  let leftSize = leftPreferred;
+  let rightSize = rightPreferred;
+  while (leftSize > 15) {
+    const width =
+      measureWithFont(ctx, `600 ${leftSize}px ${SANS}`, left) +
+      16 +
+      measureWithFont(ctx, `700 ${rightSize}px ${SANS}`, right);
+    if (width <= maxWidth) break;
+    leftSize -= 1;
+    rightSize = Math.max(14, rightSize - 1);
+  }
+  return { left: leftSize, right: rightSize };
+}
+
+function fillEllipsizedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+) {
+  if (ctx.measureText(text).width <= maxWidth) {
+    ctx.fillText(text, x, y);
+    return;
+  }
+  let value = text;
+  while (value.length > 1 && ctx.measureText(`${value}…`).width > maxWidth) {
+    value = value.slice(0, -1);
+  }
+  ctx.fillText(`${value.trimEnd()}…`, x, y);
+}
+
 function glyph(
   ctx: CanvasRenderingContext2D,
   kind: 'clock' | 'pin' | 'rupee',
@@ -507,32 +430,10 @@ function roundRect(
   ctx.closePath();
 }
 
-function strokeRound(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-) {
-  roundRect(ctx, x, y, w, h, r);
-  ctx.stroke();
-}
-
 function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill?: string) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
-  if (fill) {
-    ctx.fillStyle = fill;
-    ctx.fill();
-  } else {
-    ctx.fill();
-  }
-}
-
-function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+  if (fill) ctx.fillStyle = fill;
   ctx.fill();
 }
 
@@ -554,6 +455,49 @@ async function ensureFonts(): Promise<void> {
   } catch {
     // Fonts not critical — fall back to system fonts.
   }
+}
+
+/**
+ * Loads the six-stamp logo from public/rework.jpg, crops away the large white
+ * canvas, and keys out the remaining white backdrop. Cached after first use.
+ */
+let markPromise: Promise<HTMLCanvasElement | null> | null = null;
+function brandMark(): Promise<HTMLCanvasElement | null> {
+  markPromise ??= loadImage('/rework.jpg')
+    .then((img) => {
+      const out = document.createElement('canvas');
+      out.width = 164;
+      out.height = 290;
+      const c = out.getContext('2d');
+      if (!c) return null;
+      // Bounds of the complete 2 x 3 stamp logo inside the 5906px source.
+      const sx = img.width * (1898 / 5906);
+      const sy = img.height * (1126 / 5906);
+      const sw = img.width * (1638 / 5906);
+      const sh = img.height * (2904 / 5906);
+      c.drawImage(img, sx, sy, sw, sh, 0, 0, out.width, out.height);
+      const data = c.getImageData(0, 0, out.width, out.height);
+      const px = data.data;
+      // Softly key out near-white while preserving the cream artwork.
+      for (let i = 0; i < px.length; i += 4) {
+        const lightestEdge = Math.min(px[i] ?? 0, px[i + 1] ?? 0, px[i + 2] ?? 0);
+        if (lightestEdge >= 248) px[i + 3] = 0;
+        else if (lightestEdge > 232) px[i + 3] = Math.round(((248 - lightestEdge) / 16) * 255);
+      }
+      c.putImageData(data, 0, 0);
+      return out;
+    })
+    .catch(() => null);
+  return markPromise;
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Could not load ${src}`));
+    img.src = src;
+  });
 }
 
 /**

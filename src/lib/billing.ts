@@ -9,6 +9,11 @@ export const MIN_CHARGE_FACTOR = 0.6;
 
 export function rateForStation(stationId: string, pricing: Pricing): number {
   const station = requireStation(stationId);
+  // The full Board 1 has its own configured rate; fall back to 2× board for
+  // older pricing docs that predate the dedicated full-table price.
+  if (station.largeRole === 'full') {
+    return pricing.boardFull ?? baseRate('board', pricing) * (station.rateMultiplier ?? 1);
+  }
   const base = baseRate(station.type, pricing);
   return base * (station.rateMultiplier ?? 1);
 }

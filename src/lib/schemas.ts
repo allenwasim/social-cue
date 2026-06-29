@@ -129,6 +129,12 @@ export const pricingSchema = z.object({
   ps4: z.number().positive(),
   board: z.number().positive(),
   pool: z.number().positive(),
+  /**
+   * Hourly rate for the full (un-split) Board 1. Independent of the half rate —
+   * set it to whatever the full table should cost. Older pricing docs omit it,
+   * in which case billing falls back to 2× the board rate.
+   */
+  boardFull: z.number().positive().optional(),
 });
 export type Pricing = z.infer<typeof pricingSchema>;
 

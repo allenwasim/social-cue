@@ -32,13 +32,11 @@ export interface ReceiptInput {
 }
 
 /**
- * The short text we drop into the WhatsApp chat. The itemised bill now travels
- * as a pasted image ({@link renderReceiptImage}), so the message stays warm and
- * brief rather than repeating every line.
+ * The short text we drop into the WhatsApp chat. The itemised bill travels as a
+ * pasted image ({@link renderReceiptImage}), so the message stays a simple note.
  */
-export function buildShortMessage(session: Pick<ReceiptSession, 'guestName'>): string {
-  const firstName = session.guestName.split(' ')[0] ?? session.guestName;
-  return `Hi ${firstName}, thanks for hanging out at THE SOCIAL CUE today — your bill is attached. Visit us again soon! 🎱🎲`;
+export function buildShortMessage(): string {
+  return 'Thanks for visiting THE SOCIAL CUE — see you again soon! 🎱';
 }
 
 export function buildWhatsAppReceipt({
@@ -122,7 +120,7 @@ export function whatsAppUrl(phone: string | undefined, text: string): string {
  *  - Chrome/Firefox popup blockers don't intercept anchor clicks.
  */
 export function openWhatsAppReceipt(input: ReceiptInput): void {
-  const text = buildShortMessage(input.session);
+  const text = buildShortMessage();
   const url = whatsAppUrl(input.session.guestPhone, text);
 
   if (typeof document === 'undefined') return;

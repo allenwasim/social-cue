@@ -18,12 +18,22 @@ import { fmtCurrency, round2 } from '@/lib/billing';
 import { labelPayment, paymentSplit } from '@/lib/payments';
 import { downloadXlsx } from '@/lib/exportXlsx';
 import { presetRange } from '@/lib/dateRange';
-import { accountSchema, type Account, type AccountType, type PaymentMethod } from '@/lib/schemas';
+import {
+  accountSchema,
+  stockMovementSchema,
+  type Account,
+  type AccountType,
+  type PaymentMethod,
+  type StockMovement,
+} from '@/lib/schemas';
 import { updateAccountAmount } from '@/lib/sessionActions';
 import { EditAmountSheet } from '@/components/modals/EditAmountSheet';
 import styles from './AccountsPage.module.css';
 
 type Filter = 'all' | 'income' | 'expense' | 'session' | 'stock';
+
+/** A ledger row, optionally a read-only synthetic entry (e.g. session snacks). */
+type LedgerRow = Account & { readonly?: boolean };
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -68,7 +78,46 @@ export function AccountsPage() {
     range,
   });
 
-  const filtered = useMemo(() => rows.filter((r) => matchesFilter(r, filter)), [rows, filter]);
+  // Snacks sold inside sessions live in stockMovements (the session's own
+  // income row bundles them into the table bill), so surface them under the
+  // Stock filter for a complete stock-revenue picture.
+  const { rows: movements } = useDateRangeRows<StockMovement>({
+    collectionPath: 'stockMovements',
+    orderByField: 'createdAt',
+    orderByDir: 'desc',
+    parse: (id, data) => {
+      const parsed = stockMovementSchema.safeParse({ ...data, id });
+      return parsed.success ? parsed.data : undefined;
+    },
+    range,
+  });
+
+  const sessionStockRows = useMemo<LedgerRow[]>(
+    () =>
+      movements
+        .filter((m) => m.type === 'sale' && m.source === 'session')
+        .map((m) => ({
+          id: `mv-${m.id}`,
+          type: 'income' as const,
+          source: 'stock' as const,
+          category: m.name,
+          amount: m.amount ?? 0,
+          remark: `${m.qty > 1 ? `× ${m.qty} · ` : ''}sold in session`,
+          businessDate: m.businessDate,
+          businessMonth: m.businessMonth,
+          createdAt: m.createdAt,
+          readonly: true,
+        })),
+    [movements],
+  );
+
+  const filtered = useMemo<LedgerRow[]>(() => {
+    const base = rows.filter((r) => matchesFilter(r, filter));
+    if (filter !== 'stock') return base;
+    return [...base, ...sessionStockRows].sort((a, b) =>
+      a.businessDate < b.businessDate ? 1 : -1,
+    );
+  }, [rows, filter, sessionStockRows]);
 
   // Stats follow the active filter so "Sessions" / "Stock" surface that
   // slice's revenue (and its cash/online split) directly.
@@ -80,15 +129,18 @@ export function AccountsPage() {
     for (const r of filtered) {
       if (r.type === 'income') {
         income += r.amount;
-        // Cash-in-hand reconciliation: only income brings money in.
-        const s = paymentSplit({
-          payment: r.payment ?? 'cash',
-          amount: r.amount,
-          cashAmount: r.cashAmount,
-          onlineAmount: r.onlineAmount,
-        });
-        cash += s.cash;
-        online += s.online;
+        // Session-snack rows carry no per-snack payment split, so they add to
+        // revenue but not to the cash/online reconciliation.
+        if (!r.readonly) {
+          const s = paymentSplit({
+            payment: r.payment ?? 'cash',
+            amount: r.amount,
+            cashAmount: r.cashAmount,
+            onlineAmount: r.onlineAmount,
+          });
+          cash += s.cash;
+          online += s.online;
+        }
       } else {
         expense += r.amount;
       }
@@ -265,7 +317,7 @@ function Row({
   onDelete,
   onEdit,
 }: {
-  row: Account;
+  row: LedgerRow;
   isAdmin: boolean;
   onDelete: () => void;
   onEdit: () => void;
@@ -279,6 +331,7 @@ function Row({
             {row.description ? (
               <span className={styles.entryDesc}> — {row.description}</span>
             ) : null}
+            {row.readonly ? <StampPill tone="info">in session</StampPill> : null}
           </p>
           <p className={styles.entryMeta}>
             {row.businessDate}
@@ -296,7 +349,7 @@ function Row({
           <StampPill tone={row.type === 'income' ? 'available' : 'occupied'}>
             {row.type === 'income' ? '+' : '−'} {fmtCurrency(row.amount)}
           </StampPill>
-          {isAdmin ? (
+          {isAdmin && !row.readonly ? (
             <>
               <Button size="sm" variant="ghost" onClick={onEdit}>
                 Edit
@@ -315,11 +368,11 @@ function Row({
 
 interface DayGroup {
   day: string;
-  entries: Account[];
+  entries: LedgerRow[];
 }
 
-function groupByDate(rows: Account[]): DayGroup[] {
-  const byDay = new Map<string, Account[]>();
+function groupByDate(rows: LedgerRow[]): DayGroup[] {
+  const byDay = new Map<string, LedgerRow[]>();
   for (const r of rows) {
     const list = byDay.get(r.businessDate) ?? [];
     list.push(r);

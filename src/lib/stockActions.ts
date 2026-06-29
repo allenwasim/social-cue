@@ -54,6 +54,16 @@ export async function deleteStockType(id: string): Promise<void> {
   await deleteDoc(doc(db, 'stockItems', id));
 }
 
+/**
+ * Admin: remove a single stock-ledger entry (a history row). This only deletes
+ * the movement record — it does not adjust on-hand counts or any linked
+ * accounts row, so use it to prune mistaken/duplicate history, not to reverse a
+ * sale.
+ */
+export async function deleteStockMovement(id: string): Promise<void> {
+  await deleteDoc(doc(db, 'stockMovements', id));
+}
+
 /** Staff: add units to inventory and bank a restock movement. */
 export async function restockItem(id: string, qty: number): Promise<void> {
   if (!Number.isInteger(qty) || qty <= 0)

@@ -29,7 +29,7 @@ export function LoginPage() {
   return (
     <main className={styles.page}>
       <div className={styles.card}>
-        <Logo size={56} />
+        <Logo variant="stacked" size={150} />
         <h1 className={styles.heading}>Welcome back.</h1>
         <p className={styles.subheading}>Sign in to manage the floor.</p>
         <Button

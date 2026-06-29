@@ -56,6 +56,15 @@ test('rateForStation: each half of the large board is the normal board rate', ()
   expect(rateForStation('board-large-B', PRICING)).toBe(80);
 });
 
+test('rateForStation: a configured full-table rate overrides the 2× fallback', () => {
+  const withFull: Pricing = { ...PRICING, boardFull: 200 };
+  expect(rateForStation('board-large-full', withFull)).toBe(200);
+  // Halves are unaffected by the full-table rate.
+  expect(rateForStation('board-large-A', withFull)).toBe(80);
+  // Without a configured rate it still falls back to 2× the board rate.
+  expect(rateForStation('board-large-full', PRICING)).toBe(160);
+});
+
 test('rateForStation: a split half always matches the normal board tables', () => {
   for (const p of [PRICING, { ps4: 200, board: 120, pool: 90 }] satisfies Pricing[]) {
     expect(rateForStation('board-large-A', p)).toBe(rateForStation('board-2', p));

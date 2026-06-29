@@ -65,10 +65,9 @@ test('mixed payment adds a cash/online split line to the receipt body', () => {
   expect(text).toContain('Cash ₹200 · Online ₹100');
 });
 
-test('short message greets by first name and stays brief', () => {
-  const msg = buildShortMessage(fakeSession({ guestName: 'Asha Menon' }));
-  expect(msg).toContain('Hi Asha');
-  expect(msg).not.toContain('TOTAL');
+test('short message is a simple thank-you (bill rides as an image)', () => {
+  const msg = buildShortMessage();
+  expect(msg).toBe('Thanks for visiting THE SOCIAL CUE — see you again soon! 🎱');
 });
 
 test('10-digit Indian mobile gets 91 prefixed', () => {

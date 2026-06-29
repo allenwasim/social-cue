@@ -18,6 +18,7 @@ import { presetRange } from '@/lib/dateRange';
 import { fileToDownscaledDataUrl } from '@/lib/image';
 import {
   addStockType,
+  deleteStockMovement,
   deleteStockType,
   restockMany,
   sellStockStandalone,
@@ -40,6 +41,7 @@ export function StockPage() {
   const { items, loading } = useStockItems();
   const active = useMemo(() => items.filter((i) => !i.archived), [items]);
 
+  const [tab, setTab] = useState<'history' | 'inventory'>('history');
   const [selling, setSelling] = useState(false);
   const [restocking, setRestocking] = useState(false);
   const [editing, setEditing] = useState<StockItem | null>(null);
@@ -92,27 +94,45 @@ export function StockPage() {
         </div>
       </header>
 
-      {!loading && active.length === 0 ? (
-        <p className={styles.empty}>
-          {isAdmin
-            ? 'No snacks yet. Add one to start tracking inventory.'
-            : 'No snacks yet. Ask an admin to add snack types.'}
-        </p>
-      ) : null}
-
-      <div className={styles.grid}>
-        {active.map((item) => (
-          <ItemCard
-            key={item.id}
-            item={item}
-            isAdmin={isAdmin}
-            onEdit={() => setEditing(item)}
-            onDelete={() => setPendingDelete(item)}
-          />
+      <div className={styles.tabs} role="tablist" aria-label="Stock view">
+        {(['history', 'inventory'] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            className={`${styles.tab} ${tab === t ? styles.tabActive : ''}`}
+            onClick={() => setTab(t)}
+          >
+            {t === 'history' ? 'Sales history' : 'Inventory'}
+          </button>
         ))}
       </div>
 
-      <StockHistory />
+      {tab === 'history' ? (
+        <StockHistory isAdmin={isAdmin} />
+      ) : (
+        <>
+          {!loading && active.length === 0 ? (
+            <p className={styles.empty}>
+              {isAdmin
+                ? 'No snacks yet. Add one to start tracking inventory.'
+                : 'No snacks yet. Ask an admin to add snack types.'}
+            </p>
+          ) : null}
+          <div className={styles.grid}>
+            {active.map((item) => (
+              <ItemCard
+                key={item.id}
+                item={item}
+                isAdmin={isAdmin}
+                onEdit={() => setEditing(item)}
+                onDelete={() => setPendingDelete(item)}
+              />
+            ))}
+          </div>
+        </>
+      )}
 
       <BottomSheet open={selling} onClose={() => setSelling(false)} title="Sell snacks">
         <SellSheet items={active} onDone={() => setSelling(false)} />
@@ -387,8 +407,10 @@ function SellSheet({ items, onDone }: { items: StockItem[]; onDone: () => void }
   );
 }
 
-function StockHistory() {
+function StockHistory({ isAdmin }: { isAdmin: boolean }) {
   const [range, setRange] = useState(() => presetRange('7d'));
+  const [pendingDelete, setPendingDelete] = useState<StockMovement | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const { rows, loading } = useDateRangeRows<StockMovement>({
     collectionPath: 'stockMovements',
     orderByField: 'createdAt',
@@ -401,14 +423,35 @@ function StockHistory() {
   });
   const sales = useMemo(() => rows.filter((r) => r.type === 'sale'), [rows]);
   const grouped = useMemo(() => groupByDay(sales), [sales]);
+  const totals = useMemo(
+    () => ({
+      revenue: sales.reduce((a, r) => a + (r.amount ?? 0), 0),
+      units: sales.reduce((a, r) => a + r.qty, 0),
+    }),
+    [sales],
+  );
 
   return (
     <section className={styles.history}>
-      <h2 className={styles.historyHeading}>Sales history</h2>
       <DateRangeFilter value={range} onChange={setRange} />
+
+      {sales.length > 0 ? (
+        <div className={styles.historySummary}>
+          <StampCard accent="green" className={styles.summaryCard}>
+            <p className={styles.summaryLabel}>Snack revenue</p>
+            <p className={styles.summaryValue}>{fmtCurrency(totals.revenue)}</p>
+          </StampCard>
+          <StampCard accent="yellow" className={styles.summaryCard}>
+            <p className={styles.summaryLabel}>Units sold</p>
+            <p className={styles.summaryValue}>{totals.units}</p>
+          </StampCard>
+        </div>
+      ) : null}
+
       {!loading && sales.length === 0 ? (
         <p className={styles.empty}>No snack sales in this range.</p>
       ) : null}
+
       {grouped.map(({ day, entries, total }) => (
         <div key={day} className={styles.historyDay}>
           <header className={styles.historyDayHeader}>
@@ -417,26 +460,74 @@ function StockHistory() {
           </header>
           <ul className={styles.historyList}>
             {entries.map((r) => (
-              <li key={r.id} className={styles.historyRow}>
-                <span className={styles.historyName}>
-                  {r.name}
-                  {r.qty > 1 ? <span className={styles.historyQty}> × {r.qty}</span> : null}
+              <li
+                key={r.id}
+                className={styles.historyRow}
+                data-source={r.source === 'session' ? 'session' : 'counter'}
+              >
+                <span className={styles.historyAvatar} aria-hidden="true">
+                  🥤
+                </span>
+                <span className={styles.historyBody}>
+                  <span className={styles.historyName}>
+                    {r.name}
+                    {r.qty > 1 ? <span className={styles.historyQty}> × {r.qty}</span> : null}
+                  </span>
+                  <span className={styles.historyTime}>
+                    {format(r.createdAt.toDate(), 'h:mm a')}
+                    {r.payment ? ` · ${labelPayment(r.payment)}` : ''}
+                  </span>
                 </span>
                 <StampPill tone={r.source === 'session' ? 'info' : 'neutral'}>
                   {r.source === 'session' ? 'Session' : 'Counter'}
                 </StampPill>
-                <span className={styles.historyTime}>
-                  {format(r.createdAt.toDate(), 'h:mm a')}
-                  {r.payment ? ` · ${labelPayment(r.payment)}` : ''}
-                </span>
                 <span className={styles.historyAmount}>{fmtCurrency(r.amount ?? 0)}</span>
+                {isAdmin ? (
+                  <button
+                    type="button"
+                    className={styles.historyDelete}
+                    onClick={() => setPendingDelete(r)}
+                    aria-label={`Delete ${r.name} entry`}
+                    title="Delete this history entry"
+                  >
+                    ×
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>
         </div>
       ))}
+
+      <ConfirmDialog
+        open={pendingDelete != null}
+        title="Delete this stock entry?"
+        body={
+          pendingDelete ? (
+            <>
+              Remove the <strong>{pendingDelete.name}</strong> sale (
+              {fmtCurrency(pendingDelete.amount ?? 0)}) from the stock history. This only deletes
+              the history line — it does not change on-hand counts or the accounts ledger.
+            </>
+          ) : null
+        }
+        busy={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDelete(null)}
+      />
     </section>
   );
+
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await deleteStockMovement(pendingDelete.id);
+      setPendingDelete(null);
+    } finally {
+      setDeleting(false);
+    }
+  }
 }
 
 interface DayGroup {
