@@ -189,10 +189,7 @@ function ItemCard({ item, isAdmin, onEdit, onDelete }: ItemCardProps) {
         <Thumb item={item} />
         <div className={styles.cardInfo}>
           <p className={styles.cardName}>{item.name}</p>
-          <p className={styles.cardPrice}>
-            {fmtCurrency(item.price)}
-            {item.unit ? <span className={styles.cardUnit}> · {item.unit}</span> : null}
-          </p>
+          <p className={styles.cardPrice}>{fmtCurrency(item.price)}</p>
         </div>
         <StampPill tone={tone}>{item.quantity === 0 ? 'Out' : `${item.quantity} left`}</StampPill>
       </div>
@@ -541,7 +538,6 @@ function groupByDay(rows: StockMovement[]): DayGroup[] {
 function StockTypeForm({ item, onDone }: { item: StockItem | null; onDone: () => void }) {
   const [name, setName] = useState(item?.name ?? '');
   const [price, setPrice] = useState(item ? String(item.price) : '');
-  const [unit, setUnit] = useState(item?.unit ?? '');
   const [image, setImage] = useState<string | undefined>(item?.image);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -576,14 +572,12 @@ function StockTypeForm({ item, onDone }: { item: StockItem | null; onDone: () =>
           name: name.trim(),
           price: parsedPrice,
           ...(image !== undefined ? { image } : {}),
-          ...(unit.trim() ? { unit: unit.trim() } : {}),
         });
       } else {
         await addStockType({
           name: name.trim(),
           price: parsedPrice,
           ...(image ? { image } : {}),
-          ...(unit.trim() ? { unit: unit.trim() } : {}),
         });
       }
       onDone();
@@ -602,20 +596,12 @@ function StockTypeForm({ item, onDone }: { item: StockItem | null; onDone: () =>
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
-      <div className={styles.formGrid}>
-        <Input
-          label="Price (₹)"
-          value={price}
-          inputMode="decimal"
-          onChange={(e) => setPrice(e.target.value)}
-        />
-        <Input
-          label="Unit (optional)"
-          placeholder="bottle"
-          value={unit}
-          onChange={(e) => setUnit(e.target.value)}
-        />
-      </div>
+      <Input
+        label="Price (₹)"
+        value={price}
+        inputMode="decimal"
+        onChange={(e) => setPrice(e.target.value)}
+      />
 
       <div className={styles.imageField}>
         {image ? <img src={image} alt="" className={styles.imagePreview} /> : null}
