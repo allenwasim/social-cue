@@ -2,6 +2,4 @@
   display: block;
   width: auto;
   object-fit: contain;
-  /* The artwork ships on a cream backdrop; multiply melts it into the paper. */
-  mix-blend-mode: multiply;
 }

@@ -2,7 +2,12 @@ import { format } from 'date-fns';
 import { fmtCurrency, fmtDuration } from './billing';
 import { labelPayment, paymentSplit } from './payments';
 import type { ReceiptInput } from './receipt';
-import { requireStation } from './stations';
+import { getStation } from './stations';
+
+/** Station label that never throws on an unknown/legacy id (falls back to id). */
+function stationLabel(id: string): string {
+  return getStation(id)?.label ?? id;
+}
 
 /* Brand palette (mirrors the light theme in styles/tokens.css). */
 const PAPER = '#faf6ee';
@@ -31,7 +36,7 @@ function receiptModel(input: ReceiptInput) {
   const firstName = session.guestName.split(' ')[0] ?? session.guestName;
   const moved = session.legs && session.legs.length > 1 ? session.legs : null;
   const charges: ChargeRow[] = moved
-    ? moved.map((l) => ({ label: requireStation(l.stationId).label, amount: l.amount }))
+    ? moved.map((l) => ({ label: stationLabel(l.stationId), amount: l.amount }))
     : [{ label: 'Time', amount: session.sessionBill }];
   for (const e of session.extrasItems) {
     charges.push({ label: e.qty && e.qty > 1 ? `${e.name} × ${e.qty}` : e.name, amount: e.amount });
@@ -41,7 +46,7 @@ function receiptModel(input: ReceiptInput) {
     start: format(session.startTime.toDate(), 'd MMM, h:mm a'),
     end: format(endTime, 'h:mm a'),
     duration: fmtDuration(session.totalSec),
-    stationLabel: moved ? 'Multiple tables' : requireStation(session.stationId).label,
+    stationLabel: moved ? 'Multiple tables' : stationLabel(session.stationId),
     timeCharge: session.sessionBill,
     minApplied: session.minApplied,
     charges,
@@ -502,7 +507,13 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 /**
  * Renders the bill and writes it to the clipboard as a PNG. Must be called from
- * a user gesture (click handler) for the clipboard write to be allowed.
+ * a user gesture (click handler).
+ *
+ * The PNG is handed to `ClipboardItem` as a *promise* rather than awaiting the
+ * render first: font/logo loading makes the render async, and awaiting it before
+ * `clipboard.write` drops the transient user-activation in Safari/iOS — which is
+ * exactly the intermittent "copy failed" some entries hit. Passing the promise
+ * lets the browser keep the gesture alive until the blob resolves.
  */
 export async function copyReceiptImageToClipboard(input: ReceiptInput): Promise<void> {
   if (typeof navigator === 'undefined' || !navigator.clipboard?.write) {
@@ -511,6 +522,13 @@ export async function copyReceiptImageToClipboard(input: ReceiptInput): Promise<
   if (typeof ClipboardItem === 'undefined') {
     throw new Error('ClipboardItem is unavailable in this browser.');
   }
-  const blob = await renderReceiptImage(input);
-  await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+  try {
+    await navigator.clipboard.write([
+      new ClipboardItem({ 'image/png': renderReceiptImage(input) }),
+    ]);
+  } catch {
+    // Browsers that reject a promise-valued ClipboardItem: render then write.
+    const blob = await renderReceiptImage(input);
+    await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+  }
 }

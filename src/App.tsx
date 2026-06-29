@@ -38,9 +38,9 @@ export function App() {
               <Route path="/stock" element={<StockPage />} />
               <Route path="/pricing" element={<PricingPage />} />
               <Route path="/flip7" element={<Flip7Page />} />
+              <Route path="/games" element={<GamesAdminPage />} />
 
               <Route element={<RequireAdmin />}>
-                <Route path="/games" element={<GamesAdminPage />} />
                 <Route path="/accounts" element={<AccountsPage />} />
                 <Route path="/analytics" element={<AnalyticsPage />} />
                 <Route path="/dashboard" element={<DashboardPage />} />

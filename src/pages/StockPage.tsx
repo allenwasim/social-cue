@@ -90,7 +90,7 @@ export function StockPage() {
           >
             Sell
           </Button>
-          {isAdmin ? <Button onClick={() => setAdding(true)}>Add snack</Button> : null}
+          <Button onClick={() => setAdding(true)}>Add snack</Button>
         </div>
       </header>
 
@@ -114,11 +114,7 @@ export function StockPage() {
       ) : (
         <>
           {!loading && active.length === 0 ? (
-            <p className={styles.empty}>
-              {isAdmin
-                ? 'No snacks yet. Add one to start tracking inventory.'
-                : 'No snacks yet. Ask an admin to add snack types.'}
-            </p>
+            <p className={styles.empty}>No snacks yet. Add one to start tracking inventory.</p>
           ) : null}
           <div className={styles.grid}>
             {active.map((item) => (
@@ -200,16 +196,16 @@ function ItemCard({ item, isAdmin, onEdit, onDelete }: ItemCardProps) {
         </div>
         <StampPill tone={tone}>{item.quantity === 0 ? 'Out' : `${item.quantity} left`}</StampPill>
       </div>
-      {isAdmin ? (
-        <div className={styles.cardActions}>
-          <Button size="sm" variant="ghost" onClick={onEdit}>
-            Edit
-          </Button>
+      <div className={styles.cardActions}>
+        <Button size="sm" variant="ghost" onClick={onEdit}>
+          Edit
+        </Button>
+        {isAdmin ? (
           <Button size="sm" variant="ghost" onClick={onDelete}>
             Delete
           </Button>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </StampCard>
   );
 }
@@ -460,39 +456,30 @@ function StockHistory({ isAdmin }: { isAdmin: boolean }) {
           </header>
           <ul className={styles.historyList}>
             {entries.map((r) => (
-              <li
-                key={r.id}
-                className={styles.historyRow}
-                data-source={r.source === 'session' ? 'session' : 'counter'}
-              >
-                <span className={styles.historyAvatar} aria-hidden="true">
-                  🥤
-                </span>
-                <span className={styles.historyBody}>
-                  <span className={styles.historyName}>
-                    {r.name}
-                    {r.qty > 1 ? <span className={styles.historyQty}> × {r.qty}</span> : null}
-                  </span>
-                  <span className={styles.historyTime}>
-                    {format(r.createdAt.toDate(), 'h:mm a')}
-                    {r.payment ? ` · ${labelPayment(r.payment)}` : ''}
-                  </span>
-                </span>
-                <StampPill tone={r.source === 'session' ? 'info' : 'neutral'}>
-                  {r.source === 'session' ? 'Session' : 'Counter'}
-                </StampPill>
-                <span className={styles.historyAmount}>{fmtCurrency(r.amount ?? 0)}</span>
-                {isAdmin ? (
-                  <button
-                    type="button"
-                    className={styles.historyDelete}
-                    onClick={() => setPendingDelete(r)}
-                    aria-label={`Delete ${r.name} entry`}
-                    title="Delete this history entry"
-                  >
-                    ×
-                  </button>
-                ) : null}
+              <li key={r.id}>
+                <StampCard accent="paper" padded={false} className={styles.histEntry}>
+                  <div className={styles.histBody}>
+                    <div className={styles.histLead}>
+                      <p className={styles.histName}>
+                        <strong>{r.name}</strong>
+                        {r.qty > 1 ? <span className={styles.histQty}> × {r.qty}</span> : null}
+                      </p>
+                      <p className={styles.histMeta}>
+                        {format(r.createdAt.toDate(), 'h:mm a')} ·{' '}
+                        {r.source === 'session' ? 'Session' : 'Counter'}
+                        {r.payment ? ` · ${labelPayment(r.payment)}` : ''}
+                      </p>
+                    </div>
+                    <div className={styles.histRight}>
+                      <StampPill tone="available">+ {fmtCurrency(r.amount ?? 0)}</StampPill>
+                      {isAdmin ? (
+                        <Button size="sm" variant="ghost" onClick={() => setPendingDelete(r)}>
+                          Delete
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                </StampCard>
               </li>
             ))}
           </ul>

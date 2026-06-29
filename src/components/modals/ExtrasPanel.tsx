@@ -4,8 +4,8 @@ import { fmtCurrency } from '@/lib/billing';
 import type { ExtrasItem, StockItem } from '@/lib/schemas';
 import styles from './ExtrasPanel.module.css';
 
-/** Snacks shown before the "Show all" toggle expands the rest. */
-const PICKER_PREVIEW = 4;
+/** Cap on snack search results so the list stays compact. */
+const MAX_RESULTS = 6;
 
 interface ExtrasPanelProps {
   items: ExtrasItem[];
@@ -28,7 +28,7 @@ export function ExtrasPanel({
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [query, setQuery] = useState('');
 
   async function submit() {
     const parsedAmount = Number(amount);
@@ -52,57 +52,58 @@ export function ExtrasPanel({
     }
   }
 
-  // Most-sold snacks surface first so the common picks are one tap away.
-  const sellable = useMemo(
-    () =>
-      stockItems
-        .filter((s) => !s.archived)
-        .sort((a, b) => (b.soldCount ?? 0) - (a.soldCount ?? 0) || a.name.localeCompare(b.name)),
-    [stockItems],
-  );
-  const shown = showAll ? sellable : sellable.slice(0, PICKER_PREVIEW);
+  const sellable = useMemo(() => stockItems.filter((s) => !s.archived), [stockItems]);
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return sellable.filter((s) => s.name.toLowerCase().includes(q)).slice(0, MAX_RESULTS);
+  }, [sellable, query]);
 
   return (
     <section className={styles.panel}>
       <h3 className={styles.heading}>Extras</h3>
 
       {sellable.length > 0 ? (
-        <>
-          <div className={styles.stockGrid}>
-            {shown.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className={styles.stockChip}
-                onClick={() => void addStock(s)}
-                disabled={Boolean(disabled) || s.quantity === 0 || adding === s.id}
-                title={s.quantity === 0 ? 'Out of stock' : `Add ${s.name}`}
-              >
-                {s.image ? (
-                  <img src={s.image} alt="" className={styles.stockThumb} />
-                ) : (
-                  <span className={styles.stockThumbFallback} aria-hidden="true">
-                    🍫
-                  </span>
-                )}
-                <span className={styles.stockName}>{s.name}</span>
-                <span className={styles.stockMeta}>
-                  {fmtCurrency(s.price)} · {s.quantity === 0 ? 'out' : `${s.quantity} left`}
-                </span>
-              </button>
-            ))}
-          </div>
-          {sellable.length > PICKER_PREVIEW ? (
-            <button
-              type="button"
-              className={styles.showAll}
-              onClick={() => setShowAll((v) => !v)}
-              aria-expanded={showAll}
-            >
-              {showAll ? 'Show fewer' : `Show all snacks (${sellable.length})`}
-            </button>
+        <div className={styles.stockSearch}>
+          <Input
+            label="Add a snack"
+            placeholder="Search snacks…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query.trim() && results.length === 0 ? (
+            <p className={styles.empty}>No snacks match “{query.trim()}”.</p>
           ) : null}
-        </>
+          {results.length > 0 ? (
+            <ul className={styles.results}>
+              {results.map((s) => (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    className={styles.result}
+                    onClick={() => void addStock(s)}
+                    disabled={Boolean(disabled) || s.quantity === 0 || adding === s.id}
+                  >
+                    <span className={styles.resultBody}>
+                      <span className={styles.resultName}>{s.name}</span>
+                      <span className={styles.resultMeta}>
+                        {fmtCurrency(s.price)} ·{' '}
+                        {s.quantity === 0 ? 'out of stock' : `${s.quantity} left`}
+                      </span>
+                    </span>
+                    {s.image ? (
+                      <img src={s.image} alt="" className={styles.resultThumb} />
+                    ) : (
+                      <span className={styles.resultThumbFallback} aria-hidden="true">
+                        🍫
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       ) : null}
 
       {items.length === 0 ? (

@@ -93,12 +93,12 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remark']));
     }
 
-    // Snack catalogue: admins define types & prices; staff restock and sell,
-    // which only ever changes the on-hand quantity.
+    // Snack catalogue: staff add types and restock/sell; deleting a type
+    // outright stays admin-only.
     match /stockItems/{itemId} {
       allow read: if isStaff();
-      allow create, delete: if isAdmin();
-      allow update: if isStaff();
+      allow create, update: if isStaff();
+      allow delete: if isAdmin();
     }
 
     // Immutable stock ledger (restocks + sales). Staff append; admins prune.
@@ -129,10 +129,10 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // Public game descriptions shown on the status page; admins curate them.
+    // Public game descriptions shown on the status page; staff curate them.
     match /games/{gameId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isStaff();
     }
 
     match /users/{uid} {

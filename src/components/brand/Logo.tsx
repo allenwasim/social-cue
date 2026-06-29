@@ -11,15 +11,14 @@ interface LogoProps {
 }
 
 const SRC: Record<LogoVariant, string> = {
-  wordmark: '/logo-wordmark.jpg', // "THE SOCIAL CUE · RECREATIONAL LOUNGE"
-  stacked: '/logo-stacked.jpg', // stamps row over the wordmark
-  lockup: '/logo-lockup.jpg', // stamps grid beside the wordmark
+  wordmark: '/logo-wordmark-clear.png', // "THE SOCIAL CUE · RECREATIONAL LOUNGE"
+  stacked: '/logo-stacked-clear.png', // stamps row over the wordmark
+  lockup: '/logo-lockup-clear.png', // stamps grid beside the wordmark
 };
 
 /**
- * The Social Cue brand lockup. The official artwork ships on a cream backdrop;
- * `mix-blend-mode: multiply` (in the stylesheet) melts that backdrop into the
- * surrounding paper so it sits cleanly without a visible rectangle.
+ * The Social Cue brand lockup. The official artwork has had its cream backdrop
+ * flood-filled to transparency, so it drops onto any surface cleanly.
  */
 export function Logo({ size = 40, variant = 'wordmark', className }: LogoProps) {
   return (

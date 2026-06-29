@@ -16,7 +16,7 @@ const NAV: NavItem[] = [
   { to: '/session-log', label: 'Session log', icon: <IconLog /> },
   { to: '/stock', label: 'Stock', icon: <IconStock /> },
   { to: '/pricing', label: 'Pricing', icon: <IconPricing /> },
-  { to: '/games', label: 'Games', icon: <IconGames />, adminOnly: true },
+  { to: '/games', label: 'Games', icon: <IconGames /> },
   { to: '/accounts', label: 'Accounts', icon: <IconAccounts />, adminOnly: true },
   { to: '/analytics', label: 'Analytics', icon: <IconAnalytics />, adminOnly: true },
   { to: '/dashboard', label: 'Dashboard', icon: <IconDashboard />, adminOnly: true },

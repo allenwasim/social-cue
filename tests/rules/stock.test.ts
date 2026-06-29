@@ -45,9 +45,9 @@ describe('stock items & movements', () => {
     await assertSucceeds(getDoc(doc(db, 'stockItems/pepsi')));
   });
 
-  test('staff cannot create or delete a snack type', async () => {
+  test('staff can create a snack type but cannot delete one', async () => {
     const db = authed(env, STAFF, 'staffuid').firestore();
-    await assertFails(
+    await assertSucceeds(
       setDoc(doc(db, 'stockItems/lays'), {
         name: 'Lays',
         price: 20,
