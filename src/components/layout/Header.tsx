@@ -51,7 +51,7 @@ export function Header({ onMenuClick }: HeaderProps) {
             </svg>
           </button>
         ) : null}
-        <Logo variant="lockup" size={36} />
+        <Logo size={32} />
       </div>
       <div className={styles.right}>
         <time className={styles.date}>{format(new Date(), 'EEE, d MMM')}</time>

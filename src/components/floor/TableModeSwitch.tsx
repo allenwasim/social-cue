@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Button } from '@/components/ui';
 import { canFlipTo } from '@/lib/tableMode';
 import { useTableMode } from '@/hooks/useTableMode';
 import { useAuthContext } from '@/auth/useAuthContext';
@@ -43,17 +42,22 @@ export function TableModeSwitch({ sessions }: TableModeSwitchProps) {
     <div className={styles.wrap}>
       <div className={styles.label}>
         <strong>Board 1</strong>
-        <span className={styles.modeTag}>{mode === 'split' ? '2 halves' : 'one full table'}</span>
+        <span className={mode === 'split' ? styles.splitTag : styles.fullTag}>
+          {mode === 'split' ? 'Split' : 'Full'}
+        </span>
       </div>
-      <Button
-        size="sm"
-        variant="secondary"
+      <button
+        type="button"
+        role="switch"
+        aria-checked={mode === 'full'}
+        aria-label={target === 'full' ? 'Merge Board 1 to one full table' : 'Split Board 1 in two'}
+        className={`${styles.switch} ${mode === 'full' ? styles.switchOn : ''}`}
         onClick={() => void flip()}
         disabled={disabled}
         title={guard.ok ? undefined : guard.reason}
       >
-        {busy ? 'Switching…' : target === 'full' ? 'Merge to full' : 'Split into halves'}
-      </Button>
+        <span className={styles.knob} />
+      </button>
       {!guard.ok ? (
         <p className={styles.hint} role="status">
           {guard.reason}

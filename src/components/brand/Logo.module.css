@@ -1,5 +1,23 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
 .logo {
   display: block;
   width: auto;
   object-fit: contain;
+}
+
+/* Light artwork by default; swap to the cream-recoloured mark in dark theme. */
+.dark {
+  display: none;
+}
+
+:global(html[data-theme='dark']) .light {
+  display: none;
+}
+
+:global(html[data-theme='dark']) .dark {
+  display: block;
 }

@@ -16,17 +16,34 @@ const SRC: Record<LogoVariant, string> = {
   lockup: '/logo-lockup-clear.png', // stamps grid beside the wordmark
 };
 
+// Maroon recoloured to cream so the mark reads on dark surfaces.
+const SRC_DARK: Record<LogoVariant, string> = {
+  wordmark: '/logo-wordmark-dark.png',
+  stacked: '/logo-stacked-dark.png',
+  lockup: '/logo-lockup-dark.png',
+};
+
 /**
- * The Social Cue brand lockup. The official artwork has had its cream backdrop
- * flood-filled to transparency, so it drops onto any surface cleanly.
+ * The Social Cue brand lockup. The cream backdrop is flood-filled to
+ * transparency so it drops onto any surface; a dark-theme variant (maroon
+ * recoloured to cream) is swapped in via CSS when `data-theme="dark"`.
  */
 export function Logo({ size = 40, variant = 'wordmark', className }: LogoProps) {
   return (
-    <img
-      className={clsx(styles.logo, className)}
-      src={SRC[variant]}
-      alt="The Social Cue — Recreational Lounge"
-      style={{ height: size }}
-    />
+    <span className={clsx(styles.wrap, className)} style={{ height: size }}>
+      <img
+        className={clsx(styles.logo, styles.light)}
+        src={SRC[variant]}
+        alt="The Social Cue — Recreational Lounge"
+        style={{ height: size }}
+      />
+      <img
+        className={clsx(styles.logo, styles.dark)}
+        src={SRC_DARK[variant]}
+        alt=""
+        aria-hidden="true"
+        style={{ height: size }}
+      />
+    </span>
   );
 }
