@@ -51,7 +51,10 @@ export function Header({ onMenuClick }: HeaderProps) {
             </svg>
           </button>
         ) : null}
-        <Logo size={32} />
+        <span className={styles.brand}>
+          <Logo variant="mark" size={34} />
+          <Logo variant="wordmark" size={26} />
+        </span>
       </div>
       <div className={styles.right}>
         <time className={styles.date}>{format(new Date(), 'EEE, d MMM')}</time>
