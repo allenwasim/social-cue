@@ -5,6 +5,9 @@ coverage
 .DS_Store
 functions/lib
 
+# raw photo dumps; processed copies live in src/assets/photos
+images/
+
 .env
 .env.local
 .env.*.local
