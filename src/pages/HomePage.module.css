@@ -1,0 +1,15 @@
+.page {
+  min-height: 100dvh;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  /* Tilted photo frames poke past the edge on small screens. */
+  overflow-x: clip;
+}
+
+/* Smooth anchor scrolling, only while the website is mounted and only for
+   visitors who are fine with motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html):has(.page) {
+    scroll-behavior: smooth;
+  }
+}

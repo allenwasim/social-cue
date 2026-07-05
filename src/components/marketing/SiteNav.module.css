@@ -1,0 +1,79 @@
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: color-mix(in srgb, var(--color-paper) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1.5px dashed color-mix(in srgb, var(--color-brand-maroon) 22%, transparent);
+}
+
+.inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 10px var(--space-4);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.links {
+  display: none;
+  gap: var(--space-5);
+}
+
+.link {
+  color: var(--color-ink-soft);
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  letter-spacing: 0.02em;
+  padding: 10px 0;
+}
+
+.link:hover {
+  color: var(--color-brand-maroon);
+  text-decoration: none;
+}
+
+.cta {
+  flex: 0 0 auto;
+  padding: 8px 18px;
+  min-height: 40px;
+  font-size: var(--fs-sm);
+}
+
+.liveDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-stamp-yellow);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .liveDot {
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+
+    50% {
+      opacity: 0.35;
+    }
+  }
+}
+
+@media (min-width: 900px) {
+  .links {
+    display: flex;
+  }
+}

@@ -1,0 +1,54 @@
+/* Grid, not flex — the floor plan carries `flex: 1` with a zero basis for
+   its /status host, which would collapse it inside a flex column here. */
+.board {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+}
+
+.board > * {
+  width: 100%;
+}
+
+.pills {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* The desktop floor grid sizes itself from --floor-height (same trick as
+   /status, just shorter so the section stays in proportion). */
+@media (min-width: 768px) {
+  .floorArea {
+    --floor-height: min(64vh, 680px);
+  }
+}
+
+.fullLink {
+  font-weight: 600;
+  font-size: var(--fs-sm);
+}
+
+.fullLink a {
+  color: var(--color-brand-maroon);
+}
+
+.quietNote {
+  color: var(--color-ink-soft);
+  font-size: var(--fs-md);
+}
+
+.closedPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  background: var(--color-paper);
+  border: 1.5px dashed color-mix(in srgb, var(--color-brand-maroon) 30%, transparent);
+  border-radius: var(--radius-md);
+}
+
+.closedHeading {
+  color: var(--color-brand-maroon);
+  font-size: var(--fs-lg);
+}

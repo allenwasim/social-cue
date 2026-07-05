@@ -3,6 +3,7 @@ import { AuthProvider } from '@/auth/AuthProvider';
 import { RequireAuth } from '@/routes/RequireAuth';
 import { RequireAdmin } from '@/routes/RequireAdmin';
 import { PageLayout } from '@/components/layout';
+import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { FloorPage } from '@/pages/FloorPage';
 import { GuestsPage } from '@/pages/GuestsPage';
@@ -25,6 +26,7 @@ export function App() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
+          <Route path="/home" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/status" element={<StatusPage />} />
           <Route path="/play/flip7" element={<PublicFlip7Page />} />

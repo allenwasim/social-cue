@@ -1,0 +1,59 @@
+/* Call-to-action links shared by the hero, live-floor and visit sections. */
+.primary,
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 22px;
+  border-radius: var(--radius-pill);
+  font-weight: 700;
+  font-size: var(--fs-base);
+  cursor: pointer;
+  transition:
+    background 180ms var(--ease-out),
+    transform 180ms var(--ease-out),
+    box-shadow 180ms var(--ease-out);
+}
+
+.primary {
+  background: var(--color-brand-maroon);
+  color: var(--color-paper);
+  box-shadow: var(--shadow-sm);
+}
+
+.primary:hover {
+  background: color-mix(in srgb, var(--color-brand-maroon) 86%, black);
+  color: var(--color-paper);
+  text-decoration: none;
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.primary:active {
+  transform: translateY(0);
+}
+
+.ghost {
+  border: 1.5px solid color-mix(in srgb, var(--color-brand-maroon) 45%, transparent);
+  color: var(--color-brand-maroon);
+  background: transparent;
+}
+
+.ghost:hover {
+  background: color-mix(in srgb, var(--color-brand-maroon) 8%, transparent);
+  color: var(--color-brand-maroon);
+  text-decoration: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primary,
+  .ghost {
+    transition: none;
+  }
+
+  .primary:hover {
+    transform: none;
+  }
+}

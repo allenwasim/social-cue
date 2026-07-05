@@ -1,0 +1,58 @@
+.footer {
+  /* Deliberately ink-on-cream in both themes — the cream lockup asset needs
+     a dark backdrop, so the footer doesn't follow the theme tokens. */
+  --footer-bg: #1e2a38;
+  --footer-fg: #faf6ee;
+  background: var(--footer-bg);
+  color: var(--footer-fg);
+  border-top: 6px solid var(--color-brand-maroon);
+}
+
+.inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--space-7) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  text-align: center;
+}
+
+.logo {
+  height: 72px;
+  width: auto;
+}
+
+.address {
+  color: color-mix(in srgb, var(--footer-fg) 75%, transparent);
+  font-size: var(--fs-sm);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-5);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--footer-fg);
+  font-weight: 600;
+  font-size: var(--fs-sm);
+}
+
+.link:hover {
+  color: var(--color-stamp-yellow);
+  text-decoration: none;
+}
+
+.smallPrint {
+  color: color-mix(in srgb, var(--footer-fg) 45%, transparent);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
