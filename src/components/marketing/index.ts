@@ -4,6 +4,6 @@ export { AboutSection } from './AboutSection';
 export { OfferingsSection } from './OfferingsSection';
 export { LiveFloorSection } from './LiveFloorSection';
 export { GallerySection } from './GallerySection';
-export { GamesTeaserSection } from './GamesTeaserSection';
+export { GamesSection } from './GamesSection';
 export { VisitSection } from './VisitSection';
 export { SiteFooter } from './SiteFooter';

@@ -24,15 +24,6 @@
   }
 }
 
-.fullLink {
-  font-weight: 600;
-  font-size: var(--fs-sm);
-}
-
-.fullLink a {
-  color: var(--color-brand-maroon);
-}
-
 .quietNote {
   color: var(--color-ink-soft);
   font-size: var(--fs-md);

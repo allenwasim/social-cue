@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router';
 import {
   AboutSection,
   GallerySection,
-  GamesTeaserSection,
+  GamesSection,
   Hero,
   LiveFloorSection,
   OfferingsSection,
@@ -25,11 +26,19 @@ export function HomePage() {
   const { status, loading, error } = usePublicFloorStatus();
   const { games } = useGames();
   const [now, setNow] = useState(() => new Date());
+  const { hash } = useLocation();
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
+
+  // Old /status and /status?tab=games links redirect here with a #live or
+  // #games hash — jump straight to that section once the page is mounted.
+  useEffect(() => {
+    if (!hash) return;
+    document.querySelector(hash)?.scrollIntoView({ block: 'start' });
+  }, [hash]);
 
   return (
     <div id="top" className={styles.page}>
@@ -40,7 +49,7 @@ export function HomePage() {
         <OfferingsSection />
         <LiveFloorSection status={status} loading={loading} error={error} now={now} />
         <GallerySection />
-        <GamesTeaserSection games={games} />
+        <GamesSection games={games} />
         <VisitSection />
       </main>
       <SiteFooter />

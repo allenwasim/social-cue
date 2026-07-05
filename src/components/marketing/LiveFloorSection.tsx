@@ -1,6 +1,6 @@
-import { Link } from 'react-router';
 import { StampPill } from '@/components/ui';
 import { StatusFloorGrid } from '@/components/status/StatusFloorGrid';
+import { WorldCupBanner } from '@/components/status/WorldCupBanner';
 import { summarizeStations } from '@/lib/floorSummary';
 import { venueHoursFor } from '@/lib/venue';
 import type { FloorStatus } from '@/lib/schemas';
@@ -15,17 +15,21 @@ interface LiveFloorSectionProps {
   now: Date;
 }
 
-/** The live floor plan, straight from the venue — same data as /status. */
+/** The live floor plan, straight from the venue — old /status links land here. */
 export function LiveFloorSection({ status, loading, error, now }: LiveFloorSectionProps) {
   return (
     <Section
       id="live"
       number="03"
       title="On the floor right now"
+      accent="green"
       lede="Live from the lounge — every table, updated as it happens."
       tone="tint"
     >
       <Reveal delayMs={120}>{renderBody({ status, loading, error, now })}</Reveal>
+      <Reveal delayMs={200}>
+        <WorldCupBanner />
+      </Reveal>
     </Section>
   );
 }
@@ -60,9 +64,6 @@ function renderBody({ status, loading, error, now }: LiveFloorSectionProps) {
         <StampPill tone="billing">{summary.billing} billing</StampPill>
       </div>
       <StatusFloorGrid status={status} now={now} className={styles.floorArea} />
-      <p className={styles.fullLink}>
-        <Link to="/status">Open the full-screen live board →</Link>
-      </p>
     </div>
   );
 }

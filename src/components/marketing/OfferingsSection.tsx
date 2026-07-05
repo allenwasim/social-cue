@@ -41,6 +41,7 @@ export function OfferingsSection() {
       id="offerings"
       number="02"
       title="Pick your game"
+      accent="yellow"
       lede="Three ways to spend an evening — or one long night across all three."
     >
       <div className={styles.grid}>

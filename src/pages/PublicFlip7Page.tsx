@@ -25,7 +25,7 @@ export function PublicFlip7Page() {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <Link to="/status?tab=games" className={styles.back}>
+        <Link to="/home#games" className={styles.back}>
           ‹ Back to games
         </Link>
         <Logo size={36} />

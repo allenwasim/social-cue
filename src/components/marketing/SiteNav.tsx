@@ -17,7 +17,7 @@ export function SiteNav() {
     <header className={styles.bar}>
       <div className={styles.inner}>
         <a href="#top" className={styles.brand} aria-label="The Social Cue — back to top">
-          <Logo variant="wordmark" size={34} />
+          <Logo variant="lockup" size={64} />
         </a>
         <nav className={styles.links} aria-label="Sections">
           {LINKS.map((link) => (

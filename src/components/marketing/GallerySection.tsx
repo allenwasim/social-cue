@@ -18,7 +18,7 @@ const SHOTS: VenuePhoto[] = [
 /** Nights at the lounge, laid out like stamps on a collector's sheet. */
 export function GallerySection() {
   return (
-    <Section id="gallery" number="04" title="Nights at the Cue">
+    <Section id="gallery" number="04" title="Nights at the Cue" accent="orange">
       <div className={styles.grid}>
         {SHOTS.map((photo, i) => (
           <Reveal key={photo.webp} delayMs={i * 70} className={styles.cell}>

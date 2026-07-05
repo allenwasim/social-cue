@@ -8,7 +8,13 @@ import styles from './AboutSection.module.css';
 /** The venue's story: what the place is and who it's for. */
 export function AboutSection() {
   return (
-    <Section id="about" number="01" title="A lounge built for slow evenings" tone="tint">
+    <Section
+      id="about"
+      number="01"
+      title="A lounge built for slow evenings"
+      tone="tint"
+      accent="teal"
+    >
       <div className={styles.grid}>
         <Reveal className={styles.text}>
           <p className={styles.para}>

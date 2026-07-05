@@ -1,7 +1,7 @@
 .section {
   padding: var(--space-8) var(--space-4);
   /* Anchor jumps land below the sticky nav. */
-  scroll-margin-top: 76px;
+  scroll-margin-top: 88px;
 }
 
 .tint {
@@ -19,6 +19,36 @@
   padding-top: var(--space-5);
 }
 
+/* Each section borrows one stamp colour from the lockup for its numeral
+   and title rule; maroon is the fallback. */
+.section {
+  --section-accent: var(--color-brand-maroon);
+}
+
+.accent-teal {
+  --section-accent: var(--color-stamp-teal);
+}
+
+.accent-yellow {
+  --section-accent: color-mix(in srgb, var(--color-stamp-yellow) 75%, var(--color-carrom-orange));
+}
+
+.accent-green {
+  --section-accent: var(--color-felt-green);
+}
+
+.accent-orange {
+  --section-accent: var(--color-carrom-orange);
+}
+
+.accent-red {
+  --section-accent: var(--color-stamp-red);
+}
+
+.accent-purple {
+  --section-accent: var(--color-controller-purple);
+}
+
 /* Oversized chapter numeral in the marquee face, ghosted behind the title. */
 .number {
   position: absolute;
@@ -28,7 +58,7 @@
   font-family: var(--font-marquee);
   font-size: clamp(3.2rem, 9vw, 5.6rem);
   line-height: 1;
-  color: color-mix(in srgb, var(--color-brand-maroon) 16%, transparent);
+  color: color-mix(in srgb, var(--section-accent) 22%, transparent);
   user-select: none;
   pointer-events: none;
 }
@@ -38,6 +68,16 @@
   z-index: 1;
   font-size: clamp(1.7rem, 4vw, 2.4rem);
   color: var(--color-ink);
+}
+
+.title::after {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 3px;
+  margin-top: 10px;
+  border-radius: 2px;
+  background: var(--section-accent);
 }
 
 .lede {

@@ -20,6 +20,7 @@ export function VisitSection() {
       id="visit"
       number="06"
       title="Find us by the beach"
+      accent="purple"
       lede="A short walk from Calicut Beach — come for a frame, stay for the night."
     >
       <div className={styles.grid}>
