@@ -1,12 +1,18 @@
 import clsx from 'clsx';
-import { StampCard, StampPill } from '@/components/ui';
-import { BoardTableSvg, PoolTableSvg, Ps4RoomSvg, SplittableBoardSvg } from './svg';
+import { StampPill } from '@/components/ui';
+import {
+  BoardTableSvg,
+  PoolTableSvg,
+  Ps4RoomSvg,
+  SplittableBoardSvg,
+} from '@/components/floor/svg';
 import { fmtDuration } from '@/lib/billing';
 import type { StationDef } from '@/lib/stations';
 import type { PublicStationStatus } from '@/lib/schemas';
-import stationStyles from './StationCard.module.css';
+import stampEdge from '@/styles/stampEdge.module.css';
+import styles from './StatusStationCard.module.css';
 
-interface PublicStationCardProps {
+interface StatusStationCardProps {
   station: StationDef;
   status: PublicStationStatus;
   className?: string | undefined;
@@ -23,20 +29,20 @@ const LABEL: Record<PublicStationStatus, string> = {
   billing: 'Billing',
 };
 
-const PILL_TONE: Record<PublicStationStatus, 'available' | 'occupied' | 'billing'> = {
-  available: 'available',
-  occupied: 'occupied',
-  billing: 'billing',
-};
-
-export function PublicStationCard({
+/**
+ * The guest-facing station card on /status and the website's live-floor
+ * section, styled as a perforated postage stamp from the brand lockup. The
+ * staff floor keeps its own StationCard — this component owns all of its
+ * chrome so the two can evolve independently.
+ */
+export function StatusStationCard({
   station,
   status,
   className,
   variant = 'auto',
   sinceMs,
   nowMs,
-}: PublicStationCardProps) {
+}: StatusStationCardProps) {
   const inUse = status !== 'available';
   const elapsedLabel =
     status === 'occupied' && sinceMs != null && nowMs != null
@@ -52,24 +58,16 @@ export function PublicStationCard({
           : 'paper';
 
   return (
-    <StampCard
-      accent={accent}
-      padded={false}
-      className={clsx(stationStyles.card, stationStyles[`variant-${station.type}`], className)}
-    >
-      <div className={stationStyles.fill}>
-        <div className={stationStyles.illustrationWrap}>{renderSvg(station, inUse, variant)}</div>
-        <div className={stationStyles.frame} aria-hidden="true" />
-        <div className={stationStyles.body}>
-          <div className={stationStyles.headerRow}>
-            <span className={stationStyles.title}>{station.label}</span>
-            <StampPill tone={PILL_TONE[status]}>
-              {elapsedLabel ? `${LABEL[status]} · ${elapsedLabel}` : LABEL[status]}
-            </StampPill>
-          </div>
-        </div>
+    <div className={clsx(styles.card, styles[`accent-${accent}`], stampEdge.perforated, className)}>
+      <div className={styles.illustrationWrap}>{renderSvg(station, inUse, variant)}</div>
+      <div className={styles.frame} aria-hidden="true" />
+      <div className={styles.body}>
+        <span className={styles.title}>{station.label}</span>
+        <StampPill tone={status}>
+          {elapsedLabel ? `${LABEL[status]} · ${elapsedLabel}` : LABEL[status]}
+        </StampPill>
       </div>
-    </StampCard>
+    </div>
   );
 }
 
@@ -83,13 +81,9 @@ function renderSvg(station: StationDef, occupied: boolean, variant: 'auto' | 'fu
   if (station.type === 'pool') {
     return (
       <>
+        <PoolTableSvg className={styles.svgVertical} occupied={occupied} orientation="vertical" />
         <PoolTableSvg
-          className={stationStyles.svgVertical}
-          occupied={occupied}
-          orientation="vertical"
-        />
-        <PoolTableSvg
-          className={stationStyles.svgHorizontal}
+          className={styles.svgHorizontal}
           occupied={occupied}
           orientation="horizontal"
         />
@@ -99,16 +93,8 @@ function renderSvg(station: StationDef, occupied: boolean, variant: 'auto' | 'fu
   if (station.type === 'ps4') {
     return (
       <>
-        <Ps4RoomSvg
-          className={stationStyles.svgVertical}
-          occupied={occupied}
-          orientation="vertical"
-        />
-        <Ps4RoomSvg
-          className={stationStyles.svgHorizontal}
-          occupied={occupied}
-          orientation="horizontal"
-        />
+        <Ps4RoomSvg className={styles.svgVertical} occupied={occupied} orientation="vertical" />
+        <Ps4RoomSvg className={styles.svgHorizontal} occupied={occupied} orientation="horizontal" />
       </>
     );
   }

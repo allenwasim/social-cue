@@ -37,6 +37,8 @@
 @media (min-width: 768px) {
   .floorWrap {
     flex: 0 0 auto;
+    /* Consumed by StatusFloorGrid.module.css to size the desktop grid. */
+    --floor-height: min(78vh, 900px);
     height: min(78vh, 900px);
   }
 }
@@ -88,6 +90,7 @@
   font-size: var(--fs-xl);
   margin: 0;
   font-variant-numeric: tabular-nums;
+  color: var(--color-brand-maroon);
 }
 
 .date {
@@ -177,9 +180,9 @@
 }
 
 .navTabActive {
-  background: var(--color-ink);
+  background: var(--color-brand-maroon);
   color: var(--color-paper);
-  border-color: var(--color-ink);
+  border-color: var(--color-brand-maroon);
 }
 
 .closedPanel {
