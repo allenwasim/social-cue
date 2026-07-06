@@ -6,9 +6,6 @@ import catanTableSmWebp from './catan-table-800.webp';
 import poolBallsWebp from './pool-balls-1600.webp';
 import poolBallsJpg from './pool-balls-1600.jpg';
 import poolBallsSmWebp from './pool-balls-800.webp';
-import matchNightWebp from './match-night-1600.webp';
-import matchNightJpg from './match-night-1600.jpg';
-import matchNightSmWebp from './match-night-800.webp';
 import loungeGatheringWebp from './lounge-gathering-1600.webp';
 import loungeGatheringJpg from './lounge-gathering-1600.jpg';
 import loungeGatheringSmWebp from './lounge-gathering-800.webp';
@@ -69,15 +66,6 @@ export const PHOTOS = {
     width: 1200,
     height: 1600,
     alt: 'Pool balls racked on green felt, ready to break',
-  },
-  matchNight: {
-    webp: matchNightWebp,
-    jpg: matchNightJpg,
-    smallWebp: matchNightSmWebp,
-    smallWidth: 600,
-    width: 1200,
-    height: 1600,
-    alt: 'Guests watching a football match on the big screen beside the snack counter',
   },
   loungeGathering: {
     webp: loungeGatheringWebp,
