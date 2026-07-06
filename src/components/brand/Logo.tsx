@@ -7,7 +7,7 @@ interface LogoProps {
   /** Rendered height in px. */
   size?: number;
   variant?: LogoVariant;
-  className?: string;
+  className?: string | undefined;
 }
 
 const SRC: Record<LogoVariant, string> = {

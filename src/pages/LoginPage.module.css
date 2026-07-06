@@ -32,6 +32,18 @@
   text-align: left;
 }
 
+/* The stacked lockup is wider than the card's content box at its natural
+   size — stretch the wrapper, centre the artwork, and let the contained
+   image scale down instead of overflowing the padding. */
+.logo {
+  align-self: stretch;
+  justify-content: center;
+}
+
+.logo img {
+  max-width: 100%;
+}
+
 .heading {
   font-size: var(--fs-2xl);
   margin-top: var(--space-3);
