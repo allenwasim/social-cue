@@ -30,8 +30,8 @@ export function Hero({ now }: HeroProps) {
           <Reveal delayMs={160}>
             <p className={styles.lede}>
               The Social Cue is a fun and entertainment destination near Calicut Beach — a wide
-              range of board games, premium pool tables, and a private projector room for movie
-              nights, gaming sessions, parties and gatherings.
+              range of board games, premium pool tables, and a private lounge with a big projector
+              for movie nights, gaming sessions, parties and gatherings.
             </p>
           </Reveal>
           <Reveal delayMs={240}>
@@ -61,7 +61,7 @@ export function Hero({ now }: HeroProps) {
           <figure className={styles.photoFrame}>
             <div className={stampEdge.perforated}>
               <Photo
-                photo={PHOTOS.poolHall}
+                photo={PHOTOS.gameNight}
                 className={styles.photo}
                 sizes="(min-width: 900px) 46vw, 92vw"
                 eager

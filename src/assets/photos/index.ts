@@ -1,5 +1,5 @@
-import poolHallWebp from './pool-hall-1920.webp';
-import poolHallJpg from './pool-hall-1920.jpg';
+import gameNightWebp from './game-night-1920.webp';
+import gameNightJpg from './game-night-1920.jpg';
 import catanTableWebp from './catan-table-1600.webp';
 import catanTableJpg from './catan-table-1600.jpg';
 import catanTableSmWebp from './catan-table-800.webp';
@@ -42,12 +42,12 @@ export interface VenuePhoto {
 }
 
 export const PHOTOS = {
-  poolHall: {
-    webp: poolHallWebp,
-    jpg: poolHallJpg,
+  gameNight: {
+    webp: gameNightWebp,
+    jpg: gameNightJpg,
     width: 1920,
     height: 1440,
-    alt: 'The snooker hall at The Social Cue: three full-size tables under pendant lamps, framed art on the walls',
+    alt: 'Two friends midway through a board game at the lounge, pool tables in play behind them',
   },
   catanTable: {
     webp: catanTableWebp,

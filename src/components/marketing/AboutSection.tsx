@@ -19,7 +19,7 @@ export function AboutSection() {
         <Reveal className={styles.text}>
           <p className={styles.para}>
             Steps from Calicut Beach, The Social Cue is where friends, families and groups come to
-            unplug — pull a board game off the shelf, chalk a cue, or book the projector room for a
+            unplug — pull a board game off the shelf, chalk a cue, or book the private lounge for a
             movie night that runs long.
           </p>
           <p className={styles.para}>
@@ -37,7 +37,7 @@ export function AboutSection() {
             </li>
             <li className={styles.fact}>
               <span className={styles.factValue}>1</span>
-              <span className={styles.factLabel}>private projector room</span>
+              <span className={styles.factLabel}>private projector lounge</span>
             </li>
           </ul>
         </Reveal>
