@@ -66,6 +66,38 @@ export async function deleteStockMovement(id: string): Promise<void> {
   await deleteDoc(doc(db, 'stockMovements', id));
 }
 
+/**
+ * Staff: correct a snack's on-hand count to what the shelf actually holds.
+ * The change is banked as an `adjust` movement (signed via `delta`) so the
+ * ledger explains why the count moved without a matching sale/restock.
+ */
+export async function adjustStockQuantity(id: string, newQuantity: number): Promise<void> {
+  if (!Number.isInteger(newQuantity) || newQuantity < 0) {
+    throw new Error('On-hand count must be a whole number');
+  }
+  const ref = doc(db, 'stockItems', id);
+  const now = new Date();
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const data = snap.data() as StockItem | undefined;
+    if (!data) throw new Error('That snack no longer exists');
+    const delta = newQuantity - data.quantity;
+    if (delta === 0) return;
+    tx.update(ref, { quantity: newQuantity });
+    tx.set(doc(collection(db, 'stockMovements')), {
+      stockItemId: id,
+      name: data.name,
+      type: 'adjust' as const,
+      qty: Math.abs(delta),
+      delta,
+      source: 'manual' as const,
+      businessDate: businessDate(now),
+      businessMonth: businessMonth(now),
+      createdAt: serverTimestamp(),
+    });
+  });
+}
+
 /** Staff: add units to inventory and bank a restock movement. */
 export async function restockItem(id: string, qty: number): Promise<void> {
   if (!Number.isInteger(qty) || qty <= 0)

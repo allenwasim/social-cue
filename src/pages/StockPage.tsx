@@ -18,6 +18,7 @@ import { presetRange } from '@/lib/dateRange';
 import { fileToDownscaledDataUrl } from '@/lib/image';
 import {
   addStockType,
+  adjustStockQuantity,
   deleteStockMovement,
   deleteStockType,
   restockMany,
@@ -405,6 +406,16 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
   const [pendingDelete, setPendingDelete] = useState<StockMovement | null>(null);
   const [deleting, setDeleting] = useState(false);
   const costById = useMemo(() => new Map(items.map((i) => [i.id, i.cost])), [items]);
+  const totalStockValue = useMemo(
+    () =>
+      round2(
+        items
+          .filter((item) => !item.archived)
+          .reduce((total, item) => total + item.price * item.quantity, 0),
+      ),
+    [items],
+  );
+  const hasActiveInventory = items.some((item) => !item.archived);
   const { rows, loading } = useDateRangeRows<StockMovement>({
     collectionPath: 'stockMovements',
     orderByField: 'createdAt',
@@ -433,11 +444,34 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
     return { revenue, units, profit: round2(profit) };
   }, [sales, costById]);
 
+  // Per-snack profit so the operator can identify which stock actually earns.
+  const byItem = useMemo(() => {
+    const m = new Map<
+      string,
+      { id: string; name: string; units: number; revenue: number; profit: number }
+    >();
+    for (const r of sales) {
+      const acc = m.get(r.stockItemId) ?? {
+        id: r.stockItemId,
+        name: r.name,
+        units: 0,
+        revenue: 0,
+        profit: 0,
+      };
+      const amount = r.amount ?? 0;
+      acc.units += r.qty;
+      acc.revenue += amount;
+      acc.profit += amount - (costById.get(r.stockItemId) ?? 0) * r.qty;
+      m.set(r.stockItemId, acc);
+    }
+    return [...m.values()].sort((a, b) => b.profit - a.profit);
+  }, [sales, costById]);
+
   return (
     <section className={styles.history}>
       <DateRangeFilter value={range} onChange={setRange} />
 
-      {sales.length > 0 ? (
+      {sales.length > 0 || hasActiveInventory ? (
         <div className={styles.historySummary}>
           <StampCard accent="green" className={styles.summaryCard}>
             <p className={styles.summaryLabel}>Snack revenue</p>
@@ -451,7 +485,32 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
             <p className={styles.summaryLabel}>Units sold</p>
             <p className={styles.summaryValue}>{totals.units}</p>
           </StampCard>
+          <StampCard accent="purple" className={styles.summaryCard}>
+            <p className={styles.summaryLabel}>Total stock value</p>
+            <p className={styles.summaryValue}>{fmtCurrency(totalStockValue)}</p>
+          </StampCard>
         </div>
+      ) : null}
+
+      {byItem.length > 0 ? (
+        <StampCard accent="paper" className={styles.byItem}>
+          <p className={styles.byItemHeading}>Profit by snack</p>
+          <ul className={styles.byItemList}>
+            {byItem.map((it) => (
+              <li key={it.id} className={styles.byItemRow}>
+                <span className={styles.byItemName}>{it.name}</span>
+                <span className={styles.byItemUnits}>{it.units} sold</span>
+                <span
+                  className={styles.byItemProfit}
+                  data-positive={it.profit > 0}
+                  data-negative={it.profit < 0}
+                >
+                  {fmtCurrency(it.profit)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </StampCard>
       ) : null}
 
       {!loading && sales.length === 0 ? (
@@ -552,6 +611,7 @@ function StockTypeForm({ item, onDone }: { item: StockItem | null; onDone: () =>
   const [name, setName] = useState(item?.name ?? '');
   const [price, setPrice] = useState(item ? String(item.price) : '');
   const [cost, setCost] = useState(item?.cost != null ? String(item.cost) : '');
+  const [quantity, setQuantity] = useState(item ? String(item.quantity) : '');
   const [image, setImage] = useState<string | undefined>(item?.image);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -561,8 +621,17 @@ function StockTypeForm({ item, onDone }: { item: StockItem | null; onDone: () =>
   const parsedPrice = Number(price);
   const parsedCost = cost.trim() === '' ? undefined : Number(cost);
   const costValid = parsedCost === undefined || (Number.isFinite(parsedCost) && parsedCost >= 0);
+  const parsedQuantity = quantity.trim() === '' ? undefined : Number(quantity);
+  const quantityValid =
+    item == null ||
+    parsedQuantity === undefined ||
+    (Number.isInteger(parsedQuantity) && parsedQuantity >= 0);
   const valid =
-    name.trim().length > 0 && Number.isFinite(parsedPrice) && parsedPrice > 0 && costValid;
+    name.trim().length > 0 &&
+    Number.isFinite(parsedPrice) &&
+    parsedPrice > 0 &&
+    costValid &&
+    quantityValid;
 
   async function onFile(files: FileList | null) {
     const file = files?.[0];
@@ -591,6 +660,11 @@ function StockTypeForm({ item, onDone }: { item: StockItem | null; onDone: () =>
           ...(parsedCost !== undefined ? { cost: parsedCost } : {}),
           ...(image !== undefined ? { image } : {}),
         });
+        // Correcting the shelf count writes a signed adjust movement so the
+        // ledger explains the jump.
+        if (parsedQuantity !== undefined && parsedQuantity !== item.quantity) {
+          await adjustStockQuantity(item.id, parsedQuantity);
+        }
       } else {
         await addStockType({
           name: name.trim(),
@@ -631,6 +705,15 @@ function StockTypeForm({ item, onDone }: { item: StockItem | null; onDone: () =>
           error={costValid ? undefined : 'Enter a non-negative number'}
         />
       </div>
+      {item ? (
+        <Input
+          label="In stock (units)"
+          value={quantity}
+          inputMode="numeric"
+          onChange={(e) => setQuantity(e.target.value)}
+          error={quantityValid ? undefined : 'Enter a whole number'}
+        />
+      ) : null}
 
       <div className={styles.imageField}>
         {image ? <img src={image} alt="" className={styles.imagePreview} /> : null}

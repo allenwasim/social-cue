@@ -72,11 +72,13 @@ service cloud.firestore {
       allow read: if isStaff();
       allow create: if isStaff();
       // Staff may amend the free-text remark; admins may also correct the
-      // final bill (the client keeps the linked accounts row in sync).
+      // final bill and payment method (the client keeps the linked accounts
+      // row in sync).
       allow update: if (isStaff()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remark']))
         || (isAdmin()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bill', 'remark']));
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['bill', 'remark', 'payment', 'cashAmount', 'onlineAmount']));
       allow delete: if isAdmin();
     }
 

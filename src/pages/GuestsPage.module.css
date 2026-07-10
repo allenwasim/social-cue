@@ -115,3 +115,20 @@
     margin: 0;
   }
 }
+
+.editForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.editError {
+  color: var(--color-stamp-red);
+  font-size: var(--fs-sm);
+}
+
+.editActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}

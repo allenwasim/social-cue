@@ -10,12 +10,13 @@ import type { Guest } from '@/lib/schemas';
 import styles from './GuestsPage.module.css';
 
 export function GuestsPage() {
-  const { guests, loading, addGuest, deleteGuest } = useGuests();
+  const { guests, loading, addGuest, updateGuest, deleteGuest } = useGuests();
   const { sessions } = useSessions();
   const auth = useAuthContext();
   const isAdmin = auth.status.state === 'authed' && auth.status.user.role === 'admin';
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Guest | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Guest | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -82,7 +83,12 @@ export function GuestsPage() {
         ) : null}
         {filtered.map((g) => (
           <li key={g.id}>
-            <GuestRow guest={g} canDelete={isAdmin} onDelete={() => setPendingDelete(g)} />
+            <GuestRow
+              guest={g}
+              canDelete={isAdmin}
+              onEdit={() => setEditing(g)}
+              onDelete={() => setPendingDelete(g)}
+            />
           </li>
         ))}
       </ul>
@@ -94,6 +100,14 @@ export function GuestsPage() {
           onAdded={() => setAdding(false)}
         />
       </BottomSheet>
+
+      {editing ? (
+        <EditGuestSheet
+          guest={editing}
+          onSave={(input) => updateGuest(editing.id, input)}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={pendingDelete != null}
@@ -122,10 +136,11 @@ export function GuestsPage() {
 interface GuestRowProps {
   guest: Guest;
   canDelete: boolean;
+  onEdit: () => void;
   onDelete: () => void;
 }
 
-function GuestRow({ guest, canDelete, onDelete }: GuestRowProps) {
+function GuestRow({ guest, canDelete, onEdit, onDelete }: GuestRowProps) {
   return (
     <StampCard accent="paper" padded={false} className={styles.row}>
       <div className={styles.rowBody}>
@@ -143,6 +158,9 @@ function GuestRow({ guest, canDelete, onDelete }: GuestRowProps) {
           >
             Call
           </Button>
+          <Button size="sm" variant="ghost" onClick={onEdit}>
+            Edit
+          </Button>
           {canDelete ? (
             <Button size="sm" variant="ghost" onClick={onDelete}>
               Delete
@@ -151,5 +169,73 @@ function GuestRow({ guest, canDelete, onDelete }: GuestRowProps) {
         </div>
       </div>
     </StampCard>
+  );
+}
+
+interface EditGuestSheetProps {
+  guest: Guest;
+  onSave: (input: { name: string; phone: string; email?: string }) => Promise<void>;
+  onClose: () => void;
+}
+
+/** Corrects a guest's contact card; past log rows keep the name they stored. */
+function EditGuestSheet({ guest, onSave, onClose }: EditGuestSheetProps) {
+  const [name, setName] = useState(guest.name);
+  const [phone, setPhone] = useState(guest.phone);
+  const [email, setEmail] = useState(guest.email ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const valid = name.trim().length > 0 && phone.trim().length > 0;
+
+  async function save() {
+    if (!valid) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave({
+        name,
+        phone,
+        ...(email.trim() ? { email } : {}),
+      });
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the guest.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <BottomSheet open onClose={onClose} title={`Edit · ${guest.name}`}>
+      <div className={styles.editForm}>
+        <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        <Input
+          label="Phone"
+          value={phone}
+          inputMode="tel"
+          onChange={(e) => setPhone(e.target.value)}
+        />
+        <Input
+          label="Email (optional)"
+          value={email}
+          inputMode="email"
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        {error ? (
+          <p role="alert" className={styles.editError}>
+            {error}
+          </p>
+        ) : null}
+        <div className={styles.editActions}>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button onClick={() => void save()} disabled={!valid || busy}>
+            {busy ? 'Saving…' : 'Save'}
+          </Button>
+        </div>
+      </div>
+    </BottomSheet>
   );
 }

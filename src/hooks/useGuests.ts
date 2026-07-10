@@ -3,12 +3,14 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
   Timestamp,
+  updateDoc,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { guestSchema, type Guest } from '@/lib/schemas';
@@ -23,6 +25,7 @@ export interface UseGuestsResult {
   guests: Guest[];
   loading: boolean;
   addGuest: (input: CreateGuestInput) => Promise<Guest>;
+  updateGuest: (id: string, input: CreateGuestInput) => Promise<void>;
   deleteGuest: (id: string) => Promise<void>;
 }
 
@@ -60,6 +63,13 @@ export function useGuests(): UseGuestsResult {
         ...(email?.trim() ? { email: email.trim() } : {}),
         createdAt: Timestamp.now(),
       };
+    },
+    updateGuest: async (id, { name, phone, email }) => {
+      await updateDoc(doc(db, 'guests', id), {
+        name: name.trim(),
+        phone: phone.trim(),
+        email: email?.trim() ? email.trim() : deleteField(),
+      });
     },
     deleteGuest: async (id) => {
       await deleteDoc(doc(db, 'guests', id));
