@@ -326,19 +326,28 @@ export async function checkoutSession({
       createdAt: serverTimestamp(),
     };
 
-    // Record each snack drawn from stock as a sale movement (inventory was
-    // already decremented when it was added to the session). This is what the
-    // stock analytics read; the bill itself stays the single accounts row.
+    // Tally snacks drawn from stock, then check which snack types still exist
+    // — all transaction reads must precede the first write, and updating a
+    // deleted type's soldCount would throw and wedge the checkout forever.
     const soldByItem = new Map<string, number>();
     for (const item of data.extrasItems) {
       if (!item.stockItemId) continue;
-      const qty = item.qty ?? 1;
-      soldByItem.set(item.stockItemId, (soldByItem.get(item.stockItemId) ?? 0) + qty);
+      soldByItem.set(item.stockItemId, (soldByItem.get(item.stockItemId) ?? 0) + (item.qty ?? 1));
+    }
+    const stockIds = [...soldByItem.keys()];
+    const stockSnaps = await Promise.all(stockIds.map((id) => tx.get(doc(db, 'stockItems', id))));
+    const existingStock = new Set(stockIds.filter((_, i) => stockSnaps[i]?.exists()));
+
+    // Record each snack as a sale movement (inventory was already decremented
+    // when it was added to the session). This is what the stock analytics
+    // read; the bill itself stays the single accounts row.
+    for (const item of data.extrasItems) {
+      if (!item.stockItemId) continue;
       tx.set(doc(collection(db, 'stockMovements')), {
         stockItemId: item.stockItemId,
         name: item.name,
         type: 'sale' as const,
-        qty,
+        qty: item.qty ?? 1,
         ...(item.unitPrice != null ? { unitPrice: item.unitPrice } : {}),
         amount: item.amount,
         source: 'session' as const,
@@ -348,8 +357,10 @@ export async function checkoutSession({
         createdAt: serverTimestamp(),
       });
     }
-    // Popularity tally for "most sold first" ordering — one update per snack.
+    // Popularity tally for "most sold first" ordering — one update per snack
+    // type that still exists.
     for (const [stockItemId, qty] of soldByItem) {
+      if (!existingStock.has(stockItemId)) continue;
       tx.update(doc(db, 'stockItems', stockItemId), { soldCount: increment(qty) });
     }
 

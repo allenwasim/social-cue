@@ -138,6 +138,8 @@ test('calcBill: rounds to two decimals', () => {
 
 test('sumExtras adds amounts', () => {
   expect(sumExtras([{ amount: 50 }, { amount: 25 }, { amount: 10 }])).toBe(85);
+  // persisted sum stays clean of float dust
+  expect(sumExtras([{ amount: 10.1 }, { amount: 20.2 }])).toBe(30.3);
   expect(sumExtras([])).toBe(0);
 });
 

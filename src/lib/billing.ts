@@ -55,7 +55,9 @@ export function calcBill(durationSec: number, rate: number, extras = 0): BillBre
 }
 
 export function sumExtras(items: { amount: number }[]): number {
-  return items.reduce((acc, i) => acc + i.amount, 0);
+  // Rounded because the sum is persisted (sessions.extras) — unrounded float
+  // accumulation would let paise dust creep into stored bills.
+  return round2(items.reduce((acc, i) => acc + i.amount, 0));
 }
 
 /** Total banked time-charge from completed legs of a moved session. */
