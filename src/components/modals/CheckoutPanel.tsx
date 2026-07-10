@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { format } from 'date-fns';
 import { Button, Input } from '@/components/ui';
-import { fmtCurrency, fmtDuration, priorLegsTotal, round2 } from '@/lib/billing';
+import { fmtCurrency, fmtDuration, priorLegsTotal, round2, sumExtras } from '@/lib/billing';
 import { labelPayment } from '@/lib/payments';
 import { requireStation } from '@/lib/stations';
-import type { PaymentMethod, Session } from '@/lib/schemas';
+import type { PaymentMethod, Session, SessionLeg } from '@/lib/schemas';
 import { openWhatsAppReceipt, type ReceiptInput } from '@/lib/receipt';
 import { copyReceiptImageToClipboard } from '@/lib/receiptImage';
 import styles from './CheckoutPanel.module.css';
@@ -17,6 +18,8 @@ const PAY_ICON: Record<PaymentMethod, string> = {
 
 interface CheckoutPanelProps {
   session: Session;
+  /** Other stopped tables of the same party — settled on this one bill. */
+  linkedSessions?: Session[];
   onResume: () => Promise<void>;
   onCheckout: (input: {
     payment: PaymentMethod;
@@ -28,13 +31,33 @@ interface CheckoutPanelProps {
   onCancel: () => void;
 }
 
-export function CheckoutPanel({ session, onResume, onCheckout, onCancel }: CheckoutPanelProps) {
+export function CheckoutPanel({
+  session,
+  linkedSessions = [],
+  onResume,
+  onCheckout,
+  onCancel,
+}: CheckoutPanelProps) {
+  // The party's tables, first table leading — mirrors the checkout action.
+  const tables = [session, ...linkedSessions].sort(
+    (a, b) =>
+      Number(b.groupPrimary === true) - Number(a.groupPrimary === true) ||
+      a.startTime.toMillis() - b.startTime.toMillis(),
+  );
+  const grouped = tables.length > 1;
+  const sessionBill = round2(tables.reduce((acc, t) => acc + t.sessionBill, 0));
+  const extrasItems = tables.flatMap((t) => t.extrasItems);
+  const extras = sumExtras(extrasItems);
+  const combinedBill = round2(sessionBill + extras);
+  const minApplied = tables.some((t) => t.minApplied);
+
   const [payment, setPayment] = useState<PaymentMethod | null>(null);
-  const [finalBill, setFinalBill] = useState(String(session.bill));
+  const [finalBill, setFinalBill] = useState(String(combinedBill));
   const [cash, setCash] = useState('');
   const [remark, setRemark] = useState('');
   const [busy, setBusy] = useState<'resume' | 'checkout' | null>(null);
   const [billState, setBillState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const [extrasOpen, setExtrasOpen] = useState(false);
 
   const parsedBill = Number(finalBill);
   const billValid = Number.isFinite(parsedBill) && parsedBill >= 0;
@@ -73,26 +96,47 @@ export function CheckoutPanel({ session, onResume, onCheckout, onCancel }: Check
     }
   }
 
-  function sendOnWhatsApp() {
-    if (!payment || !billValid) return;
-    const legs =
-      session.priorLegs.length > 0
-        ? [
-            ...session.priorLegs,
-            {
-              stationId: session.stationId,
-              stationType: session.stationType,
-              durationSec: finalLegSec,
-              amount: finalLegAmount,
-            },
-          ]
-        : undefined;
-    openWhatsAppReceipt(receiptInput(legs));
+  /** One leg per table of the party, wall-clock bounds included. */
+  function partyLegs(): SessionLeg[] {
+    return tables.map((t) => ({
+      stationId: t.stationId,
+      stationType: t.stationType,
+      durationSec: t.totalSec,
+      amount: t.sessionBill,
+      startMs: t.startTime.toMillis(),
+      ...(t.stoppedAt ? { endMs: t.stoppedAt.toMillis() } : {}),
+    }));
   }
 
-  function receiptInput(legs: ReceiptInput['session']['legs']): ReceiptInput {
+  function receiptLegs(): SessionLeg[] | undefined {
+    if (grouped) return partyLegs();
+    if (session.priorLegs.length === 0) return undefined;
+    return [
+      ...session.priorLegs,
+      {
+        stationId: session.stationId,
+        stationType: session.stationType,
+        durationSec: finalLegSec,
+        amount: finalLegAmount,
+      },
+    ];
+  }
+
+  function receiptInput(): ReceiptInput {
+    const legs = receiptLegs();
+    const primary = tables[0]!;
     return {
-      session: { ...session, ...(legs ? { legs } : {}) },
+      session: {
+        ...session,
+        stationId: primary.stationId,
+        startTime: primary.startTime,
+        totalSec: tables.reduce((acc, t) => acc + t.totalSec, 0),
+        sessionBill,
+        extras,
+        extrasItems,
+        minApplied,
+        ...(legs ? { legs } : {}),
+      },
       finalBill: parsedBill,
       payment: payment!,
       ...split,
@@ -100,23 +144,16 @@ export function CheckoutPanel({ session, onResume, onCheckout, onCancel }: Check
     };
   }
 
+  function sendOnWhatsApp() {
+    if (!payment || !billValid) return;
+    openWhatsAppReceipt(receiptInput());
+  }
+
   async function copyBill() {
     if (!payment || !billValid || !mixedValid) return;
-    const legs =
-      session.priorLegs.length > 0
-        ? [
-            ...session.priorLegs,
-            {
-              stationId: session.stationId,
-              stationType: session.stationType,
-              durationSec: finalLegSec,
-              amount: finalLegAmount,
-            },
-          ]
-        : undefined;
     setBillState('idle');
     try {
-      await copyReceiptImageToClipboard(receiptInput(legs));
+      await copyReceiptImageToClipboard(receiptInput());
       setBillState('copied');
       setTimeout(() => setBillState('idle'), 2000);
     } catch (err) {
@@ -129,7 +166,24 @@ export function CheckoutPanel({ session, onResume, onCheckout, onCancel }: Check
   return (
     <div className={styles.panel}>
       <dl className={styles.summary}>
-        {session.priorLegs.length > 0 ? (
+        {grouped ? (
+          <>
+            <p className={styles.legsTitle}>Tables this visit</p>
+            {tables.map((t) => (
+              <div className={styles.row} key={t.stationId}>
+                <dt>
+                  {requireStation(t.stationId).label} · {fmtDuration(t.totalSec)}
+                  <span className={styles.legTimes}>
+                    {' '}
+                    ({format(t.startTime.toDate(), 'h:mm a')} –{' '}
+                    {t.stoppedAt ? format(t.stoppedAt.toDate(), 'h:mm a') : 'now'})
+                  </span>
+                </dt>
+                <dd className={styles.numeric}>{fmtCurrency(t.sessionBill)}</dd>
+              </div>
+            ))}
+          </>
+        ) : session.priorLegs.length > 0 ? (
           <>
             <p className={styles.legsTitle}>Tables this session</p>
             {session.priorLegs.map((leg, i) => (
@@ -153,11 +207,48 @@ export function CheckoutPanel({ session, onResume, onCheckout, onCancel }: Check
             <dd className={styles.numeric}>{fmtCurrency(session.sessionBill)}</dd>
           </div>
         )}
-        <div className={styles.row}>
-          <dt>Extras</dt>
-          <dd className={styles.numeric}>{fmtCurrency(session.extras)}</dd>
-        </div>
-        {session.minApplied ? (
+        {extrasItems.length > 0 ? (
+          <>
+            <div
+              role="button"
+              tabIndex={0}
+              className={`${styles.row} ${styles.extrasToggle}`}
+              onClick={() => setExtrasOpen((v) => !v)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setExtrasOpen((v) => !v);
+                }
+              }}
+              aria-expanded={extrasOpen}
+            >
+              <dt>
+                <span className={styles.chevron} data-open={extrasOpen} aria-hidden="true">
+                  ▸
+                </span>{' '}
+                Extras ({extrasItems.length})
+              </dt>
+              <dd className={styles.numeric}>{fmtCurrency(extras)}</dd>
+            </div>
+            {extrasOpen
+              ? extrasItems.map((item) => (
+                  <div className={`${styles.row} ${styles.extraItem}`} key={item.id}>
+                    <dt>
+                      {item.name}
+                      {item.qty && item.qty > 1 ? ` × ${item.qty}` : ''}
+                    </dt>
+                    <dd className={styles.numeric}>{fmtCurrency(item.amount)}</dd>
+                  </div>
+                ))
+              : null}
+          </>
+        ) : (
+          <div className={styles.row}>
+            <dt>Extras</dt>
+            <dd className={styles.numeric}>{fmtCurrency(extras)}</dd>
+          </div>
+        )}
+        {minApplied ? (
           <p className={styles.minHint}>Minimum charge applied (session under 30 min).</p>
         ) : null}
       </dl>
@@ -206,7 +297,7 @@ export function CheckoutPanel({ session, onResume, onCheckout, onCancel }: Check
           Close
         </Button>
         <Button variant="secondary" onClick={() => void resume()} disabled={busy !== null}>
-          {busy === 'resume' ? 'Resuming…' : 'Continue session'}
+          {busy === 'resume' ? 'Resuming…' : grouped ? 'Continue all tables' : 'Continue session'}
         </Button>
         <Button
           variant="secondary"

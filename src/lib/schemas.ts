@@ -28,12 +28,18 @@ export const extrasItemSchema = z.object({
 });
 export type ExtrasItem = z.infer<typeof extrasItemSchema>;
 
-/** A completed leg of a multi-table session (guest moved tables mid-session). */
+/**
+ * A completed leg of a multi-table session — the guest either moved tables
+ * mid-session or ran extra tables at the same time ("add table").
+ */
 export const sessionLegSchema = z.object({
   stationId: z.string().min(1),
   stationType: stationTypeSchema,
   durationSec: z.number().nonnegative(),
   amount: z.number().nonnegative(),
+  /** Wall-clock bounds of the leg (epoch ms); present for concurrent tables. */
+  startMs: z.number().optional(),
+  endMs: z.number().optional(),
 });
 export type SessionLeg = z.infer<typeof sessionLegSchema>;
 
@@ -59,6 +65,10 @@ export const sessionSchema = z.object({
   stoppedAt: timestamp.optional(),
   /** Charges banked from tables this guest used earlier in the same session. */
   priorLegs: z.array(sessionLegSchema).default([]),
+  /** Set when this table is part of a multi-table party (one combined bill). */
+  groupId: z.string().min(1).optional(),
+  /** True on the party's first table — the only one the minimum applies to. */
+  groupPrimary: z.boolean().optional(),
 });
 export type Session = z.infer<typeof sessionSchema>;
 
@@ -243,6 +253,8 @@ export const stockMovementSchema = z.object({
   name: z.string().min(1),
   type: stockMovementTypeSchema,
   qty: z.number().int().positive(),
+  /** Signed on-hand change for `adjust` rows (qty stays the magnitude). */
+  delta: z.number().int().optional(),
   unitPrice: z.number().nonnegative().optional(),
   amount: z.number().nonnegative().optional(),
   payment: paymentMethodSchema.optional(),

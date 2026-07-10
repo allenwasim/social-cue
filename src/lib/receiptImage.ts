@@ -23,6 +23,7 @@ const PADX = 112; // content left edge (past the rail)
 const PADR = 56;
 const CR = W - PADR; // content right edge
 const SANS = "'Inter', system-ui, sans-serif";
+const BRAND_DISPLAY = "'Mexcellent 3D'";
 
 interface ChargeRow {
   label: string;
@@ -44,7 +45,13 @@ function receiptModel(input: ReceiptInput) {
   const firstName = session.guestName.split(' ')[0] ?? session.guestName;
   const moved = session.legs && session.legs.length > 1 ? session.legs : null;
   const charges: ChargeRow[] = moved
-    ? moved.map((l) => ({ label: stationLabel(l.stationId), amount: l.amount }))
+    ? moved.map((l) => ({
+        label:
+          l.startMs != null && l.endMs != null
+            ? `${stationLabel(l.stationId)} · ${format(new Date(l.startMs), 'h:mm')}–${format(new Date(l.endMs), 'h:mm a')}`
+            : stationLabel(l.stationId),
+        amount: l.amount,
+      }))
     : [{ label: 'Time', amount: session.sessionBill }];
   for (const e of session.extrasItems) {
     charges.push({ label: e.qty && e.qty > 1 ? `${e.name} × ${e.qty}` : e.name, amount: e.amount });
@@ -111,8 +118,19 @@ export async function renderReceiptImage(input: ReceiptInput): Promise<Blob> {
   ctx.fillRect(0, 0, RAIL_W, H);
   drawRailText(ctx, H);
 
-  // --- Header: use the official transparent logo lockup as-is. ---
-  if (logo) drawImageContained(ctx, logo, PADX, 18, CR - PADX, 210);
+  // --- Header: cropped stamp row + separately rendered brand text. ---
+  if (logo) drawStackedMark(ctx, logo);
+  ctx.fillStyle = RAIL;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  const brandCenter = (PADX + CR) / 2;
+  const title = 'THE SOCIAL CUE';
+  const titleSize = fitFontSize(ctx, title, CR - PADX - 30, 54, 38, 400, BRAND_DISPLAY);
+  ctx.font = `${titleSize}px ${BRAND_DISPLAY}`;
+  ctx.fillText(title, brandCenter, 194);
+  ctx.font = `27px ${BRAND_DISPLAY}`;
+  ctx.fillText('RECREATIONAL LOUNGE', brandCenter, 228);
+  ctx.textAlign = 'left';
   dashed(ctx, PADX, headerH, CR, headerH);
 
   // --- Greeting ---
@@ -475,31 +493,40 @@ function dashed(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: numbe
 
 async function ensureFonts(): Promise<void> {
   try {
-    await (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready;
+    const fonts = (
+      document as Document & {
+        fonts?: {
+          ready: Promise<unknown>;
+          load(font: string, text?: string): Promise<unknown>;
+        };
+      }
+    ).fonts;
+    if (!fonts) return;
+    await Promise.all([
+      fonts.ready,
+      fonts.load(`54px ${BRAND_DISPLAY}`, 'THE SOCIAL CUE RECREATIONAL LOUNGE'),
+    ]);
   } catch {
     // Fonts not critical — fall back to system fonts.
   }
 }
 
-/** Loads and caches the official transparent logo used by copied bill images. */
+/** Loads and caches the stacked logo used as the bill header's stamp source. */
 let logoPromise: Promise<HTMLImageElement | null> | null = null;
 function brandLogo(): Promise<HTMLImageElement | null> {
-  logoPromise ??= loadImage('/logo-lockup-clear.png').catch(() => null);
+  logoPromise ??= loadImage('/logo-stacked-clear.png').catch(() => null);
   return logoPromise;
 }
 
-function drawImageContained(
-  ctx: CanvasRenderingContext2D,
-  image: CanvasImageSource & { width: number; height: number },
-  x: number,
-  y: number,
-  maxWidth: number,
-  maxHeight: number,
-) {
-  const scale = Math.min(maxWidth / image.width, maxHeight / image.height);
-  const width = image.width * scale;
-  const height = image.height * scale;
-  ctx.drawImage(image, x, y + (maxHeight - height) / 2, width, height);
+function drawStackedMark(ctx: CanvasRenderingContext2D, image: HTMLImageElement) {
+  // Crop out the wordmark from the source, retaining only the horizontal stamp row.
+  const sx = image.width * (36 / 800);
+  const sy = image.height * (25 / 348);
+  const sw = image.width * (728 / 800);
+  const sh = image.height * (146 / 348);
+  const width = CR - PADX - 24;
+  const height = width * (sh / sw);
+  ctx.drawImage(image, sx, sy, sw, sh, PADX + 12, 10, width, height);
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {

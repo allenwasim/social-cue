@@ -10,8 +10,8 @@ import { presetRange } from '@/lib/dateRange';
 import { labelPayment, paymentSplit } from '@/lib/payments';
 import { openWhatsAppReceipt } from '@/lib/receipt';
 import { copyReceiptImageToClipboard } from '@/lib/receiptImage';
-import { deleteSessionLogEntry, updateSessionLogAmount } from '@/lib/sessionActions';
-import { EditAmountSheet } from '@/components/modals/EditAmountSheet';
+import { deleteSessionLogEntry, updateSessionLogBilling } from '@/lib/sessionActions';
+import { EditBillingSheet } from '@/components/modals/EditBillingSheet';
 import { sessionLogSchema, type SessionLog } from '@/lib/schemas';
 import styles from './SessionLogPage.module.css';
 
@@ -135,12 +135,12 @@ export function SessionLogPage() {
       />
 
       {pendingEdit ? (
-        <EditAmountSheet
-          open
+        <EditBillingSheet
           title={`Edit bill · ${pendingEdit.guestName}`}
           currentAmount={pendingEdit.bill}
-          cascadeNote="The matching income entry in accounts will be updated to the same amount."
-          onSave={(amount) => updateSessionLogAmount(pendingEdit.id, amount)}
+          currentPayment={pendingEdit.payment}
+          currentCash={pendingEdit.cashAmount}
+          onSave={(patch) => updateSessionLogBilling(pendingEdit.id, patch)}
           onClose={() => setPendingEdit(null)}
         />
       ) : null}
@@ -158,8 +158,12 @@ interface EntryProps {
 function Entry({ row, isAdmin, onDelete, onEdit }: EntryProps) {
   const station = requireStation(row.stationId);
   const moved = (row.legs?.length ?? 0) > 1;
+  // Concurrent tables (legs carry wall-clock bounds) read as a set, not a path.
+  const concurrent = moved && row.legs!.some((l) => l.startMs != null && l.endMs != null);
   const stationLabel = moved
-    ? `Multiple · ${row.legs!.map((l) => requireStation(l.stationId).label).join(' → ')}`
+    ? `${row.legs!.length} tables · ${row
+        .legs!.map((l) => requireStation(l.stationId).shortLabel)
+        .join(concurrent ? ' + ' : ' → ')}`
     : station.label;
   const [billState, setBillState] = useState<'idle' | 'copied' | 'error'>('idle');
   const [expanded, setExpanded] = useState(false);
@@ -269,6 +273,13 @@ function EntryBreakdown({ row }: { row: SessionLog }) {
           <div className={styles.breakdownRow} key={i}>
             <dt>
               {requireStation(leg.stationId).label} · {fmtDuration(leg.durationSec)}
+              {leg.startMs != null && leg.endMs != null ? (
+                <span className={styles.legTimes}>
+                  {' '}
+                  ({format(new Date(leg.startMs), 'h:mm a')} –{' '}
+                  {format(new Date(leg.endMs), 'h:mm a')})
+                </span>
+              ) : null}
             </dt>
             <dd>{fmtCurrency(leg.amount)}</dd>
           </div>

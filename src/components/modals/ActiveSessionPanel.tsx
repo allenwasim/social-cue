@@ -1,7 +1,15 @@
 import { useState } from 'react';
 import { useLiveTimer } from '@/components/floor/useLiveTimer';
 import { Button } from '@/components/ui';
-import { fmtCurrency, fmtDuration, legTimeCharge, priorLegsTotal, round2 } from '@/lib/billing';
+import {
+  fmtCurrency,
+  fmtDuration,
+  legTimeCharge,
+  netElapsedSec,
+  priorLegsTotal,
+  round2,
+} from '@/lib/billing';
+import { requireStation } from '@/lib/stations';
 import type { Session, StockItem } from '@/lib/schemas';
 import type { StationDef } from '@/lib/stations';
 import { ExtrasPanel } from './ExtrasPanel';
@@ -9,6 +17,8 @@ import styles from './ActiveSessionPanel.module.css';
 
 interface ActiveSessionPanelProps {
   session: Session;
+  /** Every table of this party, including `session` (single table = just it). */
+  groupSessions: Session[];
   moveTargets: StationDef[];
   stockItems: StockItem[];
   onAddExtra: (item: { name: string; amount: number }) => Promise<void>;
@@ -16,10 +26,23 @@ interface ActiveSessionPanelProps {
   onRemoveExtra: (id: string) => Promise<void>;
   onStop: () => Promise<void>;
   onMove: (toStationId: string) => Promise<void>;
+  onAddTable: (toStationId: string) => Promise<void>;
+}
+
+/** Live charge for one table of the party at `nowMs`, extras included. */
+function liveTableCharge(s: Session, nowMs: number): number {
+  const elapsed = netElapsedSec(s.startTime.toMillis(), nowMs, s.pausedSec ?? 0);
+  const skipMin = s.priorLegs.length > 0 || s.groupPrimary === false;
+  return round2(
+    priorLegsTotal(s.priorLegs) +
+      legTimeCharge(elapsed, s.rateSnapshot, skipMin).sessionBill +
+      s.extras,
+  );
 }
 
 export function ActiveSessionPanel({
   session,
+  groupSessions,
   moveTargets,
   stockItems,
   onAddExtra,
@@ -27,23 +50,32 @@ export function ActiveSessionPanel({
   onRemoveExtra,
   onStop,
   onMove,
+  onAddTable,
 }: ActiveSessionPanelProps) {
   const startMs = session.startTime.toMillis();
   // Subtract any time the session spent paused so the pause isn't billed.
   const elapsed = Math.max(0, useLiveTimer(startMs, true) - (session.pausedSec ?? 0));
   const hasPrior = session.priorLegs.length > 0;
-  const finalLeg = legTimeCharge(elapsed, session.rateSnapshot, hasPrior);
+  const skipMin = hasPrior || session.groupPrimary === false;
+  const finalLeg = legTimeCharge(elapsed, session.rateSnapshot, skipMin);
   const prior = priorLegsTotal(session.priorLegs);
   const liveBill = round2(prior + finalLeg.sessionBill + session.extras);
 
-  const [moving, setMoving] = useState(false);
+  // The timer hook re-renders every second, so Date.now() here stays fresh.
+  const grouped = groupSessions.length > 1;
+  const partyBill = grouped
+    ? round2(groupSessions.reduce((acc, s) => acc + liveTableCharge(s, Date.now()), 0))
+    : liveBill;
+
+  const [picking, setPicking] = useState<'move' | 'add' | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function move(toStationId: string) {
+  async function pick(toStationId: string) {
     setBusy(true);
     try {
-      await onMove(toStationId);
-      setMoving(false);
+      if (picking === 'add') await onAddTable(toStationId);
+      else await onMove(toStationId);
+      setPicking(null);
     } finally {
       setBusy(false);
     }
@@ -69,13 +101,28 @@ export function ActiveSessionPanel({
         </p>
       ) : null}
 
+      {grouped ? (
+        <p className={styles.priorNote}>
+          One party across{' '}
+          {groupSessions.map((s) => requireStation(s.stationId).shortLabel).join(' + ')} — one
+          combined bill at checkout.
+        </p>
+      ) : null}
+
       <div className={styles.billRow}>
-        <span className={styles.label}>Live bill</span>
+        <span className={styles.label}>{grouped ? 'This table' : 'Live bill'}</span>
         <span className={styles.billValue}>
           {fmtCurrency(liveBill)}
           {finalLeg.minApplied ? <em className={styles.minTag}> min</em> : null}
         </span>
       </div>
+
+      {grouped ? (
+        <div className={styles.billRow}>
+          <span className={styles.label}>Party total</span>
+          <span className={styles.billValue}>{fmtCurrency(partyBill)}</span>
+        </div>
+      ) : null}
 
       <ExtrasPanel
         items={session.extrasItems}
@@ -85,9 +132,11 @@ export function ActiveSessionPanel({
         onRemove={onRemoveExtra}
       />
 
-      {moving ? (
+      {picking ? (
         <div className={styles.movePanel}>
-          <p className={styles.moveTitle}>Move to which table?</p>
+          <p className={styles.moveTitle}>
+            {picking === 'add' ? 'Add which table?' : 'Move to which table?'}
+          </p>
           {moveTargets.length === 0 ? (
             <p className={styles.moveEmpty}>No other tables are free right now.</p>
           ) : (
@@ -97,7 +146,7 @@ export function ActiveSessionPanel({
                   key={s.id}
                   type="button"
                   className={styles.moveOption}
-                  onClick={() => void move(s.id)}
+                  onClick={() => void pick(s.id)}
                   disabled={busy}
                 >
                   {s.label}
@@ -105,17 +154,22 @@ export function ActiveSessionPanel({
               ))}
             </div>
           )}
-          <Button variant="ghost" size="sm" onClick={() => setMoving(false)} disabled={busy}>
+          <Button variant="ghost" size="sm" onClick={() => setPicking(null)} disabled={busy}>
             Cancel
           </Button>
         </div>
       ) : (
         <div className={styles.actions}>
-          <Button variant="secondary" onClick={() => setMoving(true)}>
-            Move table
+          {!grouped ? (
+            <Button variant="secondary" onClick={() => setPicking('move')}>
+              Move table
+            </Button>
+          ) : null}
+          <Button variant="secondary" onClick={() => setPicking('add')}>
+            Add table
           </Button>
           <Button variant="danger" onClick={() => void onStop()}>
-            Stop &amp; bill
+            {grouped ? 'Stop all & bill' : 'Stop & bill'}
           </Button>
         </div>
       )}

@@ -63,8 +63,12 @@ export function buildWhatsAppReceipt({
   if (legs) {
     lines.push(`🎮 *Tables this session*`);
     for (const leg of legs) {
+      const when =
+        leg.startMs != null && leg.endMs != null
+          ? ` (${format(new Date(leg.startMs), 'h:mm a')} – ${format(new Date(leg.endMs), 'h:mm a')})`
+          : '';
       lines.push(
-        `• *${requireStation(leg.stationId).label}*  ${fmtDuration(leg.durationSec)}  —  ${fmtCurrency(leg.amount)}`,
+        `• *${requireStation(leg.stationId).label}*  ${fmtDuration(leg.durationSec)}${when}  —  ${fmtCurrency(leg.amount)}`,
       );
     }
     lines.push(``);

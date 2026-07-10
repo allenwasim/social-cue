@@ -10,6 +10,7 @@ import { useUIStore } from '@/store/useUIStore';
 import { getStation, visibleStations, type StationDef } from '@/lib/stations';
 import {
   addExtra,
+  addTable,
   checkoutSession,
   moveSession,
   removeExtra,
@@ -46,10 +47,24 @@ export function SessionModal() {
     (s) => s.id !== activeStationId && !sessions.has(s.id),
   );
 
+  // Every table of this party (a lone table is a party of one) — grouped
+  // tables stop, resume and settle together.
+  const groupSessions =
+    session?.groupId != null
+      ? [...sessions.values()].filter((s) => s.groupId === session.groupId)
+      : session
+        ? [session]
+        : [];
+  const linkedStationIds = groupSessions
+    .filter((s) => s.stationId !== station.id)
+    .map((s) => s.stationId);
+
   return (
     <SessionModalBody
       station={station}
       session={session}
+      groupSessions={groupSessions}
+      linkedStationIds={linkedStationIds}
       pricing={pricing}
       tableMode={mode}
       guests={guestsHook.guests}
@@ -65,6 +80,8 @@ export function SessionModal() {
 interface SessionModalBodyProps {
   station: StationDef;
   session: Session | undefined;
+  groupSessions: Session[];
+  linkedStationIds: string[];
   pricing: Pricing;
   tableMode: TableMode;
   guests: Guest[];
@@ -78,6 +95,8 @@ interface SessionModalBodyProps {
 function SessionModalBody({
   station,
   session,
+  groupSessions,
+  linkedStationIds,
   pricing,
   tableMode,
   guests,
@@ -142,24 +161,30 @@ function SessionModalBody({
       ) : session.status === 'active' ? (
         <ActiveSessionPanel
           session={session}
+          groupSessions={groupSessions}
           moveTargets={moveTargets}
           stockItems={stockItems}
           onAddExtra={(item) => addExtra(station.id, item)}
           onAddStock={(item) => addStockExtra(station.id, item)}
           onRemoveExtra={(id) => removeExtra(station.id, id)}
-          onStop={() => stopSession({ stationId: station.id })}
+          onStop={() => stopSession({ stationId: station.id, linkedStationIds })}
           onMove={async (toStationId) => {
             await moveSession({ fromStationId: station.id, toStationId, pricing });
             onMoved(toStationId);
           }}
+          onAddTable={(toStationId) =>
+            addTable({ fromStationId: station.id, toStationId, pricing })
+          }
         />
       ) : (
         <CheckoutPanel
           session={session}
-          onResume={() => resumeSession(station.id)}
+          linkedSessions={groupSessions.filter((s) => s.stationId !== station.id)}
+          onResume={() => resumeSession(station.id, linkedStationIds)}
           onCheckout={async ({ payment, finalBill, cashAmount, onlineAmount, remark }) => {
             await checkoutSession({
               stationId: station.id,
+              linkedStationIds,
               payment,
               finalBill,
               ...(cashAmount != null ? { cashAmount } : {}),

@@ -129,6 +129,69 @@ export async function moveSession({
   });
 }
 
+export interface AddTableInput {
+  fromStationId: string;
+  toStationId: string;
+  pricing: Pricing;
+}
+
+/**
+ * Opens a second (or third…) table for the same party WITHOUT closing the
+ * first: both sessions run their own timers and the party settles one
+ * combined bill at checkout. The first table keeps the 30-minute minimum;
+ * added tables bill pure pro-rated time (same rule as moved legs).
+ */
+export async function addTable({
+  fromStationId,
+  toStationId,
+  pricing,
+}: AddTableInput): Promise<void> {
+  if (fromStationId === toStationId) throw new Error('Pick a different station');
+  const toStation = getStation(toStationId);
+  if (!toStation) throw new Error(`Unknown station: ${toStationId}`);
+
+  const fromRef = doc(db, 'sessions', fromStationId);
+  const toRef = doc(db, 'sessions', toStationId);
+
+  await runTransaction(db, async (tx) => {
+    const fromSnap = await tx.get(fromRef);
+    const data = fromSnap.data() as Session | undefined;
+    if (!data) throw new Error('Session no longer exists');
+    if (data.status !== 'active') throw new Error('Continue the session before adding a table');
+    const toSnap = await tx.get(toRef);
+    if (toSnap.exists()) throw new Error(`${toStation.label} is occupied`);
+
+    const groupId = data.groupId ?? newExtraId();
+    if (!data.groupId) {
+      tx.update(fromRef, { groupId, groupPrimary: true });
+    }
+    tx.set(toRef, {
+      stationId: toStationId,
+      stationType: toStation.type,
+      guestId: data.guestId,
+      guestName: data.guestName,
+      ...(data.guestPhone ? { guestPhone: data.guestPhone } : {}),
+      startTime: serverTimestamp(),
+      status: 'active',
+      rateSnapshot: rateForStation(toStationId, pricing),
+      totalSec: 0,
+      sessionBill: 0,
+      extras: 0,
+      extrasItems: [],
+      bill: 0,
+      minApplied: false,
+      pausedSec: 0,
+      priorLegs: [],
+      groupId,
+      groupPrimary: false,
+    });
+  });
+}
+
+function newExtraId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+}
+
 export async function addExtra(stationId: string, item: Omit<ExtrasItem, 'id'>): Promise<void> {
   const id = (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`) as string;
   const ref = doc(db, 'sessions', stationId);
@@ -165,36 +228,45 @@ export async function removeExtra(stationId: string, itemId: string): Promise<vo
 
 export interface StopSessionInput {
   stationId: string;
+  /** Other tables of the same party — frozen together so the bill is whole. */
+  linkedStationIds?: string[];
   nowMs?: number;
 }
 
-/** Freezes the session at its current elapsed time and bill. */
+/** Freezes the session (and any linked tables) at the current time and bill. */
 export async function stopSession({
   stationId,
+  linkedStationIds = [],
   nowMs = Date.now(),
 }: StopSessionInput): Promise<void> {
-  const ref = doc(db, 'sessions', stationId);
+  const stationIds = [stationId, ...linkedStationIds];
   await runTransaction(db, async (tx) => {
-    const snap = await tx.get(ref);
-    const data = snap.data() as Session | undefined;
-    if (!data) throw new Error('Session no longer exists');
-    const elapsedSec = netElapsedSec(data.startTime.toMillis(), nowMs, data.pausedSec ?? 0);
-    const prior = data.priorLegs ?? [];
-    const priorAmount = priorLegsTotal(prior);
-    const priorSec = prior.reduce((acc, l) => acc + l.durationSec, 0);
-    // The final leg only gets the minimum if no earlier game was played.
-    const finalLeg = legTimeCharge(elapsedSec, data.rateSnapshot, prior.length > 0);
-    // sessionBill is the time charge across every leg; bill adds extras once.
-    const sessionBill = round2(priorAmount + finalLeg.sessionBill);
-    tx.update(ref, {
-      status: 'stopped',
-      // Mark when the pause began so resumeSession can bank the idle gap.
-      stoppedAt: Timestamp.fromMillis(nowMs),
-      totalSec: elapsedSec + priorSec,
-      sessionBill,
-      bill: round2(sessionBill + data.extras),
-      minApplied: finalLeg.minApplied,
-    });
+    const snaps = await Promise.all(stationIds.map((id) => tx.get(doc(db, 'sessions', id))));
+    for (let i = 0; i < stationIds.length; i += 1) {
+      const data = snaps[i]?.data() as Session | undefined;
+      const id = stationIds[i]!;
+      if (!data) throw new Error('Session no longer exists');
+      if (data.status !== 'active') continue; // already frozen — idempotent
+      const elapsedSec = netElapsedSec(data.startTime.toMillis(), nowMs, data.pausedSec ?? 0);
+      const prior = data.priorLegs ?? [];
+      const priorAmount = priorLegsTotal(prior);
+      const priorSec = prior.reduce((acc, l) => acc + l.durationSec, 0);
+      // The minimum only bites on the party's first game: skip it for tables
+      // added to a group and for any table with earlier legs.
+      const skipMin = prior.length > 0 || data.groupPrimary === false;
+      const finalLeg = legTimeCharge(elapsedSec, data.rateSnapshot, skipMin);
+      // sessionBill is the time charge across every leg; bill adds extras once.
+      const sessionBill = round2(priorAmount + finalLeg.sessionBill);
+      tx.update(doc(db, 'sessions', id), {
+        status: 'stopped',
+        // Mark when the pause began so resumeSession can bank the idle gap.
+        stoppedAt: Timestamp.fromMillis(nowMs),
+        totalSec: elapsedSec + priorSec,
+        sessionBill,
+        bill: round2(sessionBill + data.extras),
+        minApplied: finalLeg.minApplied,
+      });
+    }
   });
 }
 
@@ -203,24 +275,33 @@ export async function stopSession({
  * `pausedSec` so the timer continues from where it froze rather than charging
  * for the pause. `startTime` is left untouched so receipts show the real start.
  */
-export async function resumeSession(stationId: string, nowMs = Date.now()): Promise<void> {
-  const ref = doc(db, 'sessions', stationId);
+export async function resumeSession(
+  stationId: string,
+  linkedStationIds: string[] = [],
+  nowMs = Date.now(),
+): Promise<void> {
+  const stationIds = [stationId, ...linkedStationIds];
   await runTransaction(db, async (tx) => {
-    const snap = await tx.get(ref);
-    const data = snap.data() as Session | undefined;
-    if (!data) throw new Error('Session no longer exists');
-    const stoppedMs = data.stoppedAt?.toMillis();
-    const gapSec = stoppedMs ? Math.max(0, Math.floor((nowMs - stoppedMs) / 1000)) : 0;
-    tx.update(ref, {
-      status: 'active',
-      pausedSec: (data.pausedSec ?? 0) + gapSec,
-      stoppedAt: deleteField(),
-    });
+    const snaps = await Promise.all(stationIds.map((id) => tx.get(doc(db, 'sessions', id))));
+    for (let i = 0; i < stationIds.length; i += 1) {
+      const data = snaps[i]?.data() as Session | undefined;
+      if (!data) throw new Error('Session no longer exists');
+      if (data.status === 'active') continue; // idempotent across the party
+      const stoppedMs = data.stoppedAt?.toMillis();
+      const gapSec = stoppedMs ? Math.max(0, Math.floor((nowMs - stoppedMs) / 1000)) : 0;
+      tx.update(doc(db, 'sessions', stationIds[i]!), {
+        status: 'active',
+        pausedSec: (data.pausedSec ?? 0) + gapSec,
+        stoppedAt: deleteField(),
+      });
+    }
   });
 }
 
 export interface CheckoutInput {
   stationId: string;
+  /** Other tables of the same party — settled into the same log entry. */
+  linkedStationIds?: string[];
   payment: PaymentMethod;
   /** Optional manual override of the final bill. */
   finalBill?: number;
@@ -239,6 +320,7 @@ export interface CheckoutInput {
  */
 export async function checkoutSession({
   stationId,
+  linkedStationIds = [],
   payment,
   finalBill,
   cashAmount,
@@ -246,12 +328,12 @@ export async function checkoutSession({
   remark = '',
   tableMode,
 }: CheckoutInput): Promise<string> {
-  const sessionRef = doc(db, 'sessions', stationId);
   const logRef = doc(collection(db, 'sessionLog'));
   const accountRef = doc(collection(db, 'accounts'));
 
   const station = getStation(stationId);
   if (!station) throw new Error(`Unknown station: ${stationId}`);
+  const stationIds = [stationId, ...linkedStationIds];
 
   // Only persist a split for mixed payments, and only when both halves are
   // present — keeps single-method rows clean of stray zero fields.
@@ -261,61 +343,84 @@ export async function checkoutSession({
       : {};
 
   await runTransaction(db, async (tx) => {
-    const snap = await tx.get(sessionRef);
-    const data = snap.data() as Session | undefined;
-    if (!data) throw new Error('Session no longer exists');
-    if (data.status !== 'stopped') {
-      throw new Error('Stop the session before checking out');
+    const snaps = await Promise.all(stationIds.map((id) => tx.get(doc(db, 'sessions', id))));
+    const docs: Session[] = [];
+    for (const snap of snaps) {
+      const data = snap.data() as Session | undefined;
+      if (!data) throw new Error('Session no longer exists');
+      if (data.status !== 'stopped') {
+        throw new Error('Stop the session before checking out');
+      }
+      docs.push(data);
     }
+    // The party's first table leads the log; added tables follow by start time.
+    docs.sort(
+      (a, b) =>
+        Number(b.groupPrimary === true) - Number(a.groupPrimary === true) ||
+        a.startTime.toMillis() - b.startTime.toMillis(),
+    );
+    const primary = docs[0]!;
 
     const endTime = Timestamp.now();
-    const bill = finalBill ?? data.bill;
     const businessDay = businessDate(endTime.toDate());
     const businessMo = businessMonth(endTime.toDate());
 
+    // Combined figures across every table of the party (a single table is
+    // just a party of one — same math).
+    const sessionBill = round2(docs.reduce((acc, d) => acc + d.sessionBill, 0));
+    const extrasItems = docs.flatMap((d) => d.extrasItems);
+    const extras = sumExtras(extrasItems);
+    const totalSec = docs.reduce((acc, d) => acc + d.totalSec, 0);
+    const bill = finalBill ?? round2(sessionBill + extras);
+
+    // One leg per table (plus any legs banked by mid-session moves). Direct
+    // legs carry wall-clock bounds so the log and bill can show 7:10 → 9:05.
+    const legs = docs.flatMap((d) => {
+      const priorSec = (d.priorLegs ?? []).reduce((acc, l) => acc + l.durationSec, 0);
+      return [
+        ...(d.priorLegs ?? []),
+        {
+          stationId: d.stationId,
+          stationType: d.stationType,
+          durationSec: d.totalSec - priorSec,
+          amount: round2(d.sessionBill - priorLegsTotal(d.priorLegs ?? [])),
+          startMs: d.startTime.toMillis(),
+          ...(d.stoppedAt ? { endMs: d.stoppedAt.toMillis() } : {}),
+        },
+      ];
+    });
+    const multiTable = legs.length > 1;
+
     const logPayload = {
-      stationId,
-      stationType: station.type,
-      guestId: data.guestId,
-      guestName: data.guestName,
-      ...(data.guestPhone ? { guestPhone: data.guestPhone } : {}),
-      startTime: data.startTime,
+      stationId: primary.stationId,
+      stationType: primary.stationType,
+      guestId: primary.guestId,
+      guestName: primary.guestName,
+      ...(primary.guestPhone ? { guestPhone: primary.guestPhone } : {}),
+      startTime: primary.startTime,
       endTime,
-      durationSec: data.totalSec,
-      rateSnapshot: data.rateSnapshot,
-      sessionBill: data.sessionBill,
-      extras: data.extras,
-      extrasItems: data.extrasItems,
+      durationSec: totalSec,
+      rateSnapshot: primary.rateSnapshot,
+      sessionBill,
+      extras,
+      extrasItems,
       bill,
-      minApplied: data.minApplied,
+      minApplied: docs.some((d) => d.minApplied),
       payment,
       ...splitFields,
       remark,
       businessDate: businessDay,
       businessMonth: businessMo,
-      ...(tableMode && station.isLarge ? { tableMode } : {}),
-      ...(data.priorLegs && data.priorLegs.length > 0
-        ? {
-            legs: [
-              ...data.priorLegs,
-              {
-                stationId: data.stationId,
-                stationType: data.stationType,
-                durationSec: data.totalSec - data.priorLegs.reduce((a, l) => a + l.durationSec, 0),
-                amount: round2(data.sessionBill - priorLegsTotal(data.priorLegs)),
-              },
-            ],
-          }
-        : {}),
+      ...(tableMode && docs.some((d) => getStation(d.stationId)?.isLarge) ? { tableMode } : {}),
+      ...(multiTable ? { legs } : {}),
     };
 
-    const movedTables = (data.priorLegs?.length ?? 0) > 0;
     const accountPayload = {
       type: 'income' as const,
       source: 'session' as const,
-      // A session that moved tables is logged as "multiple" so the ledger
-      // shows it spanned more than one station.
-      category: movedTables ? 'multiple' : station.type,
+      // A session that spanned tables (moved or concurrent) is logged as
+      // "multiple" so the ledger shows it wasn't a single station.
+      category: multiTable ? 'multiple' : station.type,
       amount: bill,
       payment,
       ...splitFields,
@@ -330,7 +435,7 @@ export async function checkoutSession({
     // — all transaction reads must precede the first write, and updating a
     // deleted type's soldCount would throw and wedge the checkout forever.
     const soldByItem = new Map<string, number>();
-    for (const item of data.extrasItems) {
+    for (const item of extrasItems) {
       if (!item.stockItemId) continue;
       soldByItem.set(item.stockItemId, (soldByItem.get(item.stockItemId) ?? 0) + (item.qty ?? 1));
     }
@@ -341,7 +446,7 @@ export async function checkoutSession({
     // Record each snack as a sale movement (inventory was already decremented
     // when it was added to the session). This is what the stock analytics
     // read; the bill itself stays the single accounts row.
-    for (const item of data.extrasItems) {
+    for (const item of extrasItems) {
       if (!item.stockItemId) continue;
       tx.set(doc(collection(db, 'stockMovements')), {
         stockItemId: item.stockItemId,
@@ -366,7 +471,9 @@ export async function checkoutSession({
 
     tx.set(logRef, logPayload);
     tx.set(accountRef, accountPayload);
-    tx.delete(sessionRef);
+    for (const id of stationIds) {
+      tx.delete(doc(db, 'sessions', id));
+    }
   });
 
   return logRef.id;
@@ -415,22 +522,47 @@ export async function deleteSessionLogEntry(sessionLogId: string): Promise<void>
   await batch.commit();
 }
 
+export interface SessionLogBillingPatch {
+  bill: number;
+  payment: PaymentMethod;
+  /** Cash / online split; persisted only when `payment === 'mixed'`. */
+  cashAmount?: number;
+  onlineAmount?: number;
+}
+
 /**
- * Corrects the final bill on a `sessionLog/{id}` row and mirrors the new
- * amount onto the linked `accounts` row (matched by `sessionLogId`) in one
- * batch, so the ledger total always equals the log total. Admin-only by rules.
+ * Corrects the final bill and/or payment method on a `sessionLog/{id}` row
+ * and mirrors both onto the linked `accounts` row (matched by `sessionLogId`)
+ * in one batch, so the ledger never disagrees with the log. Admin-only by
+ * rules.
  */
-export async function updateSessionLogAmount(sessionLogId: string, amount: number): Promise<void> {
-  if (!Number.isFinite(amount) || amount < 0) {
+export async function updateSessionLogBilling(
+  sessionLogId: string,
+  { bill, payment, cashAmount, onlineAmount }: SessionLogBillingPatch,
+): Promise<void> {
+  if (!Number.isFinite(bill) || bill < 0) {
     throw new Error('Amount must be a non-negative number');
   }
+  if (payment === 'mixed') {
+    if (cashAmount == null || onlineAmount == null) {
+      throw new Error('Mixed payments need the cash / online split');
+    }
+    if (round2(cashAmount + onlineAmount) !== round2(bill)) {
+      throw new Error('Cash + online must add up to the bill');
+    }
+  }
+  const split =
+    payment === 'mixed' && cashAmount != null && onlineAmount != null
+      ? { cashAmount: round2(cashAmount), onlineAmount: round2(onlineAmount) }
+      : { cashAmount: deleteField(), onlineAmount: deleteField() };
+
   const accountsSnap = await getDocs(
     query(collection(db, 'accounts'), where('sessionLogId', '==', sessionLogId)),
   );
   const batch = writeBatch(db);
-  batch.update(doc(db, 'sessionLog', sessionLogId), { bill: amount });
+  batch.update(doc(db, 'sessionLog', sessionLogId), { bill, payment, ...split });
   accountsSnap.forEach((d) => {
-    batch.update(doc(db, 'accounts', d.id), { amount });
+    batch.update(doc(db, 'accounts', d.id), { amount: bill, payment, ...split });
   });
   await batch.commit();
 }
