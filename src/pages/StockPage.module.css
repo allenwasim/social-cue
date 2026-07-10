@@ -325,6 +325,60 @@
   font-variant-numeric: tabular-nums;
 }
 
+.byItemHeading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-ink-soft);
+  font-weight: 700;
+}
+
+.byItemList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.byItemRow {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid rgba(30, 42, 56, 0.08);
+  font-size: var(--fs-sm);
+}
+
+.byItemRow:first-child {
+  border-top: none;
+}
+
+.byItemName {
+  font-weight: 600;
+  min-width: 0;
+}
+
+.byItemUnits {
+  color: var(--color-ink-soft);
+  font-size: var(--fs-xs);
+}
+
+.byItemProfit {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.byItemProfit[data-positive='true'] {
+  color: var(--color-felt-green);
+}
+
+.byItemProfit[data-negative='true'] {
+  color: var(--color-stamp-red);
+}
+
 .historyDay {
   display: flex;
   flex-direction: column;
