@@ -45,6 +45,54 @@
   font-weight: 400;
 }
 
+/* One-tap best-seller chips — the fastest path to the usual order. */
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 12px;
+  background: var(--color-paper);
+  border: 1.5px solid rgba(30, 42, 56, 0.12);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--color-ink);
+}
+
+.chip:hover:not(:disabled) {
+  border-color: var(--color-ink);
+}
+
+.chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.chipThumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.chipName {
+  font-weight: 600;
+}
+
+.chipPrice {
+  color: var(--color-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
 .stockSearch {
   display: flex;
   flex-direction: column;
@@ -119,21 +167,34 @@
   color: var(--color-ink-soft);
 }
 
-.remove {
-  width: 28px;
-  height: 28px;
-  border: none;
+/* − / ＋ steppers on each snack row: remove one unit, reserve one more. */
+.stepper {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.step {
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid rgba(30, 42, 56, 0.14);
   background: transparent;
   border-radius: 999px;
   cursor: pointer;
   color: var(--color-ink-soft);
-  font-size: 1.25rem;
+  font-size: 1.1rem;
   line-height: 1;
+  display: grid;
+  place-items: center;
 }
 
-.remove:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-stamp-red) 14%, transparent);
-  color: var(--color-stamp-red);
+.step:hover:not(:disabled) {
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+}
+
+.step:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .addRow {
