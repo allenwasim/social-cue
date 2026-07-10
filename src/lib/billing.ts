@@ -1,11 +1,14 @@
 import { requireStation } from './stations';
 import type { Pricing, StationType } from './schemas';
 
-/** Minimum-charge threshold: sessions shorter than this are flat-billed. */
-export const MIN_DURATION_SEC = 30 * 60;
-
 /** Flat minimum charge as a fraction of the hourly rate. */
 export const MIN_CHARGE_FACTOR = 0.6;
+
+/**
+ * The moment pro-rated time overtakes the minimum: 60% of an hour = 36 min.
+ * Kept exported for UI copy; the billing itself compares charges, not clocks.
+ */
+export const MIN_DURATION_SEC = MIN_CHARGE_FACTOR * 3600;
 
 export function rateForStation(stationId: string, pricing: Pricing): number {
   const station = requireStation(stationId);
@@ -31,8 +34,10 @@ export interface BillBreakdown {
 }
 
 /**
- * Computes the bill for a session. Sessions under {@link MIN_DURATION_SEC} are
- * charged a flat {@link MIN_CHARGE_FACTOR} × rate instead of pro-rated time.
+ * Computes the bill for a session. The time charge is the greater of pro-rated
+ * time and the flat minimum ({@link MIN_CHARGE_FACTOR} × rate) — so the
+ * minimum holds until pro-rated time naturally overtakes it at 36 minutes,
+ * with no cliff where playing longer gets cheaper.
  *
  * `rate` is per hour. `extras` is the total of ad-hoc items already summed by
  * the caller (drinks, snacks, etc.).
@@ -43,8 +48,9 @@ export function calcBill(durationSec: number, rate: number, extras = 0): BillBre
   if (extras < 0) throw new Error(`extras must be non-negative, got ${extras}`);
 
   const proRated = (rate * durationSec) / 3600;
-  const minApplied = durationSec > 0 && durationSec < MIN_DURATION_SEC;
-  const sessionBill = minApplied ? rate * MIN_CHARGE_FACTOR : proRated;
+  const minCharge = rate * MIN_CHARGE_FACTOR;
+  const minApplied = durationSec > 0 && proRated < minCharge;
+  const sessionBill = minApplied ? minCharge : proRated;
   return {
     durationSec,
     sessionBill: round2(sessionBill),

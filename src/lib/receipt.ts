@@ -84,7 +84,7 @@ export function buildWhatsAppReceipt({
     }
   }
   if (session.minApplied) {
-    lines.push(`_Minimum charge applied (session under 30 min)._`);
+    lines.push(`_Minimum charge applied (60% of the hourly rate)._`);
   }
   lines.push(`━━━━━━━━━━━━━━━━━━`);
   lines.push(`*TOTAL  ${fmtCurrency(finalBill)}*  (${labelPayment(payment)})`);

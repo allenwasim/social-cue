@@ -249,7 +249,7 @@ export function CheckoutPanel({
           </div>
         )}
         {minApplied ? (
-          <p className={styles.minHint}>Minimum charge applied (session under 30 min).</p>
+          <p className={styles.minHint}>Minimum charge applied (60% of the hourly rate).</p>
         ) : null}
       </dl>
 

@@ -177,7 +177,7 @@ export async function renderReceiptImage(input: ReceiptInput): Promise<Blob> {
   if (m.minApplied) {
     ctx.fillStyle = INK_SOFT;
     ctx.font = `16px ${SANS}`;
-    ctx.fillText('Minimum charge applied (session under 30 min).', PADX + 62, stationTop + 134);
+    ctx.fillText('Minimum charge applied (60% of the hourly rate).', PADX + 62, stationTop + 134);
   }
 
   // --- Charges ---

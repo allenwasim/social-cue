@@ -88,23 +88,33 @@ test('calcBill: a 2-hour 30-minute session pro-rates correctly', () => {
   expect(b.bill).toBe(250);
 });
 
-test('calcBill: sessions shorter than 30 min get the flat minimum (60% of rate)', () => {
+test('calcBill: short sessions get the flat minimum (60% of rate)', () => {
   const b = calcBill(10 * 60, 100);
   expect(b.minApplied).toBe(true);
   expect(b.bill).toBe(60);
   expect(b.sessionBill).toBe(60);
 });
 
-test('calcBill: 29-min 59-sec session still hits the minimum', () => {
-  const b = calcBill(MIN_DURATION_SEC - 1, 100);
-  expect(b.minApplied).toBe(true);
-  expect(b.bill).toBe(60);
+test('calcBill: the minimum holds until pro-rated time overtakes it (36 min)', () => {
+  // 31 minutes used to fall off a cliff to ₹51.67 — cheaper than a 29-minute
+  // game. The minimum now floors the charge until it is genuinely earned.
+  const at31 = calcBill(31 * 60, 100);
+  expect(at31.minApplied).toBe(true);
+  expect(at31.bill).toBe(60);
+
+  const justUnder = calcBill(MIN_DURATION_SEC - 1, 100);
+  expect(justUnder.minApplied).toBe(true);
+  expect(justUnder.bill).toBe(60);
 });
 
-test('calcBill: exactly 30 min pro-rates (not minimum)', () => {
-  const b = calcBill(MIN_DURATION_SEC, 100);
-  expect(b.minApplied).toBe(false);
-  expect(b.bill).toBe(50);
+test('calcBill: at and past 36 min the time charge pro-rates', () => {
+  const atBreakEven = calcBill(MIN_DURATION_SEC, 100);
+  expect(atBreakEven.minApplied).toBe(false);
+  expect(atBreakEven.bill).toBe(60);
+
+  const at45 = calcBill(45 * 60, 100);
+  expect(at45.minApplied).toBe(false);
+  expect(at45.bill).toBe(75);
 });
 
 test('calcBill: zero-duration session is ₹0 and the minimum does NOT apply', () => {
