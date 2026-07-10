@@ -15,11 +15,16 @@ import type { StationDef } from '@/lib/stations';
 import { ExtrasPanel } from './ExtrasPanel';
 import styles from './ActiveSessionPanel.module.css';
 
+export interface MoveTarget {
+  station: StationDef;
+  occupied: boolean;
+}
+
 interface ActiveSessionPanelProps {
   session: Session;
   /** Every table of this party, including `session` (single table = just it). */
   groupSessions: Session[];
-  moveTargets: StationDef[];
+  moveTargets: MoveTarget[];
   stockItems: StockItem[];
   onAddExtra: (item: { name: string; amount: number }) => Promise<void>;
   onAddStock: (item: StockItem) => Promise<void>;
@@ -69,13 +74,17 @@ export function ActiveSessionPanel({
 
   const [picking, setPicking] = useState<'move' | 'add' | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pickError, setPickError] = useState<string | null>(null);
 
   async function pick(toStationId: string) {
     setBusy(true);
+    setPickError(null);
     try {
       if (picking === 'add') await onAddTable(toStationId);
       else await onMove(toStationId);
       setPicking(null);
+    } catch (err) {
+      setPickError(err instanceof Error ? err.message : 'Could not open that table.');
     } finally {
       setBusy(false);
     }
@@ -137,24 +146,39 @@ export function ActiveSessionPanel({
           <p className={styles.moveTitle}>
             {picking === 'add' ? 'Add which table?' : 'Move to which table?'}
           </p>
-          {moveTargets.length === 0 ? (
-            <p className={styles.moveEmpty}>No other tables are free right now.</p>
+          {moveTargets.every((t) => t.occupied) ? (
+            <p className={styles.moveEmpty}>Every other table is busy right now.</p>
           ) : (
             <div className={styles.moveGrid}>
-              {moveTargets.map((s) => (
+              {moveTargets.map(({ station: s, occupied }) => (
                 <button
                   key={s.id}
                   type="button"
                   className={styles.moveOption}
                   onClick={() => void pick(s.id)}
-                  disabled={busy}
+                  disabled={busy || occupied}
+                  title={occupied ? `${s.label} has a session running` : undefined}
                 >
                   {s.label}
+                  {occupied ? <span className={styles.moveBusy}> · busy</span> : null}
                 </button>
               ))}
             </div>
           )}
-          <Button variant="ghost" size="sm" onClick={() => setPicking(null)} disabled={busy}>
+          {pickError ? (
+            <p className={styles.moveError} role="alert">
+              {pickError}
+            </p>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setPicking(null);
+              setPickError(null);
+            }}
+            disabled={busy}
+          >
             Cancel
           </Button>
         </div>

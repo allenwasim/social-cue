@@ -21,6 +21,7 @@ import {
 import { addStockExtra } from '@/lib/stockActions';
 import type { Guest, Pricing, Session, StockItem, TableMode } from '@/lib/schemas';
 import { describeFirestoreError } from '@/lib/firestoreErrors';
+import type { MoveTarget } from './ActiveSessionPanel';
 import { GuestPicker } from './GuestPicker';
 import { AddGuestForm } from './AddGuestForm';
 import { ActiveSessionPanel } from './ActiveSessionPanel';
@@ -41,11 +42,12 @@ export function SessionModal() {
   const station = getStation(activeStationId);
   if (!station) return null;
 
-  // Idle stations the current session can be moved to, respecting the large
-  // board's split/full mode so we never offer a hidden half.
-  const moveTargets = visibleStations(mode).filter(
-    (s) => s.id !== activeStationId && !sessions.has(s.id),
-  );
+  // Stations the current session could move to or add, respecting the large
+  // board's split/full mode. Occupied ones stay in the list (disabled) so
+  // staff can see WHY a table isn't offered instead of it silently missing.
+  const moveTargets = visibleStations(mode)
+    .filter((s) => s.id !== activeStationId)
+    .map((station) => ({ station, occupied: sessions.has(station.id) }));
 
   // Every table of this party (a lone table is a party of one) — grouped
   // tables stop, resume and settle together.
@@ -85,7 +87,7 @@ interface SessionModalBodyProps {
   pricing: Pricing;
   tableMode: TableMode;
   guests: Guest[];
-  moveTargets: StationDef[];
+  moveTargets: MoveTarget[];
   stockItems: StockItem[];
   addGuest: (input: { name: string; phone: string; email?: string }) => Promise<Guest>;
   onMoved: (stationId: string) => void;

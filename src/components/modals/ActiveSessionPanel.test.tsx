@@ -1,0 +1,74 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Timestamp } from 'firebase/firestore';
+import { ActiveSessionPanel, type MoveTarget } from './ActiveSessionPanel';
+import { visibleStations } from '@/lib/stations';
+import type { Session } from '@/lib/schemas';
+
+const session: Session = {
+  stationId: 'board-2',
+  stationType: 'board',
+  guestId: 'g',
+  guestName: 'Asha',
+  startTime: Timestamp.fromMillis(Date.now() - 60_000),
+  status: 'active',
+  rateSnapshot: 80,
+  totalSec: 0,
+  sessionBill: 0,
+  extras: 0,
+  extrasItems: [],
+  bill: 0,
+  minApplied: false,
+  pausedSec: 0,
+  priorLegs: [],
+};
+
+const noop = () => Promise.resolve();
+
+function targets(occupiedIds: string[] = []): MoveTarget[] {
+  return visibleStations('split')
+    .filter((s) => s.id !== session.stationId)
+    .map((station) => ({ station, occupied: occupiedIds.includes(station.id) }));
+}
+
+function renderPanel(moveTargets: MoveTarget[], onAddTable = noop) {
+  return render(
+    <ActiveSessionPanel
+      session={session}
+      groupSessions={[session]}
+      moveTargets={moveTargets}
+      stockItems={[]}
+      onAddExtra={noop}
+      onAddStock={noop}
+      onRemoveExtra={noop}
+      onStop={noop}
+      onMove={noop}
+      onAddTable={onAddTable}
+    />,
+  );
+}
+
+test('add-table picker offers every station type, from a board session too', async () => {
+  const user = userEvent.setup();
+  renderPanel(targets());
+  await user.click(screen.getByRole('button', { name: 'Add table' }));
+  for (const label of ['Pool 1', 'Pool 2', 'Pool 3', 'Private Room', 'Board 1A', 'Board 3']) {
+    expect(screen.getByRole('button', { name: label })).toBeEnabled();
+  }
+});
+
+test('occupied tables stay visible but disabled instead of vanishing', async () => {
+  const user = userEvent.setup();
+  renderPanel(targets(['pool-1', 'pool-2', 'pool-3']));
+  await user.click(screen.getByRole('button', { name: 'Add table' }));
+  expect(screen.getByRole('button', { name: /Pool 1 · busy/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Board 3' })).toBeEnabled();
+});
+
+test('a failed add shows the error instead of swallowing it', async () => {
+  const user = userEvent.setup();
+  renderPanel(targets(), () => Promise.reject(new Error('Pool 1 is occupied')));
+  await user.click(screen.getByRole('button', { name: 'Add table' }));
+  await user.click(screen.getByRole('button', { name: 'Pool 1' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Pool 1 is occupied');
+});
