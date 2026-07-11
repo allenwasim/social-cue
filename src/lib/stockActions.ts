@@ -60,13 +60,91 @@ export async function deleteStockType(id: string): Promise<void> {
 }
 
 /**
- * Admin: remove a single stock-ledger entry (a history row). This only deletes
- * the movement record — it does not adjust on-hand counts or any linked
- * accounts row, so use it to prune mistaken/duplicate history, not to reverse a
- * sale.
+ * Admin: remove a stock-ledger entry AND reverse everything it did — a
+ * deleted sale returns its units to the shelf, walks back the sold tally,
+ * and subtracts the earning from the linked bill and accounts row; a deleted
+ * restock/adjust takes its units back off the shelf. Old counter-sale rows
+ * written before ledger linking can't reach their accounts row — the result
+ * says so, and the ledger must be corrected from the Accounts page.
  */
-export async function deleteStockMovement(id: string): Promise<void> {
-  await deleteDoc(doc(db, 'stockMovements', id));
+export async function deleteStockMovement(movement: StockMovement): Promise<UpdateMovementResult> {
+  const movementRef = doc(db, 'stockMovements', movement.id);
+  const stockRef = doc(db, 'stockItems', movement.stockItemId);
+  const logRef = movement.sessionLogId ? doc(db, 'sessionLog', movement.sessionLogId) : null;
+  const sessionAccountIds = movement.sessionLogId
+    ? (
+        await getDocs(
+          query(collection(db, 'accounts'), where('sessionLogId', '==', movement.sessionLogId)),
+        )
+      ).docs.map((d) => d.id)
+    : [];
+
+  let ledgerUpdated = true;
+  await runTransaction(db, async (tx) => {
+    const moveSnap = await tx.get(movementRef);
+    const current = moveSnap.data() as StockMovement | undefined;
+    if (!current) return; // already gone — nothing to reverse
+    const stockSnap = await tx.get(stockRef);
+    const stock = stockSnap.exists() ? (stockSnap.data() as StockItem) : null;
+    const logSnap = logRef ? await tx.get(logRef) : null;
+
+    // --- Shelf ripple: undo the movement's effect on the on-hand count. ---
+    const effect =
+      current.type === 'sale'
+        ? -current.qty
+        : current.type === 'restock'
+          ? current.qty
+          : (current.delta ?? current.qty);
+    if (stock && effect !== 0) {
+      const newQuantity = stock.quantity - effect;
+      if (newQuantity < 0) {
+        throw new Error(
+          `Reversing this entry would take ${stock.name} below zero on the shelf (${stock.quantity} on hand). Fix the shelf count first.`,
+        );
+      }
+      tx.update(stockRef, { quantity: newQuantity });
+    }
+    if (stock && current.type === 'sale') {
+      tx.update(stockRef, { soldCount: Math.max(0, stock.soldCount - current.qty) });
+    }
+
+    // --- Money ripple: take the earning back out of the bill and ledger. ---
+    const amount = current.type === 'sale' ? (current.amount ?? 0) : 0;
+    if (amount !== 0) {
+      if (logSnap?.exists() && logRef) {
+        const log = logSnap.data() as {
+          bill: number;
+          extras: number;
+          extrasItems: ExtrasItem[];
+        };
+        const matches = log.extrasItems.filter(
+          (i) =>
+            i.stockItemId === current.stockItemId &&
+            (i.qty ?? 1) === current.qty &&
+            i.amount === current.amount,
+        );
+        const extrasItems =
+          matches.length === 1
+            ? log.extrasItems.filter((i) => i.id !== matches[0]!.id)
+            : log.extrasItems;
+        tx.update(logRef, {
+          bill: round2(Math.max(0, log.bill - amount)),
+          extras: round2(Math.max(0, log.extras - amount)),
+          extrasItems,
+        });
+        for (const accountId of sessionAccountIds) {
+          tx.update(doc(db, 'accounts', accountId), { amount: increment(-amount) });
+        }
+      } else if (current.accountId) {
+        tx.update(doc(db, 'accounts', current.accountId), { amount: increment(-amount) });
+      } else {
+        ledgerUpdated = false;
+      }
+    }
+
+    tx.delete(movementRef);
+  });
+  return { ledgerUpdated };
 }
 
 export interface UpdateMovementResult {

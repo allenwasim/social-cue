@@ -71,15 +71,20 @@ service cloud.firestore {
     match /sessionLog/{entryId} {
       allow read: if isStaff();
       allow create: if isStaff();
-      // Staff may amend the free-text remark; admins may also correct the
+      // Staff may amend the free-text remark and settle a pay-later entry
+      // (recording how it was finally paid); admins may also correct the
       // final bill, payment method, and extras figures (the client keeps the
       // linked accounts row and stock history in sync).
       allow update: if (isStaff()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remark']))
+        || (isStaff()
+            && resource.data.pending == true
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['payment', 'cashAmount', 'onlineAmount', 'pending']))
         || (isAdmin()
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['bill', 'remark', 'payment', 'cashAmount', 'onlineAmount',
-                           'extras', 'extrasItems']));
+                           'extras', 'extrasItems', 'pending']));
       allow delete: if isAdmin();
     }
 

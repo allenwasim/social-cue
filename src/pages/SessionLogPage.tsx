@@ -12,6 +12,7 @@ import { openWhatsAppReceipt } from '@/lib/receipt';
 import { copyReceiptImageToClipboard } from '@/lib/receiptImage';
 import { deleteSessionLogEntry, updateSessionLogBilling } from '@/lib/sessionActions';
 import { EditBillingSheet } from '@/components/modals/EditBillingSheet';
+import { SettleSheet } from '@/components/modals/SettleSheet';
 import { sessionLogSchema, type SessionLog } from '@/lib/schemas';
 import styles from './SessionLogPage.module.css';
 
@@ -34,6 +35,7 @@ export function SessionLogPage() {
   const [pendingDelete, setPendingDelete] = useState<SessionLog | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [pendingEdit, setPendingEdit] = useState<SessionLog | null>(null);
+  const [settling, setSettling] = useState<SessionLog | null>(null);
 
   function exportAll() {
     const data = rows.map((r) => ({
@@ -52,7 +54,7 @@ export function SessionLogPage() {
       Extras: r.extras,
       Total: r.bill,
       'Min applied': r.minApplied ? 'yes' : '',
-      Payment: r.payment,
+      Payment: r.payment ?? (r.pending ? 'pay later' : ''),
       Cash: r.payment === 'mixed' ? (r.cashAmount ?? '') : r.payment === 'cash' ? r.bill : '',
       Online: r.payment === 'mixed' ? (r.onlineAmount ?? '') : r.payment === 'online' ? r.bill : '',
       Remark: r.remark,
@@ -109,6 +111,7 @@ export function SessionLogPage() {
                   isAdmin={isAdmin}
                   onDelete={() => setPendingDelete(r)}
                   onEdit={() => setPendingEdit(r)}
+                  onSettle={() => setSettling(r)}
                 />
               </li>
             ))}
@@ -134,11 +137,13 @@ export function SessionLogPage() {
         onCancel={() => setPendingDelete(null)}
       />
 
+      {settling ? <SettleSheet log={settling} onClose={() => setSettling(null)} /> : null}
+
       {pendingEdit ? (
         <EditBillingSheet
           title={`Edit bill · ${pendingEdit.guestName}`}
           currentAmount={pendingEdit.bill}
-          currentPayment={pendingEdit.payment}
+          currentPayment={pendingEdit.payment ?? 'cash'}
           currentCash={pendingEdit.cashAmount}
           onSave={(patch) => updateSessionLogBilling(pendingEdit.id, patch)}
           onClose={() => setPendingEdit(null)}
@@ -153,9 +158,10 @@ interface EntryProps {
   isAdmin: boolean;
   onDelete: () => void;
   onEdit: () => void;
+  onSettle: () => void;
 }
 
-function Entry({ row, isAdmin, onDelete, onEdit }: EntryProps) {
+function Entry({ row, isAdmin, onDelete, onEdit, onSettle }: EntryProps) {
   const station = requireStation(row.stationId);
   const moved = (row.legs?.length ?? 0) > 1;
   // Concurrent tables (legs carry wall-clock bounds) read as a set, not a path.
@@ -168,6 +174,7 @@ function Entry({ row, isAdmin, onDelete, onEdit }: EntryProps) {
   const [billState, setBillState] = useState<'idle' | 'copied' | 'error'>('idle');
   const [expanded, setExpanded] = useState(false);
 
+  const canReceipt = row.payment != null;
   const receiptInput = {
     session: {
       stationId: row.stationId,
@@ -182,7 +189,7 @@ function Entry({ row, isAdmin, onDelete, onEdit }: EntryProps) {
       ...(row.legs ? { legs: row.legs } : {}),
     },
     finalBill: row.bill,
-    payment: row.payment,
+    payment: row.payment ?? 'cash',
     cashAmount: row.cashAmount,
     onlineAmount: row.onlineAmount,
     endTime: row.endTime.toDate(),
@@ -222,9 +229,24 @@ function Entry({ row, isAdmin, onDelete, onEdit }: EntryProps) {
           </span>
         </button>
         <div className={styles.entryRight}>
-          <StampPill tone="info">{labelPayment(row.payment)}</StampPill>
+          {row.pending ? (
+            <StampPill tone="billing">Pay later</StampPill>
+          ) : (
+            <StampPill tone="info">{row.payment ? labelPayment(row.payment) : '—'}</StampPill>
+          )}
           <span className={styles.entryAmount}>{fmtCurrency(row.bill)}</span>
-          <Button size="sm" variant="ghost" onClick={() => void copyBill()} title="Copy bill image">
+          {row.pending ? (
+            <Button size="sm" onClick={onSettle}>
+              Settle
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => void copyBill()}
+            title="Copy bill image"
+            disabled={!canReceipt}
+          >
             {billState === 'copied' ? 'Copied ✓' : billState === 'error' ? 'Failed' : 'Bill'}
           </Button>
           <Button
@@ -232,6 +254,7 @@ function Entry({ row, isAdmin, onDelete, onEdit }: EntryProps) {
             variant="ghost"
             onClick={() => openWhatsAppReceipt(receiptInput)}
             title="WhatsApp receipt"
+            disabled={!canReceipt}
           >
             WhatsApp
           </Button>
@@ -308,7 +331,7 @@ function EntryBreakdown({ row }: { row: SessionLog }) {
       ) : null}
 
       <div className={`${styles.breakdownRow} ${styles.breakdownTotal}`}>
-        <dt>Total · {labelPayment(row.payment)}</dt>
+        <dt>Total · {row.payment ? labelPayment(row.payment) : 'Pay later'}</dt>
         <dd>{fmtCurrency(row.bill)}</dd>
       </div>
       {split ? (

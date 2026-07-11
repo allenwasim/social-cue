@@ -42,18 +42,22 @@ export function summarize(rows: SessionLog[]): AnalyticsSummary {
     byType[type].revenue += r.bill;
     byType[type].avgDurationSec += r.durationSec;
 
-    // Route collected money into the right buckets; mixed bills split across two.
-    const split = paymentSplit({
-      payment: r.payment,
-      amount: r.bill,
-      cashAmount: r.cashAmount,
-      onlineAmount: r.onlineAmount,
-    });
-    byPayment.cash.amount += split.cash;
-    byPayment.card.amount += split.card;
-    byPayment.online.amount += split.online;
-    if (r.payment === 'mixed') mixedCount += 1;
-    else byPayment[r.payment].count += 1;
+    // Route collected money into the right buckets; mixed bills split across
+    // two. Pay-later rows have no method yet — their revenue counts, but the
+    // payment breakdown only ever shows money actually collected.
+    if (r.payment) {
+      const split = paymentSplit({
+        payment: r.payment,
+        amount: r.bill,
+        cashAmount: r.cashAmount,
+        onlineAmount: r.onlineAmount,
+      });
+      byPayment.cash.amount += split.cash;
+      byPayment.card.amount += split.card;
+      byPayment.online.amount += split.online;
+      if (r.payment === 'mixed') mixedCount += 1;
+      else byPayment[r.payment].count += 1;
+    }
 
     const start = r.startTime.toDate();
     byHour[start.getHours()] = (byHour[start.getHours()] ?? 0) + r.bill;

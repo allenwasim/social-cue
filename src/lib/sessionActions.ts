@@ -23,7 +23,15 @@ import {
 } from './billing';
 import { businessDate, businessMonth } from './businessDay';
 import { getStation } from './stations';
-import type { ExtrasItem, PaymentMethod, Pricing, Session, StockItem, TableMode } from './schemas';
+import type {
+  ExtrasItem,
+  PaymentMethod,
+  Pricing,
+  Session,
+  SessionLog,
+  StockItem,
+  TableMode,
+} from './schemas';
 
 export interface StartSessionInput {
   stationId: string;
@@ -192,6 +200,78 @@ function newExtraId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
 }
 
+export interface CloseTableInput {
+  /** The table being closed and freed for other guests. */
+  stationId: string;
+  /** A still-active table of the same party that inherits the charge. */
+  intoStationId: string;
+  nowMs?: number;
+}
+
+/**
+ * Closes one table of a multi-table party WITHOUT settling: its time charge
+ * (and any snacks it ordered) are banked as a leg on another table of the
+ * party, and the closed table frees up for other guests immediately. The
+ * combined bill still settles from the party's last table.
+ */
+export async function closeTable({
+  stationId,
+  intoStationId,
+  nowMs = Date.now(),
+}: CloseTableInput): Promise<void> {
+  if (stationId === intoStationId) throw new Error('Pick a different station');
+  const sourceRef = doc(db, 'sessions', stationId);
+  const targetRef = doc(db, 'sessions', intoStationId);
+
+  await runTransaction(db, async (tx) => {
+    const sourceSnap = await tx.get(sourceRef);
+    const source = sourceSnap.data() as Session | undefined;
+    if (!source) throw new Error('Session no longer exists');
+    const targetSnap = await tx.get(targetRef);
+    const target = targetSnap.data() as Session | undefined;
+    if (!target) throw new Error('The receiving table has no session');
+    if (!source.groupId || source.groupId !== target.groupId) {
+      throw new Error('Those tables are not part of the same party');
+    }
+    if (target.status !== 'active') {
+      throw new Error('The receiving table is stopped — continue it first');
+    }
+
+    // A running table banks its live charge; a stopped one its frozen bill.
+    const priorSec = (source.priorLegs ?? []).reduce((acc, l) => acc + l.durationSec, 0);
+    const priorAmount = priorLegsTotal(source.priorLegs ?? []);
+    let legSec: number;
+    let legAmount: number;
+    let endMs: number;
+    if (source.status === 'stopped') {
+      legSec = Math.max(0, source.totalSec - priorSec);
+      legAmount = round2(source.sessionBill - priorAmount);
+      endMs = source.stoppedAt?.toMillis() ?? nowMs;
+    } else {
+      legSec = netElapsedSec(source.startTime.toMillis(), nowMs, source.pausedSec ?? 0);
+      const skipMin = (source.priorLegs ?? []).length > 0 || source.groupPrimary === false;
+      legAmount = legTimeCharge(legSec, source.rateSnapshot, skipMin).sessionBill;
+      endMs = nowMs;
+    }
+    const leg = {
+      stationId: source.stationId,
+      stationType: source.stationType,
+      durationSec: legSec,
+      amount: legAmount,
+      startMs: source.startTime.toMillis(),
+      endMs,
+    };
+
+    const extrasItems = [...target.extrasItems, ...source.extrasItems];
+    tx.update(targetRef, {
+      priorLegs: [...(target.priorLegs ?? []), ...(source.priorLegs ?? []), leg],
+      extrasItems,
+      extras: sumExtras(extrasItems),
+    });
+    tx.delete(sourceRef);
+  });
+}
+
 export async function addExtra(stationId: string, item: Omit<ExtrasItem, 'id'>): Promise<void> {
   const id = (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`) as string;
   const ref = doc(db, 'sessions', stationId);
@@ -302,7 +382,13 @@ export interface CheckoutInput {
   stationId: string;
   /** Other tables of the same party — settled into the same log entry. */
   linkedStationIds?: string[];
-  payment: PaymentMethod;
+  /** Required unless `payLater` — how the guest paid. */
+  payment?: PaymentMethod;
+  /**
+   * Frees the tables and logs the session with the bill still owed; no
+   * accounts row is written until the entry is settled from the session log.
+   */
+  payLater?: boolean;
   /** Optional manual override of the final bill. */
   finalBill?: number;
   /** Cash / online split, required (and summing to the bill) when mixed. */
@@ -322,12 +408,14 @@ export async function checkoutSession({
   stationId,
   linkedStationIds = [],
   payment,
+  payLater = false,
   finalBill,
   cashAmount,
   onlineAmount,
   remark = '',
   tableMode,
 }: CheckoutInput): Promise<string> {
+  if (!payLater && !payment) throw new Error('Pick a payment method or pay later');
   const logRef = doc(collection(db, 'sessionLog'));
   const accountRef = doc(collection(db, 'accounts'));
 
@@ -406,8 +494,9 @@ export async function checkoutSession({
       extrasItems,
       bill,
       minApplied: docs.some((d) => d.minApplied),
-      payment,
-      ...splitFields,
+      // Pay-later entries carry a pending flag instead of a payment method;
+      // the accounts row is written when the bill is settled from the log.
+      ...(payLater ? { pending: true } : { payment, ...splitFields }),
       remark,
       businessDate: businessDay,
       businessMonth: businessMo,
@@ -415,21 +504,23 @@ export async function checkoutSession({
       ...(multiTable ? { legs } : {}),
     };
 
-    const accountPayload = {
-      type: 'income' as const,
-      source: 'session' as const,
-      // A session that spanned tables (moved or concurrent) is logged as
-      // "multiple" so the ledger shows it wasn't a single station.
-      category: multiTable ? 'multiple' : station.type,
-      amount: bill,
-      payment,
-      ...splitFields,
-      remark,
-      sessionLogId: logRef.id,
-      businessDate: businessDay,
-      businessMonth: businessMo,
-      createdAt: serverTimestamp(),
-    };
+    const accountPayload = payLater
+      ? null
+      : {
+          type: 'income' as const,
+          source: 'session' as const,
+          // A session that spanned tables (moved or concurrent) is logged as
+          // "multiple" so the ledger shows it wasn't a single station.
+          category: multiTable ? 'multiple' : station.type,
+          amount: bill,
+          payment,
+          ...splitFields,
+          remark,
+          sessionLogId: logRef.id,
+          businessDate: businessDay,
+          businessMonth: businessMo,
+          createdAt: serverTimestamp(),
+        };
 
     // Tally snacks drawn from stock, then check which snack types still exist
     // — all transaction reads must precede the first write, and updating a
@@ -470,7 +561,7 @@ export async function checkoutSession({
     }
 
     tx.set(logRef, logPayload);
-    tx.set(accountRef, accountPayload);
+    if (accountPayload) tx.set(accountRef, accountPayload);
     for (const id of stationIds) {
       tx.delete(doc(db, 'sessions', id));
     }
@@ -518,6 +609,57 @@ export async function deleteSessionLogEntry(sessionLogId: string): Promise<void>
   batch.delete(doc(db, 'sessionLog', sessionLogId));
   accountsSnap.forEach((d) => {
     batch.delete(doc(db, 'accounts', d.id));
+  });
+  await batch.commit();
+}
+
+export interface SettleInput {
+  payment: PaymentMethod;
+  cashAmount?: number;
+  onlineAmount?: number;
+}
+
+/**
+ * Settles a pay-later session-log entry: records how the guest finally paid
+ * and writes the accounts income row that checkout deferred. Revenue lands on
+ * the session's own business day so the log and the ledger tell one story.
+ */
+export async function settleSessionLog(
+  log: SessionLog,
+  { payment, cashAmount, onlineAmount }: SettleInput,
+): Promise<void> {
+  if (!log.pending) throw new Error('This bill is already settled');
+  if (payment === 'mixed') {
+    if (cashAmount == null || onlineAmount == null) {
+      throw new Error('Mixed payments need the cash / online split');
+    }
+    if (round2(cashAmount + onlineAmount) !== round2(log.bill)) {
+      throw new Error('Cash + online must add up to the bill');
+    }
+  }
+  const splitFields =
+    payment === 'mixed' && cashAmount != null && onlineAmount != null
+      ? { cashAmount: round2(cashAmount), onlineAmount: round2(onlineAmount) }
+      : {};
+
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'sessionLog', log.id), {
+    payment,
+    ...splitFields,
+    pending: deleteField(),
+  });
+  batch.set(doc(collection(db, 'accounts')), {
+    type: 'income' as const,
+    source: 'session' as const,
+    category: (log.legs?.length ?? 0) > 1 ? 'multiple' : log.stationType,
+    amount: log.bill,
+    payment,
+    ...splitFields,
+    remark: log.remark,
+    sessionLogId: log.id,
+    businessDate: log.businessDate,
+    businessMonth: log.businessMonth,
+    createdAt: serverTimestamp(),
   });
   await batch.commit();
 }

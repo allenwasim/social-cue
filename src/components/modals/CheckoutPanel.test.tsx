@@ -76,3 +76,21 @@ test('a single table keeps the plain time row and its own bill', () => {
   expect(screen.queryByText('Tables this visit')).not.toBeInTheDocument();
   expect(screen.getByLabelText('Final amount (₹)')).toHaveValue('200');
 });
+
+test('pay later frees the table without picking a payment method', async () => {
+  const userEvent = (await import('@testing-library/user-event')).default;
+  const user = userEvent.setup();
+  const onCheckout = vi.fn().mockResolvedValue(undefined);
+  render(
+    <CheckoutPanel
+      session={makeStopped({ stationId: 'board-3' })}
+      onResume={noop}
+      onCheckout={onCheckout}
+      onCancel={noopSync}
+    />,
+  );
+  await user.click(screen.getByRole('button', { name: 'Pay later' }));
+  expect(onCheckout).toHaveBeenCalledWith({ payLater: true, finalBill: 200, remark: '' });
+  // the paid path still demands a method
+  expect(screen.getByRole('button', { name: /Confirm/ })).toBeDisabled();
+});

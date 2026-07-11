@@ -12,6 +12,7 @@ import {
   addExtra,
   addTable,
   checkoutSession,
+  closeTable,
   moveSession,
   removeExtra,
   resumeSession,
@@ -171,7 +172,19 @@ function SessionModalBody({
           onAddStock={(item) => addStockExtra(station.id, item)}
           onRemoveExtra={(id) => removeExtra(station.id, id)}
           onStop={() => stopSession({ stationId: station.id, linkedStationIds })}
-          onStopOne={() => stopSession({ stationId: station.id })}
+          onCloseTable={async () => {
+            // Bank this table onto the party's leading still-active table.
+            const target = groupSessions
+              .filter((s) => s.stationId !== station.id && s.status === 'active')
+              .sort(
+                (a, b) =>
+                  Number(b.groupPrimary === true) - Number(a.groupPrimary === true) ||
+                  a.startTime.toMillis() - b.startTime.toMillis(),
+              )[0];
+            if (!target) throw new Error('No other table of this party is still running');
+            await closeTable({ stationId: station.id, intoStationId: target.stationId });
+            onClose();
+          }}
           onMove={async (toStationId) => {
             await moveSession({ fromStationId: station.id, toStationId, pricing });
             onMoved(toStationId);
@@ -192,11 +205,19 @@ function SessionModalBody({
           session={session}
           linkedSessions={groupSessions.filter((s) => s.stationId !== station.id)}
           onResume={() => resumeSession(station.id, linkedStationIds)}
-          onCheckout={async ({ payment, finalBill, cashAmount, onlineAmount, remark }) => {
+          onCheckout={async ({
+            payment,
+            payLater,
+            finalBill,
+            cashAmount,
+            onlineAmount,
+            remark,
+          }) => {
             await checkoutSession({
               stationId: station.id,
               linkedStationIds,
-              payment,
+              ...(payment ? { payment } : {}),
+              ...(payLater ? { payLater } : {}),
               finalBill,
               ...(cashAmount != null ? { cashAmount } : {}),
               ...(onlineAmount != null ? { onlineAmount } : {}),

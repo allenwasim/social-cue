@@ -97,10 +97,13 @@ export const sessionLogSchema = z.object({
   extrasItems: z.array(extrasItemSchema),
   bill: z.number().nonnegative(),
   minApplied: z.boolean(),
-  payment: paymentMethodSchema,
+  /** Absent while the bill is pending (pay later); set when settled. */
+  payment: paymentMethodSchema.optional(),
   /** Cash / online split, present only when `payment === 'mixed'`. */
   cashAmount: z.number().nonnegative().optional(),
   onlineAmount: z.number().nonnegative().optional(),
+  /** True for a pay-later checkout that hasn't been settled yet. */
+  pending: z.boolean().optional(),
   remark: z.string().default(''),
   businessDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   businessMonth: z.string().regex(/^\d{4}-\d{2}$/),

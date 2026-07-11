@@ -406,6 +406,7 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
   const [range, setRange] = useState(() => presetRange('7d'));
   const [pendingDelete, setPendingDelete] = useState<StockMovement | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteNotice, setDeleteNotice] = useState<string | null>(null);
   const [editingMove, setEditingMove] = useState<StockMovement | null>(null);
   const costById = useMemo(() => new Map(items.map((i) => [i.id, i.cost])), [items]);
   const totalStockValue = useMemo(
@@ -562,15 +563,22 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
         </div>
       ))}
 
+      {deleteNotice ? (
+        <p className={styles.error} role="alert">
+          {deleteNotice}
+        </p>
+      ) : null}
+
       <ConfirmDialog
         open={pendingDelete != null}
         title="Delete this stock entry?"
         body={
           pendingDelete ? (
             <>
-              Remove the <strong>{pendingDelete.name}</strong> sale (
-              {fmtCurrency(pendingDelete.amount ?? 0)}) from the stock history. This only deletes
-              the history line — it does not change on-hand counts or the accounts ledger.
+              Remove the <strong>{pendingDelete.name}</strong> entry (
+              {fmtCurrency(pendingDelete.amount ?? 0)}) and reverse it everywhere: units return to
+              the shelf, sold tallies walk back, and the earning comes off the linked bill and
+              accounts entry.
             </>
           ) : null
         }
@@ -588,8 +596,17 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
   async function confirmDelete() {
     if (!pendingDelete) return;
     setDeleting(true);
+    setDeleteNotice(null);
     try {
-      await deleteStockMovement(pendingDelete.id);
+      const { ledgerUpdated } = await deleteStockMovement(pendingDelete);
+      if (!ledgerUpdated) {
+        setDeleteNotice(
+          'Entry reversed — but it predates ledger linking, so correct the matching Accounts row manually.',
+        );
+      }
+      setPendingDelete(null);
+    } catch (err) {
+      setDeleteNotice(err instanceof Error ? err.message : 'Could not delete the entry.');
       setPendingDelete(null);
     } finally {
       setDeleting(false);

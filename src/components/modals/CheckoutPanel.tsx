@@ -22,7 +22,9 @@ interface CheckoutPanelProps {
   linkedSessions?: Session[];
   onResume: () => Promise<void>;
   onCheckout: (input: {
-    payment: PaymentMethod;
+    payment?: PaymentMethod;
+    /** Free the tables now; the bill stays owed and settles from the log. */
+    payLater?: boolean;
     finalBill: number;
     cashAmount?: number;
     onlineAmount?: number;
@@ -55,7 +57,7 @@ export function CheckoutPanel({
   const [finalBill, setFinalBill] = useState(String(combinedBill));
   const [cash, setCash] = useState('');
   const [remark, setRemark] = useState('');
-  const [busy, setBusy] = useState<'resume' | 'checkout' | null>(null);
+  const [busy, setBusy] = useState<'resume' | 'checkout' | 'later' | null>(null);
   const [billState, setBillState] = useState<'idle' | 'copied' | 'error'>('idle');
   const [extrasOpen, setExtrasOpen] = useState(false);
 
@@ -82,6 +84,16 @@ export function CheckoutPanel({
     setBusy('checkout');
     try {
       await onCheckout({ payment, finalBill: parsedBill, ...split, remark });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function payLater() {
+    if (!billValid) return;
+    setBusy('later');
+    try {
+      await onCheckout({ payLater: true, finalBill: parsedBill, remark });
     } finally {
       setBusy(null);
     }
@@ -317,6 +329,14 @@ export function CheckoutPanel({
           disabled={!payment || !billValid || !mixedValid}
         >
           WhatsApp
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => void payLater()}
+          disabled={!billValid || busy !== null}
+          title="Frees the table now — the bill stays owed and is settled later from the session log"
+        >
+          {busy === 'later' ? 'Saving…' : 'Pay later'}
         </Button>
         <Button
           onClick={() => void checkout()}

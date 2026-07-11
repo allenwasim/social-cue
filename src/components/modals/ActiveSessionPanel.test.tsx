@@ -42,7 +42,7 @@ function renderPanel(moveTargets: MoveTarget[], onAddTable = noop) {
       onAddStock={noop}
       onRemoveExtra={noop}
       onStop={noop}
-      onStopOne={noop}
+      onCloseTable={noop}
       onMove={noop}
       onAddTable={onAddTable}
     />,
@@ -93,12 +93,12 @@ test('grouped sessions offer per-table stop alongside stop-all', () => {
       onAddStock={noop}
       onRemoveExtra={noop}
       onStop={noop}
-      onStopOne={noop}
+      onCloseTable={noop}
       onMove={noop}
       onAddTable={noop}
     />,
   );
-  expect(screen.getByRole('button', { name: 'Stop this table' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Close this table' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Stop all & bill' })).toBeInTheDocument();
   // moving a grouped table would break the party link, so it isn't offered
   expect(screen.queryByRole('button', { name: 'Move table' })).not.toBeInTheDocument();
@@ -107,5 +107,5 @@ test('grouped sessions offer per-table stop alongside stop-all', () => {
 test('a single table only offers the plain stop', () => {
   renderPanel(targets());
   expect(screen.getByRole('button', { name: 'Stop & bill' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Stop this table' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Close this table' })).not.toBeInTheDocument();
 });

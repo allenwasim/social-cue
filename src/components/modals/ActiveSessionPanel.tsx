@@ -30,8 +30,8 @@ interface ActiveSessionPanelProps {
   onAddStock: (item: StockItem) => Promise<void>;
   onRemoveExtra: (id: string) => Promise<void>;
   onStop: () => Promise<void>;
-  /** Freezes only this table; the rest of the party keeps playing. */
-  onStopOne: () => Promise<void>;
+  /** Frees this table now — its charge and snacks ride on the party's bill. */
+  onCloseTable: () => Promise<void>;
   onMove: (toStationId: string) => Promise<void>;
   onAddTable: (toStationId: string) => Promise<void>;
 }
@@ -58,7 +58,7 @@ export function ActiveSessionPanel({
   onAddStock,
   onRemoveExtra,
   onStop,
-  onStopOne,
+  onCloseTable,
   onMove,
   onAddTable,
 }: ActiveSessionPanelProps) {
@@ -202,9 +202,14 @@ export function ActiveSessionPanel({
           <Button variant="secondary" onClick={() => setPicking('add')}>
             Add table
           </Button>
-          {grouped ? (
-            <Button variant="secondary" onClick={() => void onStopOne()}>
-              Stop this table
+          {grouped &&
+          groupSessions.some((s) => s.stationId !== session.stationId && s.status === 'active') ? (
+            <Button
+              variant="secondary"
+              onClick={() => void onCloseTable()}
+              title="Frees this table for other guests — its charge and snacks move onto the party's bill"
+            >
+              Close this table
             </Button>
           ) : null}
           <Button variant="danger" onClick={() => void onStop()}>
