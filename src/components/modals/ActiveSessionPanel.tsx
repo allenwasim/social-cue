@@ -30,12 +30,16 @@ interface ActiveSessionPanelProps {
   onAddStock: (item: StockItem) => Promise<void>;
   onRemoveExtra: (id: string) => Promise<void>;
   onStop: () => Promise<void>;
+  /** Freezes only this table; the rest of the party keeps playing. */
+  onStopOne: () => Promise<void>;
   onMove: (toStationId: string) => Promise<void>;
   onAddTable: (toStationId: string) => Promise<void>;
 }
 
 /** Live charge for one table of the party at `nowMs`, extras included. */
 function liveTableCharge(s: Session, nowMs: number): number {
+  // A table that already stopped keeps its frozen bill while the rest play on.
+  if (s.status === 'stopped') return s.bill;
   const elapsed = netElapsedSec(s.startTime.toMillis(), nowMs, s.pausedSec ?? 0);
   const skipMin = s.priorLegs.length > 0 || s.groupPrimary === false;
   return round2(
@@ -54,6 +58,7 @@ export function ActiveSessionPanel({
   onAddStock,
   onRemoveExtra,
   onStop,
+  onStopOne,
   onMove,
   onAddTable,
 }: ActiveSessionPanelProps) {
@@ -113,8 +118,13 @@ export function ActiveSessionPanel({
       {grouped ? (
         <p className={styles.priorNote}>
           One party across{' '}
-          {groupSessions.map((s) => requireStation(s.stationId).shortLabel).join(' + ')} — one
-          combined bill at checkout.
+          {groupSessions
+            .map(
+              (s) =>
+                requireStation(s.stationId).shortLabel + (s.status === 'stopped' ? ' (done)' : ''),
+            )
+            .join(' + ')}{' '}
+          — one combined bill from the last table.
         </p>
       ) : null}
 
@@ -192,6 +202,11 @@ export function ActiveSessionPanel({
           <Button variant="secondary" onClick={() => setPicking('add')}>
             Add table
           </Button>
+          {grouped ? (
+            <Button variant="secondary" onClick={() => void onStopOne()}>
+              Stop this table
+            </Button>
+          ) : null}
           <Button variant="danger" onClick={() => void onStop()}>
             {grouped ? 'Stop all & bill' : 'Stop & bill'}
           </Button>

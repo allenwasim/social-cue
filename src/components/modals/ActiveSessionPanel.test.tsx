@@ -42,6 +42,7 @@ function renderPanel(moveTargets: MoveTarget[], onAddTable = noop) {
       onAddStock={noop}
       onRemoveExtra={noop}
       onStop={noop}
+      onStopOne={noop}
       onMove={noop}
       onAddTable={onAddTable}
     />,
@@ -71,4 +72,40 @@ test('a failed add shows the error instead of swallowing it', async () => {
   await user.click(screen.getByRole('button', { name: 'Add table' }));
   await user.click(screen.getByRole('button', { name: 'Pool 1' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Pool 1 is occupied');
+});
+
+test('grouped sessions offer per-table stop alongside stop-all', () => {
+  const second: Session = {
+    ...session,
+    stationId: 'pool-1',
+    stationType: 'pool',
+    groupId: 'grp',
+    groupPrimary: false,
+  };
+  const primary: Session = { ...session, groupId: 'grp', groupPrimary: true };
+  render(
+    <ActiveSessionPanel
+      session={primary}
+      groupSessions={[primary, second]}
+      moveTargets={targets()}
+      stockItems={[]}
+      onAddExtra={noop}
+      onAddStock={noop}
+      onRemoveExtra={noop}
+      onStop={noop}
+      onStopOne={noop}
+      onMove={noop}
+      onAddTable={noop}
+    />,
+  );
+  expect(screen.getByRole('button', { name: 'Stop this table' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Stop all & bill' })).toBeInTheDocument();
+  // moving a grouped table would break the party link, so it isn't offered
+  expect(screen.queryByRole('button', { name: 'Move table' })).not.toBeInTheDocument();
+});
+
+test('a single table only offers the plain stop', () => {
+  renderPanel(targets());
+  expect(screen.getByRole('button', { name: 'Stop & bill' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Stop this table' })).not.toBeInTheDocument();
 });

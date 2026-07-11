@@ -23,6 +23,7 @@ import type { Guest, Pricing, Session, StockItem, TableMode } from '@/lib/schema
 import { describeFirestoreError } from '@/lib/firestoreErrors';
 import type { MoveTarget } from './ActiveSessionPanel';
 import { GuestPicker } from './GuestPicker';
+import { PartialStopPanel } from './PartialStopPanel';
 import { AddGuestForm } from './AddGuestForm';
 import { ActiveSessionPanel } from './ActiveSessionPanel';
 import { CheckoutPanel } from './CheckoutPanel';
@@ -170,6 +171,7 @@ function SessionModalBody({
           onAddStock={(item) => addStockExtra(station.id, item)}
           onRemoveExtra={(id) => removeExtra(station.id, id)}
           onStop={() => stopSession({ stationId: station.id, linkedStationIds })}
+          onStopOne={() => stopSession({ stationId: station.id })}
           onMove={async (toStationId) => {
             await moveSession({ fromStationId: station.id, toStationId, pricing });
             onMoved(toStationId);
@@ -177,6 +179,13 @@ function SessionModalBody({
           onAddTable={(toStationId) =>
             addTable({ fromStationId: station.id, toStationId, pricing })
           }
+        />
+      ) : groupSessions.some((s) => s.status === 'active') ? (
+        <PartialStopPanel
+          session={session}
+          groupSessions={groupSessions}
+          onResume={() => resumeSession(station.id)}
+          onClose={onClose}
         />
       ) : (
         <CheckoutPanel
