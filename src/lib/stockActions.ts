@@ -3,15 +3,18 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocs,
   increment,
+  query,
   runTransaction,
   serverTimestamp,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { round2, sumExtras } from './billing';
 import { businessDate, businessMonth } from './businessDay';
-import type { ExtrasItem, PaymentMethod, Session, StockItem } from './schemas';
+import type { ExtrasItem, PaymentMethod, Session, StockItem, StockMovement } from './schemas';
 
 function newId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
@@ -66,25 +69,124 @@ export async function deleteStockMovement(id: string): Promise<void> {
   await deleteDoc(doc(db, 'stockMovements', id));
 }
 
+export interface UpdateMovementResult {
+  /** False when the money change couldn't reach the ledger (unlinked old row). */
+  ledgerUpdated: boolean;
+}
+
 /**
- * Admin: correct a stock-ledger entry's quantity / amount. Same contract as
- * {@link deleteStockMovement}: it rewrites the history line only — on-hand
- * counts and the accounts ledger are untouched.
+ * Admin: correct a stock-ledger entry — and ripple the correction everywhere
+ * it is felt. Quantity changes adjust the on-hand count (and sold tally for
+ * sales); amount changes flow into the linked accounts row and, for
+ * session-sourced sales, the session log's bill and extras. Old counter-sale
+ * rows written before ledger linking can't reach their accounts row — the
+ * result says so, and the ledger must be corrected from the Accounts page.
  */
 export async function updateStockMovement(
-  id: string,
+  movement: StockMovement,
   patch: { qty: number; amount?: number },
-): Promise<void> {
+): Promise<UpdateMovementResult> {
   if (!Number.isInteger(patch.qty) || patch.qty <= 0) {
     throw new Error('Quantity must be a whole number above zero');
   }
   if (patch.amount != null && (!Number.isFinite(patch.amount) || patch.amount < 0)) {
     throw new Error('Amount must be a non-negative number');
   }
-  await updateDoc(doc(db, 'stockMovements', id), {
-    qty: patch.qty,
-    ...(patch.amount != null ? { amount: round2(patch.amount) } : {}),
+
+  const movementRef = doc(db, 'stockMovements', movement.id);
+  const stockRef = doc(db, 'stockItems', movement.stockItemId);
+  const logRef = movement.sessionLogId ? doc(db, 'sessionLog', movement.sessionLogId) : null;
+  // A session's accounts row is linked by id; queries aren't allowed inside
+  // transactions, so resolve it up front.
+  const sessionAccountIds = movement.sessionLogId
+    ? (
+        await getDocs(
+          query(collection(db, 'accounts'), where('sessionLogId', '==', movement.sessionLogId)),
+        )
+      ).docs.map((d) => d.id)
+    : [];
+
+  let ledgerUpdated = true;
+  await runTransaction(db, async (tx) => {
+    const moveSnap = await tx.get(movementRef);
+    const current = moveSnap.data() as StockMovement | undefined;
+    if (!current) throw new Error('That history entry no longer exists');
+    const stockSnap = await tx.get(stockRef);
+    const stock = stockSnap.exists() ? (stockSnap.data() as StockItem) : null;
+    const logSnap = logRef ? await tx.get(logRef) : null;
+
+    const qtyDelta = patch.qty - current.qty;
+    const newAmount = patch.amount != null ? round2(patch.amount) : undefined;
+    const amountDelta =
+      newAmount != null && current.amount != null ? round2(newAmount - current.amount) : 0;
+
+    // --- Shelf ripple: the record now says more/less stock actually moved. ---
+    let shelfDelta = 0;
+    let newDelta: number | undefined;
+    if (current.type === 'sale') shelfDelta = -qtyDelta;
+    else if (current.type === 'restock') shelfDelta = qtyDelta;
+    else {
+      const oldEffect = current.delta ?? current.qty;
+      newDelta = oldEffect < 0 ? -patch.qty : patch.qty;
+      shelfDelta = newDelta - oldEffect;
+    }
+    if (stock && shelfDelta !== 0) {
+      const newQuantity = stock.quantity + shelfDelta;
+      if (newQuantity < 0) {
+        throw new Error(
+          `That correction would take ${stock.name} below zero on the shelf (${stock.quantity} on hand). Fix the shelf count first.`,
+        );
+      }
+      tx.update(stockRef, { quantity: newQuantity });
+    }
+    if (stock && current.type === 'sale' && qtyDelta !== 0) {
+      tx.update(stockRef, { soldCount: Math.max(0, stock.soldCount + qtyDelta) });
+    }
+
+    // --- Money ripple: the bill and ledger follow the corrected amount. ---
+    if (amountDelta !== 0) {
+      if (logSnap?.exists() && logRef) {
+        const log = logSnap.data() as {
+          bill: number;
+          extras: number;
+          extrasItems: ExtrasItem[];
+        };
+        // Best-effort: also fix the matching line inside the logged bill so
+        // its item list agrees with its totals.
+        const matches = log.extrasItems.filter(
+          (i) =>
+            i.stockItemId === current.stockItemId &&
+            (i.qty ?? 1) === current.qty &&
+            i.amount === current.amount,
+        );
+        const extrasItems =
+          matches.length === 1
+            ? log.extrasItems.map((i) =>
+                i.id === matches[0]!.id ? { ...i, qty: patch.qty, amount: newAmount! } : i,
+              )
+            : log.extrasItems;
+        tx.update(logRef, {
+          bill: round2(log.bill + amountDelta),
+          extras: round2(log.extras + amountDelta),
+          extrasItems,
+        });
+        for (const accountId of sessionAccountIds) {
+          tx.update(doc(db, 'accounts', accountId), { amount: increment(amountDelta) });
+        }
+      } else if (current.accountId) {
+        tx.update(doc(db, 'accounts', current.accountId), { amount: increment(amountDelta) });
+      } else {
+        ledgerUpdated = false;
+      }
+    }
+
+    tx.update(movementRef, {
+      qty: patch.qty,
+      ...(newAmount != null ? { amount: newAmount } : {}),
+      ...(newDelta != null ? { delta: newDelta } : {}),
+    });
   });
+  return { ledgerUpdated };
 }
 
 /**
@@ -208,6 +310,10 @@ export async function sellStockStandalone({
       ? { cashAmount: round2(cashAmount), onlineAmount: round2(onlineAmount) }
       : {};
 
+  // Movements carry their basket's accounts row id so a later history
+  // correction can ripple into the ledger.
+  const accountRef = doc(collection(db, 'accounts'));
+
   await runTransaction(db, async (tx) => {
     // Read every line first (Firestore requires all reads before writes).
     const snaps = await Promise.all(basket.map((l) => tx.get(doc(db, 'stockItems', l.item.id))));
@@ -233,13 +339,14 @@ export async function sellStockStandalone({
         payment,
         ...splitFields,
         source: 'standalone' as const,
+        accountId: accountRef.id,
         businessDate: businessDay,
         businessMonth: businessMo,
         createdAt: serverTimestamp(),
       });
     });
 
-    tx.set(doc(collection(db, 'accounts')), {
+    tx.set(accountRef, {
       type: 'income' as const,
       source: 'stock' as const,
       category: 'stock',

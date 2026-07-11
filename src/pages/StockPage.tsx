@@ -598,9 +598,9 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
 }
 
 /**
- * Admin correction of a stock-history line. Rewrites the row's qty/amount
- * only — on-hand counts and the accounts ledger stay as they are, mirroring
- * the delete action's contract.
+ * Admin correction of a stock-history line. The change ripples everywhere it
+ * is felt: on-hand count, sold tally, and — for sales — the linked session
+ * bill / accounts row (see {@link updateStockMovement}).
  */
 function EditMovementSheet({
   movement,
@@ -631,10 +631,16 @@ function EditMovementSheet({
     setBusy(true);
     setError(null);
     try {
-      await updateStockMovement(movement.id, {
+      const { ledgerUpdated } = await updateStockMovement(movement, {
         qty: parsedQty,
         ...(parsedAmount !== undefined ? { amount: parsedAmount } : {}),
       });
+      if (!ledgerUpdated) {
+        setError(
+          'Saved — but this entry predates ledger linking, so correct the matching Accounts row manually.',
+        );
+        return;
+      }
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save the change.');
@@ -667,7 +673,8 @@ function EditMovementSheet({
           />
         ) : null}
         <p className={styles.formNote}>
-          Rewrites this history line only — on-hand counts and the accounts ledger stay unchanged.
+          The correction ripples: shelf count and sold tallies adjust, and for sales the linked bill
+          and accounts entry follow the new amount.
         </p>
         {error ? (
           <p className={styles.error} role="alert">

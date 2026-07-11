@@ -262,6 +262,8 @@ export const stockMovementSchema = z.object({
   onlineAmount: z.number().nonnegative().optional(),
   source: stockMovementSourceSchema,
   sessionLogId: z.string().optional(),
+  /** The counter-sale basket's accounts row, so corrections reach the ledger. */
+  accountId: z.string().optional(),
   businessDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   businessMonth: z.string().regex(/^\d{4}-\d{2}$/),
   createdAt: timestamp,
