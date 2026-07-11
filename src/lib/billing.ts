@@ -1,5 +1,5 @@
 import { requireStation } from './stations';
-import type { Pricing, StationType } from './schemas';
+import type { Pricing, Session, StationType } from './schemas';
 
 /** Flat minimum charge as a fraction of the hourly rate. */
 export const MIN_CHARGE_FACTOR = 0.6;
@@ -94,11 +94,38 @@ export function legTimeCharge(
 }
 
 /**
- * Billable seconds for a table: wall-clock since `startMs` minus any time the
- * session spent paused (Stop & bill → Continue). Clamped to ≥ 0.
+ * Billable seconds for a table: wall-clock since `startMs` minus any paused
+ * time already banked on the session (legacy docs only — since July 2026 a
+ * continued session bills straight through its stopped gap). Clamped to ≥ 0.
  */
 export function netElapsedSec(startMs: number, nowMs: number, pausedSec = 0): number {
   return Math.max(0, Math.floor((nowMs - startMs) / 1000) - Math.max(0, Math.floor(pausedSec)));
+}
+
+export interface LiveCharge {
+  /** What the guest owes on this table right now, extras included. */
+  bill: number;
+  minApplied: boolean;
+}
+
+/**
+ * THE single source for "what does this table owe at this instant" — the
+ * floor card, the session panel, and Stop & bill all read it so no two
+ * screens can disagree. A stopped table returns its frozen bill; a running
+ * one charges prior legs + its own time (at the session's snapshotted rate,
+ * minimum only on the party's first game) + extras.
+ */
+export function liveSessionCharge(session: Session, nowMs: number): LiveCharge {
+  if (session.status === 'stopped') {
+    return { bill: session.bill, minApplied: session.minApplied };
+  }
+  const elapsed = netElapsedSec(session.startTime.toMillis(), nowMs, session.pausedSec ?? 0);
+  const skipMin = session.priorLegs.length > 0 || session.groupPrimary === false;
+  const leg = legTimeCharge(elapsed, session.rateSnapshot, skipMin);
+  return {
+    bill: round2(priorLegsTotal(session.priorLegs) + leg.sessionBill + session.extras),
+    minApplied: leg.minApplied,
+  };
 }
 
 export function round2(n: number): number {

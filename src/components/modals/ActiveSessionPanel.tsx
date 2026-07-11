@@ -5,7 +5,7 @@ import {
   fmtCurrency,
   fmtDuration,
   legTimeCharge,
-  netElapsedSec,
+  liveSessionCharge,
   priorLegsTotal,
   round2,
 } from '@/lib/billing';
@@ -36,19 +36,6 @@ interface ActiveSessionPanelProps {
   onAddTable: (toStationId: string) => Promise<void>;
 }
 
-/** Live charge for one table of the party at `nowMs`, extras included. */
-function liveTableCharge(s: Session, nowMs: number): number {
-  // A table that already stopped keeps its frozen bill while the rest play on.
-  if (s.status === 'stopped') return s.bill;
-  const elapsed = netElapsedSec(s.startTime.toMillis(), nowMs, s.pausedSec ?? 0);
-  const skipMin = s.priorLegs.length > 0 || s.groupPrimary === false;
-  return round2(
-    priorLegsTotal(s.priorLegs) +
-      legTimeCharge(elapsed, s.rateSnapshot, skipMin).sessionBill +
-      s.extras,
-  );
-}
-
 export function ActiveSessionPanel({
   session,
   groupSessions,
@@ -69,12 +56,13 @@ export function ActiveSessionPanel({
   const skipMin = hasPrior || session.groupPrimary === false;
   const finalLeg = legTimeCharge(elapsed, session.rateSnapshot, skipMin);
   const prior = priorLegsTotal(session.priorLegs);
-  const liveBill = round2(prior + finalLeg.sessionBill + session.extras);
+  // Same charge function as the floor card and Stop & bill.
+  const { bill: liveBill } = liveSessionCharge(session, Date.now());
 
   // The timer hook re-renders every second, so Date.now() here stays fresh.
   const grouped = groupSessions.length > 1;
   const partyBill = grouped
-    ? round2(groupSessions.reduce((acc, s) => acc + liveTableCharge(s, Date.now()), 0))
+    ? round2(groupSessions.reduce((acc, s) => acc + liveSessionCharge(s, Date.now()).bill, 0))
     : liveBill;
 
   const [picking, setPicking] = useState<'move' | 'add' | null>(null);

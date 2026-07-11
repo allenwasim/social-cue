@@ -1,5 +1,6 @@
 import {
   calcBill,
+  liveSessionCharge,
   fmtCurrency,
   fmtDuration,
   legCharge,
@@ -179,4 +180,58 @@ test('netElapsedSec subtracts paused time and never goes negative', () => {
   expect(netElapsedSec(start, start + 60_000, 600)).toBe(0);
   // A clock skew where now < start also clamps to 0.
   expect(netElapsedSec(start, start - 5_000)).toBe(0);
+});
+
+import { Timestamp } from 'firebase/firestore';
+import type { Session } from './schemas';
+
+function makeSession(overrides: Partial<Session>): Session {
+  return {
+    stationId: 'board-2',
+    stationType: 'board',
+    guestId: 'g',
+    guestName: 'Asha',
+    startTime: Timestamp.fromMillis(0),
+    status: 'active',
+    rateSnapshot: 100,
+    totalSec: 0,
+    sessionBill: 0,
+    extras: 0,
+    extrasItems: [],
+    bill: 0,
+    minApplied: false,
+    pausedSec: 0,
+    priorLegs: [],
+    ...overrides,
+  };
+}
+
+test('liveSessionCharge matches calcBill for a plain running table', () => {
+  const oneHourMs = 3600 * 1000;
+  const s = makeSession({ extras: 40 });
+  expect(liveSessionCharge(s, oneHourMs)).toEqual({ bill: 140, minApplied: false });
+  // short session → minimum, same as calcBill
+  expect(liveSessionCharge(makeSession({}), 10 * 60 * 1000)).toEqual({
+    bill: 60,
+    minApplied: true,
+  });
+});
+
+test('liveSessionCharge skips the minimum for moved and added tables', () => {
+  const tenMinMs = 10 * 60 * 1000;
+  const moved = makeSession({
+    priorLegs: [{ stationId: 'pool-1', stationType: 'pool', durationSec: 3600, amount: 100 }],
+  });
+  // 100 banked + 10 min pro-rated (16.67), no second minimum
+  expect(liveSessionCharge(moved, tenMinMs).bill).toBe(116.67);
+  expect(liveSessionCharge(moved, tenMinMs).minApplied).toBe(false);
+
+  const added = makeSession({ groupId: 'grp', groupPrimary: false });
+  expect(liveSessionCharge(added, tenMinMs)).toEqual({ bill: 16.67, minApplied: false });
+});
+
+test('liveSessionCharge returns the frozen bill for a stopped table', () => {
+  const stopped = makeSession({ status: 'stopped', bill: 250, minApplied: true });
+  // even hours later, the frozen figure holds
+  expect(liveSessionCharge(stopped, 10 * 3600 * 1000)).toEqual({ bill: 250, minApplied: true });
 });

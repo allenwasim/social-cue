@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { useLiveTimer } from './useLiveTimer';
-import { calcBill, fmtCurrency, fmtDuration, rateForStation } from '@/lib/billing';
+import { fmtCurrency, fmtDuration, liveSessionCharge } from '@/lib/billing';
 import type { Session, Pricing } from '@/lib/schemas';
 import type { StationDef } from '@/lib/stations';
 import { StampCard, StampPill } from '@/components/ui';
@@ -15,7 +15,9 @@ interface StationCardProps {
   layout?: 'normal' | 'wide' | 'tall';
 }
 
-export function StationCard({ station, session, pricing, onClick, layout }: StationCardProps) {
+// `pricing` stays in the props contract for FloorPlan's sake but is unused
+// here since bills read the session's own rate snapshot.
+export function StationCard({ station, session, onClick, layout }: StationCardProps) {
   const resolvedLayout: 'normal' | 'wide' | 'tall' =
     layout ?? (station.type === 'ps4' ? 'tall' : 'normal');
   const occupied = session?.status === 'active';
@@ -24,10 +26,14 @@ export function StationCard({ station, session, pricing, onClick, layout }: Stat
 
   const startMs = session?.startTime ? session.startTime.toMillis() : null;
   const liveElapsed = useLiveTimer(startMs, occupied);
-  const elapsedSec = occupied ? liveElapsed : (session?.totalSec ?? 0);
+  const elapsedSec = occupied
+    ? Math.max(0, liveElapsed - (session?.pausedSec ?? 0))
+    : (session?.totalSec ?? 0);
 
-  const rate = rateForStation(station.id, pricing);
-  const liveBill = session ? calcBill(elapsedSec, rate, session.extras) : null;
+  // The ticking hook re-renders every second, so Date.now() here stays fresh.
+  // Same charge function as the session panel and Stop & bill — one number
+  // everywhere.
+  const liveBill = session ? liveSessionCharge(session, Date.now()) : null;
 
   const accent = accentFor(station, occupied, stopped);
 

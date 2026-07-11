@@ -339,7 +339,7 @@ export async function stopSession({
       const sessionBill = round2(priorAmount + finalLeg.sessionBill);
       tx.update(doc(db, 'sessions', id), {
         status: 'stopped',
-        // Mark when the pause began so resumeSession can bank the idle gap.
+        // When the table stopped — printed as the leg's end time on bills.
         stoppedAt: Timestamp.fromMillis(nowMs),
         totalSec: elapsedSec + priorSec,
         sessionBill,
@@ -351,14 +351,15 @@ export async function stopSession({
 }
 
 /**
- * Re-arms a stopped session. The interval it spent stopped is banked into
- * `pausedSec` so the timer continues from where it froze rather than charging
- * for the pause. `startTime` is left untouched so receipts show the real start.
+ * Re-arms a stopped session. The table stayed occupied while it was stopped,
+ * so the clock bills straight through the gap — continuing simply flips the
+ * status back. `startTime` is untouched so receipts show the real start.
+ * (Older sessions may carry `pausedSec` from the previous policy; it is
+ * still honoured when computing their time.)
  */
 export async function resumeSession(
   stationId: string,
   linkedStationIds: string[] = [],
-  nowMs = Date.now(),
 ): Promise<void> {
   const stationIds = [stationId, ...linkedStationIds];
   await runTransaction(db, async (tx) => {
@@ -367,11 +368,8 @@ export async function resumeSession(
       const data = snaps[i]?.data() as Session | undefined;
       if (!data) throw new Error('Session no longer exists');
       if (data.status === 'active') continue; // idempotent across the party
-      const stoppedMs = data.stoppedAt?.toMillis();
-      const gapSec = stoppedMs ? Math.max(0, Math.floor((nowMs - stoppedMs) / 1000)) : 0;
       tx.update(doc(db, 'sessions', stationIds[i]!), {
         status: 'active',
-        pausedSec: (data.pausedSec ?? 0) + gapSec,
         stoppedAt: deleteField(),
       });
     }

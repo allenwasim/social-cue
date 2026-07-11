@@ -54,7 +54,9 @@ export function CheckoutPanel({
   const minApplied = tables.some((t) => t.minApplied);
 
   const [payment, setPayment] = useState<PaymentMethod | null>(null);
-  const [finalBill, setFinalBill] = useState(String(combinedBill));
+  // Whole rupees, matching what every card and receipt displays — the paise
+  // from pro-rating stay visible on the receipt's "actual total" line only.
+  const [finalBill, setFinalBill] = useState(String(Math.round(combinedBill)));
   const [cash, setCash] = useState('');
   const [remark, setRemark] = useState('');
   const [busy, setBusy] = useState<'resume' | 'checkout' | 'later' | null>(null);

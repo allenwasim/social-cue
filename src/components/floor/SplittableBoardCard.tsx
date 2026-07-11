@@ -2,7 +2,7 @@ import { StampCard, StampPill } from '@/components/ui';
 import { SplittableBoardSvg } from './svg';
 import { StationCard } from './StationCard';
 import { useLiveTimer } from './useLiveTimer';
-import { calcBill, fmtCurrency, fmtDuration, rateForStation } from '@/lib/billing';
+import { fmtCurrency, fmtDuration, liveSessionCharge } from '@/lib/billing';
 import { getStation } from '@/lib/stations';
 import type { Pricing, Session, TableMode } from '@/lib/schemas';
 import styles from './SplittableBoardCard.module.css';
@@ -47,9 +47,11 @@ export function SplittableBoardCard({
 
   const station = getStation('board-large-full')!;
   const idle = !fullSession;
-  const elapsedSec = occupied ? liveElapsed : (fullSession?.totalSec ?? 0);
-  const rate = rateForStation(station.id, pricing);
-  const liveBill = fullSession ? calcBill(elapsedSec, rate, fullSession.extras) : null;
+  const elapsedSec = occupied
+    ? Math.max(0, liveElapsed - (fullSession?.pausedSec ?? 0))
+    : (fullSession?.totalSec ?? 0);
+  // Same charge function as every other bill display — one number everywhere.
+  const liveBill = fullSession ? liveSessionCharge(fullSession, Date.now()) : null;
   const accent: 'paper' | 'red' | 'orange' = occupied ? 'red' : stopped ? 'orange' : 'paper';
 
   return (
