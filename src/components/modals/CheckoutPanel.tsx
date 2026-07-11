@@ -77,9 +77,7 @@ export function CheckoutPanel({
       ? { cashAmount: round2(parsedCash || 0), onlineAmount }
       : undefined;
 
-  const priorSec = session.priorLegs.reduce((acc, l) => acc + l.durationSec, 0);
-  const finalLegAmount = round2(session.sessionBill - priorLegsTotal(session.priorLegs));
-  const finalLegSec = Math.max(0, session.totalSec - priorSec);
+  const summaryLegs = receiptLegs();
 
   async function checkout() {
     if (!payment || !billValid || !mixedValid) return;
@@ -110,30 +108,27 @@ export function CheckoutPanel({
     }
   }
 
-  /** One leg per table of the party, wall-clock bounds included. */
-  function partyLegs(): SessionLeg[] {
-    return tables.map((t) => ({
-      stationId: t.stationId,
-      stationType: t.stationType,
-      durationSec: t.totalSec,
-      amount: t.sessionBill,
-      startMs: t.startTime.toMillis(),
-      ...(t.stoppedAt ? { endMs: t.stoppedAt.toMillis() } : {}),
-    }));
-  }
-
+  /**
+   * One leg per table the party used — banked legs as-is plus each table's
+   * own time with wall-clock bounds. Mirrors what checkout writes to the log
+   * so the live bill and the logged bill always show identical rows.
+   */
   function receiptLegs(): SessionLeg[] | undefined {
-    if (grouped) return partyLegs();
-    if (session.priorLegs.length === 0) return undefined;
-    return [
-      ...session.priorLegs,
-      {
-        stationId: session.stationId,
-        stationType: session.stationType,
-        durationSec: finalLegSec,
-        amount: finalLegAmount,
-      },
-    ];
+    if (!grouped && session.priorLegs.length === 0) return undefined;
+    return tables.flatMap((t) => {
+      const priorSec = t.priorLegs.reduce((acc, l) => acc + l.durationSec, 0);
+      return [
+        ...t.priorLegs,
+        {
+          stationId: t.stationId,
+          stationType: t.stationType,
+          durationSec: Math.max(0, t.totalSec - priorSec),
+          amount: round2(t.sessionBill - priorLegsTotal(t.priorLegs)),
+          startMs: t.startTime.toMillis(),
+          ...(t.stoppedAt ? { endMs: t.stoppedAt.toMillis() } : {}),
+        },
+      ];
+    });
   }
 
   function receiptInput(): ReceiptInput {
@@ -180,40 +175,24 @@ export function CheckoutPanel({
   return (
     <div className={styles.panel}>
       <dl className={styles.summary}>
-        {grouped ? (
+        {summaryLegs ? (
           <>
             <p className={styles.legsTitle}>Tables this visit</p>
-            {tables.map((t) => (
-              <div className={styles.row} key={t.stationId}>
-                <dt>
-                  {requireStation(t.stationId).label} · {fmtDuration(t.totalSec)}
-                  <span className={styles.legTimes}>
-                    {' '}
-                    ({format(t.startTime.toDate(), 'h:mm a')} –{' '}
-                    {t.stoppedAt ? format(t.stoppedAt.toDate(), 'h:mm a') : 'now'})
-                  </span>
-                </dt>
-                <dd className={styles.numeric}>{fmtCurrency(t.sessionBill)}</dd>
-              </div>
-            ))}
-          </>
-        ) : session.priorLegs.length > 0 ? (
-          <>
-            <p className={styles.legsTitle}>Tables this session</p>
-            {session.priorLegs.map((leg, i) => (
+            {summaryLegs.map((leg, i) => (
               <div className={styles.row} key={i}>
                 <dt>
                   {requireStation(leg.stationId).label} · {fmtDuration(leg.durationSec)}
+                  {leg.startMs != null ? (
+                    <span className={styles.legTimes}>
+                      {' '}
+                      ({format(new Date(leg.startMs), 'h:mm a')} –{' '}
+                      {leg.endMs != null ? format(new Date(leg.endMs), 'h:mm a') : 'now'})
+                    </span>
+                  ) : null}
                 </dt>
                 <dd className={styles.numeric}>{fmtCurrency(leg.amount)}</dd>
               </div>
             ))}
-            <div className={styles.row}>
-              <dt>
-                {requireStation(session.stationId).label} · {fmtDuration(finalLegSec)}
-              </dt>
-              <dd className={styles.numeric}>{fmtCurrency(finalLegAmount)}</dd>
-            </div>
           </>
         ) : (
           <div className={styles.row}>

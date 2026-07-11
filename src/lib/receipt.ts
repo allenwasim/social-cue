@@ -48,17 +48,26 @@ export function buildWhatsAppReceipt({
   endTime,
 }: ReceiptInput): string {
   const station = requireStation(session.stationId);
-  const start = format(session.startTime.toDate(), 'd MMM, h:mm a');
+  const legs = session.legs && session.legs.length > 1 ? session.legs : null;
+  // A multi-table visit starts at its earliest table and its headline
+  // duration is the wall-clock window — per-table times live on the rows
+  // (summing them would print "3 hours" inside a 2-hour evening).
+  const startMs = legs
+    ? Math.min(...legs.map((l) => l.startMs ?? session.startTime.toDate().getTime()))
+    : session.startTime.toDate().getTime();
+  const durationSec = legs
+    ? Math.max(0, Math.floor((endTime.getTime() - startMs) / 1000))
+    : session.totalSec;
+  const start = format(new Date(startMs), 'd MMM, h:mm a');
   const end = format(endTime, 'h:mm a');
   const firstName = session.guestName.split(' ')[0] ?? session.guestName;
-  const legs = session.legs && session.legs.length > 1 ? session.legs : null;
 
   const lines: string[] = [];
   lines.push(`🎱 *THE SOCIAL CUE* — Calicut`);
   lines.push(`━━━━━━━━━━━━━━━━━━`);
   lines.push(`Hi ${firstName}, thanks for hanging out today.`);
   lines.push(``);
-  lines.push(`🕒 ${start} → ${end}  (${fmtDuration(session.totalSec)})`);
+  lines.push(`🕒 ${start} → ${end}  (${fmtDuration(durationSec)})`);
   lines.push(``);
   if (legs) {
     lines.push(`🎮 *Tables this session*`);

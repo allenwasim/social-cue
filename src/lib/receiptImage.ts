@@ -57,11 +57,19 @@ function receiptModel(input: ReceiptInput) {
     charges.push({ label: e.qty && e.qty > 1 ? `${e.name} × ${e.qty}` : e.name, amount: e.amount });
   }
   const actualTotal = round2(charges.reduce((total, charge) => total + charge.amount, 0));
+  // Multi-table visits: headline window is wall-clock from the earliest
+  // table; per-table durations live on the charge rows.
+  const startMs = moved
+    ? Math.min(...moved.map((l) => l.startMs ?? session.startTime.toDate().getTime()))
+    : session.startTime.toDate().getTime();
+  const durationSec = moved
+    ? Math.max(0, Math.floor((endTime.getTime() - startMs) / 1000))
+    : session.totalSec;
   return {
     firstName,
-    start: format(session.startTime.toDate(), 'd MMM, h:mm a'),
+    start: format(new Date(startMs), 'd MMM, h:mm a'),
     end: format(endTime, 'h:mm a'),
-    duration: fmtDuration(session.totalSec),
+    duration: fmtDuration(durationSec),
     stationLabel: moved ? 'Multiple tables' : stationLabel(session.stationId),
     timeCharge: session.sessionBill,
     minApplied: session.minApplied,

@@ -173,6 +173,11 @@ function Entry({ row, isAdmin, onDelete, onEdit, onSettle }: EntryProps) {
     : station.label;
   const [billState, setBillState] = useState<'idle' | 'copied' | 'error'>('idle');
   const [expanded, setExpanded] = useState(false);
+  // Multi-table visits list per-table durations in the breakdown; the header
+  // shows the wall-clock window so it can't exceed the start → end times.
+  const visitSec = moved
+    ? Math.max(0, Math.floor((row.endTime.toMillis() - row.startTime.toMillis()) / 1000))
+    : row.durationSec;
 
   const canReceipt = row.payment != null;
   const receiptInput = {
@@ -224,7 +229,7 @@ function Entry({ row, isAdmin, onDelete, onEdit, onSettle }: EntryProps) {
             <span className={styles.entryGuest}>{row.guestName}</span>
             <span className={styles.entryMeta}>
               {stationLabel} · {format(row.startTime.toDate(), 'h:mm a')} →{' '}
-              {format(row.endTime.toDate(), 'h:mm a')} · {fmtDuration(row.durationSec)}
+              {format(row.endTime.toDate(), 'h:mm a')} · {fmtDuration(visitSec)}
             </span>
           </span>
         </button>
