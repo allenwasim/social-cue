@@ -67,6 +67,27 @@ export async function deleteStockMovement(id: string): Promise<void> {
 }
 
 /**
+ * Admin: correct a stock-ledger entry's quantity / amount. Same contract as
+ * {@link deleteStockMovement}: it rewrites the history line only — on-hand
+ * counts and the accounts ledger are untouched.
+ */
+export async function updateStockMovement(
+  id: string,
+  patch: { qty: number; amount?: number },
+): Promise<void> {
+  if (!Number.isInteger(patch.qty) || patch.qty <= 0) {
+    throw new Error('Quantity must be a whole number above zero');
+  }
+  if (patch.amount != null && (!Number.isFinite(patch.amount) || patch.amount < 0)) {
+    throw new Error('Amount must be a non-negative number');
+  }
+  await updateDoc(doc(db, 'stockMovements', id), {
+    qty: patch.qty,
+    ...(patch.amount != null ? { amount: round2(patch.amount) } : {}),
+  });
+}
+
+/**
  * Staff: correct a snack's on-hand count to what the shelf actually holds.
  * The change is banked as an `adjust` movement (signed via `delta`) so the
  * ledger explains why the count moved without a matching sale/restock.

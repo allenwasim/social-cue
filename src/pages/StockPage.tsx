@@ -23,6 +23,7 @@ import {
   deleteStockType,
   restockMany,
   sellStockStandalone,
+  updateStockMovement,
   updateStockType,
   type SaleLine,
 } from '@/lib/stockActions';
@@ -405,6 +406,7 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
   const [range, setRange] = useState(() => presetRange('7d'));
   const [pendingDelete, setPendingDelete] = useState<StockMovement | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [editingMove, setEditingMove] = useState<StockMovement | null>(null);
   const costById = useMemo(() => new Map(items.map((i) => [i.id, i.cost])), [items]);
   const totalStockValue = useMemo(
     () =>
@@ -542,9 +544,14 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
                     <div className={styles.histRight}>
                       <StampPill tone="available">+ {fmtCurrency(r.amount ?? 0)}</StampPill>
                       {isAdmin ? (
-                        <Button size="sm" variant="ghost" onClick={() => setPendingDelete(r)}>
-                          Delete
-                        </Button>
+                        <>
+                          <Button size="sm" variant="ghost" onClick={() => setEditingMove(r)}>
+                            Edit
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => setPendingDelete(r)}>
+                            Delete
+                          </Button>
+                        </>
                       ) : null}
                     </div>
                   </div>
@@ -571,6 +578,10 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
         onConfirm={() => void confirmDelete()}
         onCancel={() => setPendingDelete(null)}
       />
+
+      {editingMove ? (
+        <EditMovementSheet movement={editingMove} onClose={() => setEditingMove(null)} />
+      ) : null}
     </section>
   );
 
@@ -584,6 +595,96 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
       setDeleting(false);
     }
   }
+}
+
+/**
+ * Admin correction of a stock-history line. Rewrites the row's qty/amount
+ * only — on-hand counts and the accounts ledger stay as they are, mirroring
+ * the delete action's contract.
+ */
+function EditMovementSheet({
+  movement,
+  onClose,
+}: {
+  movement: StockMovement;
+  onClose: () => void;
+}) {
+  const [qty, setQty] = useState(String(movement.qty));
+  const [amount, setAmount] = useState(movement.amount != null ? String(movement.amount) : '');
+  const [amountTouched, setAmountTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const parsedQty = Number(qty);
+  const qtyValid = Number.isInteger(parsedQty) && parsedQty > 0;
+  // A sale's amount follows qty × unit price until the admin types their own.
+  const derivedAmount =
+    !amountTouched && movement.unitPrice != null && qtyValid
+      ? String(round2(movement.unitPrice * parsedQty))
+      : amount;
+  const parsedAmount = derivedAmount.trim() === '' ? undefined : Number(derivedAmount);
+  const amountValid =
+    parsedAmount === undefined || (Number.isFinite(parsedAmount) && parsedAmount >= 0);
+
+  async function save() {
+    if (!qtyValid || !amountValid) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await updateStockMovement(movement.id, {
+        qty: parsedQty,
+        ...(parsedAmount !== undefined ? { amount: parsedAmount } : {}),
+      });
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the change.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <BottomSheet open onClose={onClose} title={`Edit entry · ${movement.name}`}>
+      <div className={styles.form}>
+        <Input
+          label="Quantity (units)"
+          value={qty}
+          inputMode="numeric"
+          autoFocus
+          onChange={(e) => setQty(e.target.value)}
+          error={qtyValid ? undefined : 'Enter a whole number above zero'}
+        />
+        {movement.amount != null ? (
+          <Input
+            label="Amount (₹)"
+            value={derivedAmount}
+            inputMode="decimal"
+            onChange={(e) => {
+              setAmountTouched(true);
+              setAmount(e.target.value);
+            }}
+            error={amountValid ? undefined : 'Enter a non-negative number'}
+          />
+        ) : null}
+        <p className={styles.formNote}>
+          Rewrites this history line only — on-hand counts and the accounts ledger stay unchanged.
+        </p>
+        {error ? (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        ) : null}
+        <div className={styles.formActions}>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button onClick={() => void save()} disabled={!qtyValid || !amountValid || busy}>
+            {busy ? 'Saving…' : 'Save'}
+          </Button>
+        </div>
+      </div>
+    </BottomSheet>
+  );
 }
 
 interface DayGroup {

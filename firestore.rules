@@ -103,10 +103,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Immutable stock ledger (restocks + sales). Staff append; admins prune.
+    // Stock ledger (restocks + sales). Staff append; admins prune or correct
+    // a line's figures — everything identifying the movement (item, type,
+    // day, source) stays immutable.
     match /stockMovements/{moveId} {
       allow read: if isStaff();
       allow create: if isStaff();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qty', 'amount']);
       allow delete: if isAdmin();
     }
 
