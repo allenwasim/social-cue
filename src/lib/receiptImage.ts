@@ -1,5 +1,5 @@
 import { format } from 'date-fns';
-import { fmtCurrency, fmtDuration, round2 } from './billing';
+import { consolidateExtras, fmtCurrency, fmtDuration, round2 } from './billing';
 import { labelPayment, paymentSplit } from './payments';
 import type { ReceiptInput } from './receipt';
 import { getStation } from './stations';
@@ -53,8 +53,8 @@ function receiptModel(input: ReceiptInput) {
         amount: l.amount,
       }))
     : [{ label: 'Time', amount: session.sessionBill }];
-  for (const e of session.extrasItems) {
-    charges.push({ label: e.qty && e.qty > 1 ? `${e.name} × ${e.qty}` : e.name, amount: e.amount });
+  for (const e of consolidateExtras(session.extrasItems)) {
+    charges.push({ label: e.qty > 1 ? `${e.name} × ${e.qty}` : e.name, amount: e.amount });
   }
   const actualTotal = round2(charges.reduce((total, charge) => total + charge.amount, 0));
   // Multi-table visits: headline window is wall-clock from the earliest

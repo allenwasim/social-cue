@@ -19,6 +19,7 @@ import {
   priorLegsTotal,
   rateForStation,
   round2,
+  skipMinimumFor,
   sumExtras,
 } from './billing';
 import { businessDate, businessMonth } from './businessDay';
@@ -106,13 +107,14 @@ export async function moveSession({
     if (toSnap.exists()) throw new Error(`${toStation.label} is occupied`);
 
     const elapsedSec = netElapsedSec(data.startTime.toMillis(), nowMs, data.pausedSec ?? 0);
-    const hasPrior = (data.priorLegs ?? []).length > 0;
+    // Minimum only bites on the first game; later legs are pure pro-rated.
+    const charge = legTimeCharge(elapsedSec, data.rateSnapshot, skipMinimumFor(data));
     const leg = {
       stationId: data.stationId,
       stationType: data.stationType,
       durationSec: elapsedSec,
-      // Minimum only bites on the first game; later legs are pure pro-rated.
-      amount: legTimeCharge(elapsedSec, data.rateSnapshot, hasPrior).sessionBill,
+      amount: charge.sessionBill,
+      ...(charge.minApplied ? { minApplied: true } : {}),
     };
 
     tx.delete(fromRef);
@@ -242,15 +244,18 @@ export async function closeTable({
     const priorAmount = priorLegsTotal(source.priorLegs ?? []);
     let legSec: number;
     let legAmount: number;
+    let legMin: boolean;
     let endMs: number;
     if (source.status === 'stopped') {
       legSec = Math.max(0, source.totalSec - priorSec);
       legAmount = round2(source.sessionBill - priorAmount);
+      legMin = source.minApplied;
       endMs = source.stoppedAt?.toMillis() ?? nowMs;
     } else {
       legSec = netElapsedSec(source.startTime.toMillis(), nowMs, source.pausedSec ?? 0);
-      const skipMin = (source.priorLegs ?? []).length > 0 || source.groupPrimary === false;
-      legAmount = legTimeCharge(legSec, source.rateSnapshot, skipMin).sessionBill;
+      const charge = legTimeCharge(legSec, source.rateSnapshot, skipMinimumFor(source));
+      legAmount = charge.sessionBill;
+      legMin = charge.minApplied;
       endMs = nowMs;
     }
     const leg = {
@@ -260,6 +265,7 @@ export async function closeTable({
       amount: legAmount,
       startMs: source.startTime.toMillis(),
       endMs,
+      ...(legMin ? { minApplied: true } : {}),
     };
 
     const extrasItems = [...target.extrasItems, ...source.extrasItems];
@@ -331,10 +337,8 @@ export async function stopSession({
       const prior = data.priorLegs ?? [];
       const priorAmount = priorLegsTotal(prior);
       const priorSec = prior.reduce((acc, l) => acc + l.durationSec, 0);
-      // The minimum only bites on the party's first game: skip it for tables
-      // added to a group and for any table with earlier legs.
-      const skipMin = prior.length > 0 || data.groupPrimary === false;
-      const finalLeg = legTimeCharge(elapsedSec, data.rateSnapshot, skipMin);
+      // The minimum only bites on the party's first game — see skipMinimumFor.
+      const finalLeg = legTimeCharge(elapsedSec, data.rateSnapshot, skipMinimumFor(data));
       // sessionBill is the time charge across every leg; bill adds extras once.
       const sessionBill = round2(priorAmount + finalLeg.sessionBill);
       tx.update(doc(db, 'sessions', id), {
@@ -472,6 +476,7 @@ export async function checkoutSession({
           amount: round2(d.sessionBill - priorLegsTotal(d.priorLegs ?? [])),
           startMs: d.startTime.toMillis(),
           ...(d.stoppedAt ? { endMs: d.stoppedAt.toMillis() } : {}),
+          ...(d.minApplied ? { minApplied: true } : {}),
         },
       ];
     });

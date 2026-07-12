@@ -40,6 +40,8 @@ export const sessionLegSchema = z.object({
   /** Wall-clock bounds of the leg (epoch ms); present for concurrent tables. */
   startMs: z.number().optional(),
   endMs: z.number().optional(),
+  /** True when this leg's charge was the 60% minimum, not pro-rated time. */
+  minApplied: z.boolean().optional(),
 });
 export type SessionLeg = z.infer<typeof sessionLegSchema>;
 

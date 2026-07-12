@@ -8,6 +8,7 @@ import {
   liveSessionCharge,
   priorLegsTotal,
   round2,
+  skipMinimumFor,
 } from '@/lib/billing';
 import { requireStation } from '@/lib/stations';
 import type { Session, StockItem } from '@/lib/schemas';
@@ -52,9 +53,7 @@ export function ActiveSessionPanel({
   const startMs = session.startTime.toMillis();
   // Subtract any time the session spent paused so the pause isn't billed.
   const elapsed = Math.max(0, useLiveTimer(startMs, true) - (session.pausedSec ?? 0));
-  const hasPrior = session.priorLegs.length > 0;
-  const skipMin = hasPrior || session.groupPrimary === false;
-  const finalLeg = legTimeCharge(elapsed, session.rateSnapshot, skipMin);
+  const finalLeg = legTimeCharge(elapsed, session.rateSnapshot, skipMinimumFor(session));
   const prior = priorLegsTotal(session.priorLegs);
   // Same charge function as the floor card and Stop & bill.
   const { bill: liveBill } = liveSessionCharge(session, Date.now());

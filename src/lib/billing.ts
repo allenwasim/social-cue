@@ -1,5 +1,5 @@
 import { requireStation } from './stations';
-import type { Pricing, Session, StationType } from './schemas';
+import type { ExtrasItem, Pricing, Session, StationType } from './schemas';
 
 /** Flat minimum charge as a fraction of the hourly rate. */
 export const MIN_CHARGE_FACTOR = 0.6;
@@ -102,6 +102,46 @@ export function netElapsedSec(startMs: number, nowMs: number, pausedSec = 0): nu
   return Math.max(0, Math.floor((nowMs - startMs) / 1000) - Math.max(0, Math.floor(pausedSec)));
 }
 
+/**
+ * Whether this table's own play must NOT take the 60% minimum. The minimum
+ * belongs to the party's first game, exactly once:
+ *  - tables ADDED to a party never take it;
+ *  - a table that MOVED here earlier (legs without wall-clock bounds) played
+ *    its first game on the previous table, where the minimum already ruled;
+ *  - a table that received a banked leg which itself carried the minimum
+ *    (a short first table closed early) must not charge it twice.
+ * A first table that merely received legs from closing ADDED tables keeps
+ * its own minimum — those legs were never minimum-charged.
+ */
+export function skipMinimumFor(session: Session): boolean {
+  if (session.groupPrimary === false) return true;
+  return session.priorLegs.some((l) => l.minApplied === true || l.startMs == null);
+}
+
+/**
+ * Collapses repeated snack rows for display: three Water rows become
+ * "Water × 3" with the summed amount. Stock items group by their catalogue
+ * id; ad-hoc charges group by name + unit amount so distinct prices stay
+ * distinct lines. Display-only — stored rows are untouched.
+ */
+export function consolidateExtras(
+  items: ExtrasItem[],
+): { name: string; qty: number; amount: number }[] {
+  const groups = new Map<string, { name: string; qty: number; amount: number }>();
+  for (const item of items) {
+    const unit = item.unitPrice ?? item.amount / (item.qty ?? 1);
+    const key = item.stockItemId ?? `adhoc:${item.name}:${unit}`;
+    const group = groups.get(key);
+    if (group) {
+      group.qty += item.qty ?? 1;
+      group.amount = round2(group.amount + item.amount);
+    } else {
+      groups.set(key, { name: item.name, qty: item.qty ?? 1, amount: item.amount });
+    }
+  }
+  return [...groups.values()];
+}
+
 export interface LiveCharge {
   /** What the guest owes on this table right now, extras included. */
   bill: number;
@@ -120,8 +160,7 @@ export function liveSessionCharge(session: Session, nowMs: number): LiveCharge {
     return { bill: session.bill, minApplied: session.minApplied };
   }
   const elapsed = netElapsedSec(session.startTime.toMillis(), nowMs, session.pausedSec ?? 0);
-  const skipMin = session.priorLegs.length > 0 || session.groupPrimary === false;
-  const leg = legTimeCharge(elapsed, session.rateSnapshot, skipMin);
+  const leg = legTimeCharge(elapsed, session.rateSnapshot, skipMinimumFor(session));
   return {
     bill: round2(priorLegsTotal(session.priorLegs) + leg.sessionBill + session.extras),
     minApplied: leg.minApplied,

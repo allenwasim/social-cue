@@ -1,5 +1,5 @@
 import { format } from 'date-fns';
-import { fmtCurrency, fmtDuration } from './billing';
+import { consolidateExtras, fmtCurrency, fmtDuration } from './billing';
 import { labelPayment, paymentSplit } from './payments';
 import type { PaymentMethod, Session, SessionLeg } from './schemas';
 import { requireStation } from './stations';
@@ -88,8 +88,10 @@ export function buildWhatsAppReceipt({
   }
   if (session.extras > 0) {
     lines.push(`Extras   ${fmtCurrency(session.extras)}`);
-    for (const item of session.extrasItems) {
-      lines.push(`  • ${item.name} — ${fmtCurrency(item.amount)}`);
+    for (const item of consolidateExtras(session.extrasItems)) {
+      lines.push(
+        `  • ${item.qty > 1 ? `${item.name} × ${item.qty}` : item.name} — ${fmtCurrency(item.amount)}`,
+      );
     }
   }
   if (session.minApplied) {

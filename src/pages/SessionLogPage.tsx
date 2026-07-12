@@ -4,7 +4,7 @@ import { Button, ConfirmDialog, DateRangeFilter, StampCard, StampPill } from '@/
 import { useAuthContext } from '@/auth/useAuthContext';
 import { useDateRangeRows } from '@/hooks/useDateRangeRows';
 import { downloadXlsx } from '@/lib/exportXlsx';
-import { fmtCurrency, fmtDuration } from '@/lib/billing';
+import { consolidateExtras, fmtCurrency, fmtDuration } from '@/lib/billing';
 import { requireStation } from '@/lib/stations';
 import { presetRange } from '@/lib/dateRange';
 import { labelPayment, paymentSplit } from '@/lib/payments';
@@ -322,12 +322,11 @@ function EntryBreakdown({ row }: { row: SessionLog }) {
       {row.extrasItems.length > 0 ? (
         <>
           <p className={styles.breakdownGroup}>Extras</p>
-          {row.extrasItems.map((item) => (
-            <div className={styles.breakdownRow} key={item.id}>
+          {consolidateExtras(row.extrasItems).map((item, i) => (
+            <div className={styles.breakdownRow} key={i}>
               <dt>
-                {item.stockItemId ? '🍫 ' : ''}
                 {item.name}
-                {item.qty && item.qty > 1 ? ` × ${item.qty}` : ''}
+                {item.qty > 1 ? ` × ${item.qty}` : ''}
               </dt>
               <dd>{fmtCurrency(item.amount)}</dd>
             </div>

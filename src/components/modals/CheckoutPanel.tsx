@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { format } from 'date-fns';
 import { Button, Input } from '@/components/ui';
-import { fmtCurrency, fmtDuration, priorLegsTotal, round2, sumExtras } from '@/lib/billing';
+import {
+  consolidateExtras,
+  fmtCurrency,
+  fmtDuration,
+  priorLegsTotal,
+  round2,
+  sumExtras,
+} from '@/lib/billing';
 import { labelPayment } from '@/lib/payments';
 import { requireStation } from '@/lib/stations';
 import type { PaymentMethod, Session, SessionLeg } from '@/lib/schemas';
@@ -50,6 +57,7 @@ export function CheckoutPanel({
   const sessionBill = round2(tables.reduce((acc, t) => acc + t.sessionBill, 0));
   const extrasItems = tables.flatMap((t) => t.extrasItems);
   const extras = sumExtras(extrasItems);
+  const extrasLines = consolidateExtras(extrasItems);
   const combinedBill = round2(sessionBill + extras);
   const minApplied = tables.some((t) => t.minApplied);
 
@@ -219,16 +227,16 @@ export function CheckoutPanel({
                 <span className={styles.chevron} data-open={extrasOpen} aria-hidden="true">
                   ▸
                 </span>{' '}
-                Extras ({extrasItems.length})
+                Extras ({extrasLines.length})
               </dt>
               <dd className={styles.numeric}>{fmtCurrency(extras)}</dd>
             </div>
             {extrasOpen
-              ? extrasItems.map((item) => (
-                  <div className={`${styles.row} ${styles.extraItem}`} key={item.id}>
+              ? extrasLines.map((item, i) => (
+                  <div className={`${styles.row} ${styles.extraItem}`} key={i}>
                     <dt>
                       {item.name}
-                      {item.qty && item.qty > 1 ? ` × ${item.qty}` : ''}
+                      {item.qty > 1 ? ` × ${item.qty}` : ''}
                     </dt>
                     <dd className={styles.numeric}>{fmtCurrency(item.amount)}</dd>
                   </div>

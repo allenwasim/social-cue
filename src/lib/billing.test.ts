@@ -1,6 +1,8 @@
 import {
   calcBill,
+  consolidateExtras,
   liveSessionCharge,
+  skipMinimumFor,
   fmtCurrency,
   fmtDuration,
   legCharge,
@@ -234,4 +236,80 @@ test('liveSessionCharge returns the frozen bill for a stopped table', () => {
   const stopped = makeSession({ status: 'stopped', bill: 250, minApplied: true });
   // even hours later, the frozen figure holds
   expect(liveSessionCharge(stopped, 10 * 3600 * 1000)).toEqual({ bill: 250, minApplied: true });
+});
+
+test('the first table keeps its minimum after an added table was closed onto it', () => {
+  // Pool (added, no minimum) was closed onto the primary board — its banked
+  // leg has wall-clock bounds and no minApplied. The board's own short game
+  // must still charge the minimum. This was the pay-later bug.
+  const primary = makeSession({
+    groupId: 'grp',
+    groupPrimary: true,
+    priorLegs: [
+      {
+        stationId: 'pool-1',
+        stationType: 'pool',
+        durationSec: 1800,
+        amount: 50,
+        startMs: 0,
+        endMs: 1800_000,
+      },
+    ],
+  });
+  expect(skipMinimumFor(primary)).toBe(false);
+  // 10 min own play at ₹100/hr → ₹60 minimum + ₹50 banked leg
+  expect(liveSessionCharge(primary, 10 * 60 * 1000)).toEqual({ bill: 110, minApplied: true });
+});
+
+test('the minimum is never charged twice when the short first table closed early', () => {
+  // The primary itself was closed (its leg carried the minimum); the
+  // receiving added table must not add a second minimum on its own play.
+  const receiving = makeSession({
+    groupId: 'grp',
+    groupPrimary: false,
+    priorLegs: [
+      {
+        stationId: 'board-2',
+        stationType: 'board',
+        durationSec: 600,
+        amount: 60,
+        startMs: 0,
+        endMs: 600_000,
+        minApplied: true,
+      },
+    ],
+  });
+  expect(skipMinimumFor(receiving)).toBe(true);
+});
+
+test('moved sessions still never take a second minimum', () => {
+  const movedHere = makeSession({
+    priorLegs: [{ stationId: 'pool-1', stationType: 'pool', durationSec: 7200, amount: 200 }],
+  });
+  // legs from moves carry no wall-clock bounds — first game was elsewhere
+  expect(skipMinimumFor(movedHere)).toBe(true);
+});
+
+test('consolidateExtras folds repeated snacks into one line', () => {
+  const water = (id: string) => ({
+    id,
+    name: 'Water',
+    amount: 20,
+    stockItemId: 'water',
+    qty: 1,
+    unitPrice: 20,
+  });
+  expect(
+    consolidateExtras([water('a'), water('b'), { id: 'c', name: 'Nachos', amount: 120 }]),
+  ).toEqual([
+    { name: 'Water', qty: 2, amount: 40 },
+    { name: 'Nachos', qty: 1, amount: 120 },
+  ]);
+  // ad-hoc charges with the same name but different prices stay separate
+  expect(
+    consolidateExtras([
+      { id: 'x', name: 'Tip', amount: 10 },
+      { id: 'y', name: 'Tip', amount: 20 },
+    ]),
+  ).toHaveLength(2);
 });
