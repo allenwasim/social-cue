@@ -11,9 +11,10 @@ import {
 } from '@/lib/billing';
 import { labelPayment } from '@/lib/payments';
 import { requireStation } from '@/lib/stations';
-import type { PaymentMethod, Session, SessionLeg } from '@/lib/schemas';
+import type { PaymentMethod, Session, SessionLeg, StockItem } from '@/lib/schemas';
 import { openWhatsAppReceipt, type ReceiptInput } from '@/lib/receipt';
 import { copyReceiptImageToClipboard } from '@/lib/receiptImage';
+import { SnackPicker } from './SnackPicker';
 import styles from './CheckoutPanel.module.css';
 
 const PAY_ICON: Record<PaymentMethod, string> = {
@@ -27,6 +28,9 @@ interface CheckoutPanelProps {
   session: Session;
   /** Other stopped tables of the same party — settled on this one bill. */
   linkedSessions?: Session[];
+  /** When provided, a last-minute snack can still be added to the bill. */
+  stockItems?: StockItem[];
+  onAddStock?: (item: StockItem) => Promise<void>;
   onResume: () => Promise<void>;
   onCheckout: (input: {
     payment?: PaymentMethod;
@@ -43,6 +47,8 @@ interface CheckoutPanelProps {
 export function CheckoutPanel({
   session,
   linkedSessions = [],
+  stockItems,
+  onAddStock,
   onResume,
   onCheckout,
   onCancel,
@@ -64,7 +70,10 @@ export function CheckoutPanel({
   const [payment, setPayment] = useState<PaymentMethod | null>(null);
   // Whole rupees, matching what every card and receipt displays — the paise
   // from pro-rating stay visible on the receipt's "actual total" line only.
-  const [finalBill, setFinalBill] = useState(String(Math.round(combinedBill)));
+  // The input follows the live bill (snacks can still be added here) until
+  // the staff types their own figure.
+  const [manualBill, setManualBill] = useState<string | null>(null);
+  const finalBill = manualBill ?? String(Math.round(combinedBill));
   const [cash, setCash] = useState('');
   const [remark, setRemark] = useState('');
   const [busy, setBusy] = useState<'resume' | 'checkout' | 'later' | null>(null);
@@ -254,6 +263,15 @@ export function CheckoutPanel({
         ) : null}
       </dl>
 
+      {stockItems && onAddStock ? (
+        <details className={styles.addSnacks}>
+          <summary className={styles.addSnacksSummary}>Add a snack to this bill</summary>
+          <div className={styles.addSnacksBody}>
+            <SnackPicker stockItems={stockItems} onPick={onAddStock} searchLabel="Snacks" />
+          </div>
+        </details>
+      ) : null}
+
       <fieldset className={styles.payment}>
         <legend>Payment</legend>
         {(['cash', 'card', 'online', 'mixed'] as const).map((p) => (
@@ -274,7 +292,7 @@ export function CheckoutPanel({
         label="Final amount (₹)"
         value={finalBill}
         inputMode="decimal"
-        onChange={(e) => setFinalBill(e.target.value)}
+        onChange={(e) => setManualBill(e.target.value)}
         error={billValid ? undefined : 'Enter a non-negative number'}
       />
 

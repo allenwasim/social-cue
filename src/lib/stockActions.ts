@@ -14,7 +14,14 @@ import {
 import { db } from './firebase';
 import { round2, sumExtras } from './billing';
 import { businessDate, businessMonth } from './businessDay';
-import type { ExtrasItem, PaymentMethod, Session, StockItem, StockMovement } from './schemas';
+import type {
+  ExtrasItem,
+  PaymentMethod,
+  Session,
+  SessionLog,
+  StockItem,
+  StockMovement,
+} from './schemas';
 
 function newId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
@@ -440,6 +447,58 @@ export async function sellStockStandalone({
 }
 
 /**
+ * Staff: add a snack to a pay-later bill after its tables were freed. The
+ * unit leaves the shelf now, the sale movement is written immediately
+ * (linked to the log entry), and the pending bill grows by the snack's
+ * price — settling later books the whole amount in one go.
+ */
+export async function addStockExtraToLog(log: SessionLog, item: StockItem): Promise<void> {
+  const logRef = doc(db, 'sessionLog', log.id);
+  const itemRef = doc(db, 'stockItems', item.id);
+  await runTransaction(db, async (tx) => {
+    const logSnap = await tx.get(logRef);
+    const data = logSnap.data() as Omit<SessionLog, 'id'> | undefined;
+    if (!data) throw new Error('That bill no longer exists');
+    if (!data.pending) {
+      throw new Error('This bill is already settled — snacks can no longer be added');
+    }
+    const itemSnap = await tx.get(itemRef);
+    const stock = itemSnap.data() as StockItem | undefined;
+    if (!stock) throw new Error('That snack no longer exists');
+    if (stock.quantity < 1) throw new Error(`${stock.name} is out of stock`);
+
+    const extra: ExtrasItem = {
+      id: newId(),
+      name: stock.name,
+      amount: round2(stock.price),
+      stockItemId: item.id,
+      qty: 1,
+      unitPrice: stock.price,
+    };
+    const extrasItems = [...data.extrasItems, extra];
+    tx.update(itemRef, { quantity: stock.quantity - 1, soldCount: increment(1) });
+    tx.update(logRef, {
+      extrasItems,
+      extras: sumExtras(extrasItems),
+      bill: round2(data.bill + extra.amount),
+    });
+    tx.set(doc(collection(db, 'stockMovements')), {
+      stockItemId: item.id,
+      name: stock.name,
+      type: 'sale' as const,
+      qty: 1,
+      unitPrice: stock.price,
+      amount: extra.amount,
+      source: 'session' as const,
+      sessionLogId: log.id,
+      businessDate: data.businessDate,
+      businessMonth: data.businessMonth,
+      createdAt: serverTimestamp(),
+    });
+  });
+}
+
+/**
  * Adds a snack to a live session as an extra, reserving it from stock right
  * away (strict counts) so two tables can't claim the last bottle. The sale
  * movement is written at checkout; {@link removeExtra} returns the reservation.
@@ -466,7 +525,13 @@ export async function addStockExtra(stationId: string, item: StockItem, qty = 1)
       unitPrice: stock.price,
     };
     const items = [...session.extrasItems, extra];
+    const extras = sumExtras(items);
     tx.update(itemRef, { quantity: stock.quantity - qty });
-    tx.update(sessionRef, { extrasItems: items, extras: sumExtras(items) });
+    tx.update(sessionRef, {
+      extrasItems: items,
+      extras,
+      // A stopped table's bill is frozen — keep it honest when snacks change.
+      ...(session.status === 'stopped' ? { bill: round2(session.sessionBill + extras) } : {}),
+    });
   });
 }

@@ -81,6 +81,10 @@ service cloud.firestore {
             && resource.data.pending == true
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['payment', 'cashAmount', 'onlineAmount', 'pending']))
+        || (isStaff()
+            && resource.data.pending == true
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['extrasItems', 'extras', 'bill']))
         || (isAdmin()
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['bill', 'remark', 'payment', 'cashAmount', 'onlineAmount',

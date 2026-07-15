@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Timestamp } from 'firebase/firestore';
 import { CheckoutPanel } from './CheckoutPanel';
-import type { Session } from '@/lib/schemas';
+import type { Session, StockItem } from '@/lib/schemas';
 
 function makeStopped(overrides: Partial<Session> & Pick<Session, 'stationId'>): Session {
   return {
@@ -78,7 +79,6 @@ test('a single table keeps the plain time row and its own bill', () => {
 });
 
 test('pay later frees the table without picking a payment method', async () => {
-  const userEvent = (await import('@testing-library/user-event')).default;
   const user = userEvent.setup();
   const onCheckout = vi.fn().mockResolvedValue(undefined);
   render(
@@ -93,4 +93,75 @@ test('pay later frees the table without picking a payment method', async () => {
   expect(onCheckout).toHaveBeenCalledWith({ payLater: true, finalBill: 200, remark: '' });
   // the paid path still demands a method
   expect(screen.getByRole('button', { name: /Confirm/ })).toBeDisabled();
+});
+
+const cola: StockItem = {
+  id: 'cola',
+  name: 'Cola',
+  price: 40,
+  quantity: 5,
+  order: 0,
+  soldCount: 9,
+  archived: false,
+  createdAt: Timestamp.fromMillis(0),
+};
+
+test('a snack can still be added at checkout and the bill follows', async () => {
+  const user = userEvent.setup();
+  const onAddStock = vi.fn().mockResolvedValue(undefined);
+  const base = makeStopped({ stationId: 'board-3' });
+  const { rerender } = render(
+    <CheckoutPanel
+      session={base}
+      stockItems={[cola]}
+      onAddStock={onAddStock}
+      onResume={noop}
+      onCheckout={noop}
+      onCancel={noopSync}
+    />,
+  );
+
+  await user.click(screen.getByText('Add a snack to this bill'));
+  await user.click(screen.getByRole('button', { name: /Cola/ }));
+  expect(onAddStock).toHaveBeenCalledWith(cola);
+
+  // the session doc updates via the live subscription — the bill input
+  // follows the new total because staff hasn't typed their own figure
+  const withSnack = makeStopped({
+    stationId: 'board-3',
+    extrasItems: [{ id: 'e1', name: 'Cola', amount: 40, stockItemId: 'cola', qty: 1 }],
+    extras: 40,
+    bill: 240,
+  });
+  rerender(
+    <CheckoutPanel
+      session={withSnack}
+      stockItems={[cola]}
+      onAddStock={onAddStock}
+      onResume={noop}
+      onCheckout={noop}
+      onCancel={noopSync}
+    />,
+  );
+  expect(screen.getByLabelText('Final amount (₹)')).toHaveValue('240');
+});
+
+test('a manually typed amount is never overwritten by later updates', async () => {
+  const user = userEvent.setup();
+  const base = makeStopped({ stationId: 'board-3' });
+  const { rerender } = render(
+    <CheckoutPanel session={base} onResume={noop} onCheckout={noop} onCancel={noopSync} />,
+  );
+  const input = screen.getByLabelText('Final amount (₹)');
+  await user.clear(input);
+  await user.type(input, '180');
+  rerender(
+    <CheckoutPanel
+      session={makeStopped({ stationId: 'board-3', extras: 40, bill: 240 })}
+      onResume={noop}
+      onCheckout={noop}
+      onCancel={noopSync}
+    />,
+  );
+  expect(input).toHaveValue('180');
 });

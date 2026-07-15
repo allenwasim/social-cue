@@ -11,8 +11,10 @@ import { labelPayment, paymentSplit } from '@/lib/payments';
 import { openWhatsAppReceipt } from '@/lib/receipt';
 import { copyReceiptImageToClipboard } from '@/lib/receiptImage';
 import { deleteSessionLogEntry, updateSessionLogBilling } from '@/lib/sessionActions';
+import { AddSnackToLogSheet } from '@/components/modals/AddSnackToLogSheet';
 import { EditBillingSheet } from '@/components/modals/EditBillingSheet';
 import { SettleSheet } from '@/components/modals/SettleSheet';
+import { useStockItems } from '@/hooks/useStockItems';
 import { sessionLogSchema, type SessionLog } from '@/lib/schemas';
 import styles from './SessionLogPage.module.css';
 
@@ -36,6 +38,10 @@ export function SessionLogPage() {
   const [deleting, setDeleting] = useState(false);
   const [pendingEdit, setPendingEdit] = useState<SessionLog | null>(null);
   const [settling, setSettling] = useState<SessionLog | null>(null);
+  const [snackLogId, setSnackLogId] = useState<string | null>(null);
+  const { items: stockItems } = useStockItems();
+  // The sheet reads the LIVE row so the owed amount updates as snacks land.
+  const snackLog = snackLogId ? (rows.find((r) => r.id === snackLogId) ?? null) : null;
 
   function exportAll() {
     const data = rows.map((r) => ({
@@ -112,6 +118,7 @@ export function SessionLogPage() {
                   onDelete={() => setPendingDelete(r)}
                   onEdit={() => setPendingEdit(r)}
                   onSettle={() => setSettling(r)}
+                  onAddSnack={() => setSnackLogId(r.id)}
                 />
               </li>
             ))}
@@ -139,6 +146,14 @@ export function SessionLogPage() {
 
       {settling ? <SettleSheet log={settling} onClose={() => setSettling(null)} /> : null}
 
+      {snackLog ? (
+        <AddSnackToLogSheet
+          log={snackLog}
+          stockItems={stockItems}
+          onClose={() => setSnackLogId(null)}
+        />
+      ) : null}
+
       {pendingEdit ? (
         <EditBillingSheet
           title={`Edit bill · ${pendingEdit.guestName}`}
@@ -159,9 +174,10 @@ interface EntryProps {
   onDelete: () => void;
   onEdit: () => void;
   onSettle: () => void;
+  onAddSnack: () => void;
 }
 
-function Entry({ row, isAdmin, onDelete, onEdit, onSettle }: EntryProps) {
+function Entry({ row, isAdmin, onDelete, onEdit, onSettle, onAddSnack }: EntryProps) {
   const station = requireStation(row.stationId);
   const moved = (row.legs?.length ?? 0) > 1;
   // Concurrent tables (legs carry wall-clock bounds) read as a set, not a path.
@@ -241,9 +257,14 @@ function Entry({ row, isAdmin, onDelete, onEdit, onSettle }: EntryProps) {
           )}
           <span className={styles.entryAmount}>{fmtCurrency(row.bill)}</span>
           {row.pending ? (
-            <Button size="sm" onClick={onSettle}>
-              Settle
-            </Button>
+            <>
+              <Button size="sm" variant="secondary" onClick={onAddSnack}>
+                Add snack
+              </Button>
+              <Button size="sm" onClick={onSettle}>
+                Settle
+              </Button>
+            </>
           ) : null}
           <Button
             size="sm"

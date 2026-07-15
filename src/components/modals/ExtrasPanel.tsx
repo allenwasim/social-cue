@@ -2,12 +2,8 @@ import { useMemo, useState } from 'react';
 import { Button, Input } from '@/components/ui';
 import { fmtCurrency, round2 } from '@/lib/billing';
 import type { ExtrasItem, StockItem } from '@/lib/schemas';
+import { SnackPicker } from './SnackPicker';
 import styles from './ExtrasPanel.module.css';
-
-/** Cap on snack search results so the list stays compact. */
-const MAX_RESULTS = 6;
-/** One-tap chips for the venue's best sellers — no typing for the usual order. */
-const QUICK_PICKS = 6;
 
 interface ExtrasPanelProps {
   items: ExtrasItem[];
@@ -69,7 +65,6 @@ export function ExtrasPanel({
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
 
   async function submit() {
     const parsedAmount = Number(amount);
@@ -88,7 +83,6 @@ export function ExtrasPanel({
     setAdding(item.id);
     try {
       await onAddStock(item);
-      setQuery(''); // reset the search so the list collapses after a pick
     } finally {
       setAdding(null);
     }
@@ -98,88 +92,11 @@ export function ExtrasPanel({
   const stockById = useMemo(() => new Map(sellable.map((s) => [s.id, s])), [sellable]);
   const grouped = useMemo(() => groupExtras(items, stockById), [items, stockById]);
 
-  // Best sellers first; ties fall back to the admin's shelf order, then name.
-  const quickPicks = useMemo(
-    () =>
-      [...sellable]
-        .filter((s) => s.quantity > 0)
-        .sort(
-          (a, b) => b.soldCount - a.soldCount || a.order - b.order || a.name.localeCompare(b.name),
-        )
-        .slice(0, QUICK_PICKS),
-    [sellable],
-  );
-
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return sellable.filter((s) => s.name.toLowerCase().includes(q)).slice(0, MAX_RESULTS);
-  }, [sellable, query]);
-
   return (
     <section className={styles.panel}>
       <h3 className={styles.heading}>Extras</h3>
 
-      {quickPicks.length > 0 ? (
-        <div className={styles.quick} role="group" aria-label="Quick add snacks">
-          {quickPicks.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className={styles.chip}
-              onClick={() => void addStock(s)}
-              disabled={Boolean(disabled) || adding === s.id}
-            >
-              {s.image ? <img src={s.image} alt="" className={styles.chipThumb} /> : null}
-              <span className={styles.chipName}>{s.name}</span>
-              <span className={styles.chipPrice}>{fmtCurrency(s.price)}</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      {sellable.length > 0 ? (
-        <div className={styles.stockSearch}>
-          <Input
-            label="More snacks"
-            placeholder="Search snacks…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {query.trim() && results.length === 0 ? (
-            <p className={styles.empty}>No snacks match “{query.trim()}”.</p>
-          ) : null}
-          {results.length > 0 ? (
-            <ul className={styles.results}>
-              {results.map((s) => (
-                <li key={s.id}>
-                  <button
-                    type="button"
-                    className={styles.result}
-                    onClick={() => void addStock(s)}
-                    disabled={Boolean(disabled) || s.quantity === 0 || adding === s.id}
-                  >
-                    <span className={styles.resultBody}>
-                      <span className={styles.resultName}>{s.name}</span>
-                      <span className={styles.resultMeta}>
-                        {fmtCurrency(s.price)} ·{' '}
-                        {s.quantity === 0 ? 'out of stock' : `${s.quantity} left`}
-                      </span>
-                    </span>
-                    {s.image ? (
-                      <img src={s.image} alt="" className={styles.resultThumb} />
-                    ) : (
-                      <span className={styles.resultThumbFallback} aria-hidden="true">
-                        🍫
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
+      <SnackPicker stockItems={stockItems} onPick={onAddStock} disabled={disabled} />
 
       {grouped.length === 0 ? (
         <p className={styles.empty}>No extras yet.</p>

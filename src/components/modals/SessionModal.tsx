@@ -204,6 +204,8 @@ function SessionModalBody({
         <CheckoutPanel
           session={session}
           linkedSessions={groupSessions.filter((s) => s.stationId !== station.id)}
+          stockItems={stockItems}
+          onAddStock={(item) => addStockExtra(station.id, item)}
           onResume={() => resumeSession(station.id, linkedStationIds)}
           onCheckout={async ({
             payment,

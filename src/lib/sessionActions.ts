@@ -287,7 +287,12 @@ export async function addExtra(stationId: string, item: Omit<ExtrasItem, 'id'>):
     if (!data) throw new Error('Session no longer exists');
     const items = [...data.extrasItems, { id, name: item.name.trim(), amount: item.amount }];
     const extras = sumExtras(items);
-    tx.update(ref, { extrasItems: items, extras });
+    tx.update(ref, {
+      extrasItems: items,
+      extras,
+      // A stopped table's bill is frozen — keep it honest when snacks change.
+      ...(data.status === 'stopped' ? { bill: round2(data.sessionBill + extras) } : {}),
+    });
   });
 }
 
@@ -304,7 +309,12 @@ export async function removeExtra(stationId: string, itemId: string): Promise<vo
     const stockSnap = stockRef ? await tx.get(stockRef) : null;
 
     const items = data.extrasItems.filter((i) => i.id !== itemId);
-    tx.update(sessionRef, { extrasItems: items, extras: sumExtras(items) });
+    const extras = sumExtras(items);
+    tx.update(sessionRef, {
+      extrasItems: items,
+      extras,
+      ...(data.status === 'stopped' ? { bill: round2(data.sessionBill + extras) } : {}),
+    });
     if (stockRef && stockSnap?.exists()) {
       const stock = stockSnap.data() as StockItem;
       tx.update(stockRef, { quantity: stock.quantity + (removed?.qty ?? 1) });
