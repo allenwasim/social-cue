@@ -154,6 +154,42 @@ export async function deleteStockMovement(movement: StockMovement): Promise<Upda
   return { ledgerUpdated };
 }
 
+/**
+ * Records a sale movement for a snack that a bill charged for but the stock
+ * ledger never captured. On-hand count is deliberately untouched: the unit
+ * left the shelf when it was added to the session — only the ledger entry
+ * (and its popularity tally) is missing.
+ */
+export async function backfillSnackSale(input: {
+  stockItemId: string;
+  name: string;
+  qty: number;
+  unitPrice?: number | undefined;
+  amount: number;
+  sessionLogId: string;
+  businessDate: string;
+  businessMonth: string;
+}): Promise<void> {
+  await addDoc(collection(db, 'stockMovements'), {
+    stockItemId: input.stockItemId,
+    name: input.name,
+    type: 'sale' as const,
+    qty: input.qty,
+    ...(input.unitPrice != null ? { unitPrice: input.unitPrice } : {}),
+    amount: round2(input.amount),
+    source: 'session' as const,
+    sessionLogId: input.sessionLogId,
+    businessDate: input.businessDate,
+    businessMonth: input.businessMonth,
+    createdAt: serverTimestamp(),
+  });
+  await updateDoc(doc(db, 'stockItems', input.stockItemId), {
+    soldCount: increment(input.qty),
+  }).catch(() => {
+    // The snack type may have been deleted since — the ledger row still stands.
+  });
+}
+
 export interface UpdateMovementResult {
   /** False when the money change couldn't reach the ledger (unlinked old row). */
   ledgerUpdated: boolean;

@@ -11,7 +11,7 @@ import {
 } from '@/components/ui';
 import { useAuthContext } from '@/auth/useAuthContext';
 import { useStockItems } from '@/hooks/useStockItems';
-import { useDateRangeRows } from '@/hooks/useDateRangeRows';
+import { usePagedRows } from '@/hooks/usePagedRows';
 import { fmtCurrency, round2 } from '@/lib/billing';
 import { labelPayment } from '@/lib/payments';
 import { presetRange } from '@/lib/dateRange';
@@ -419,16 +419,15 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
     [items],
   );
   const hasActiveInventory = items.some((item) => !item.archived);
-  const { rows, loading } = useDateRangeRows<StockMovement>({
-    collectionPath: 'stockMovements',
-    orderByField: 'createdAt',
-    orderByDir: 'desc',
-    parse: (id, data) => {
-      const parsed = stockMovementSchema.safeParse({ ...data, id });
-      return parsed.success ? parsed.data : undefined;
-    },
-    range,
-  });
+  const { rows, loading, loadingMore, hasMore, total, loadMore, loadAll, refresh } =
+    usePagedRows<StockMovement>({
+      collectionPath: 'stockMovements',
+      parse: (id, data) => {
+        const parsed = stockMovementSchema.safeParse({ ...data, id });
+        return parsed.success ? parsed.data : undefined;
+      },
+      range,
+    });
   const sales = useMemo(() => rows.filter((r) => r.type === 'sale'), [rows]);
   const grouped = useMemo(() => groupByDay(sales), [sales]);
   const totals = useMemo(() => {
@@ -473,6 +472,12 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
   return (
     <section className={styles.history}>
       <DateRangeFilter value={range} onChange={setRange} />
+
+      {total != null && total > rows.length ? (
+        <p className={styles.rangeNote}>
+          Showing the latest {rows.length} of {total} entries — figures below cover what is loaded.
+        </p>
+      ) : null}
 
       {sales.length > 0 || hasActiveInventory ? (
         <div className={styles.historySummary}>
@@ -587,8 +592,25 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
         onCancel={() => setPendingDelete(null)}
       />
 
+      {hasMore ? (
+        <div className={styles.loadMore}>
+          <Button variant="secondary" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? 'Loading…' : 'Load more'}
+          </Button>
+          <Button variant="ghost" onClick={loadAll} disabled={loadingMore}>
+            Load all
+          </Button>
+        </div>
+      ) : null}
+
       {editingMove ? (
-        <EditMovementSheet movement={editingMove} onClose={() => setEditingMove(null)} />
+        <EditMovementSheet
+          movement={editingMove}
+          onClose={() => {
+            setEditingMove(null);
+            refresh();
+          }}
+        />
       ) : null}
     </section>
   );

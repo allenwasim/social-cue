@@ -29,8 +29,22 @@ import { AddGuestForm } from './AddGuestForm';
 import { ActiveSessionPanel } from './ActiveSessionPanel';
 import { CheckoutPanel } from './CheckoutPanel';
 
+/**
+ * Mounted on the floor at all times, so it must not hold subscriptions while
+ * closed: the guest list alone grows forever and was being re-read on every
+ * floor view. The data hooks live in the inner component, which only mounts
+ * once a station is actually open.
+ */
 export function SessionModal() {
   const activeStationId = useUIStore((s) => s.activeStationId);
+  if (!activeStationId) return null;
+  const station = getStation(activeStationId);
+  if (!station) return null;
+  return <SessionModalData station={station} />;
+}
+
+function SessionModalData({ station }: { station: StationDef }) {
+  const activeStationId = station.id;
   const openStation = useUIStore((s) => s.openStation);
   const close = useUIStore((s) => s.closeStation);
   const { session } = useSessionDoc(activeStationId);
@@ -39,10 +53,6 @@ export function SessionModal() {
   const { mode } = useTableMode();
   const guestsHook = useGuests();
   const { items: stockItems } = useStockItems();
-
-  if (!activeStationId) return null;
-  const station = getStation(activeStationId);
-  if (!station) return null;
 
   // Stations the current session could move to or add, respecting the large
   // board's split/full mode. Occupied ones stay in the list (disabled) so

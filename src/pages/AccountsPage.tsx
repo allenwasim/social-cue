@@ -11,7 +11,7 @@ import {
   StampPill,
 } from '@/components/ui';
 import { useAuthContext } from '@/auth/useAuthContext';
-import { useDateRangeRows } from '@/hooks/useDateRangeRows';
+import { usePagedRows } from '@/hooks/usePagedRows';
 import { db } from '@/lib/firebase';
 import { businessDate, businessMonth } from '@/lib/businessDay';
 import { fmtCurrency, round2 } from '@/lib/billing';
@@ -28,6 +28,7 @@ import {
 } from '@/lib/schemas';
 import { updateAccountAmount } from '@/lib/sessionActions';
 import { EditAmountSheet } from '@/components/modals/EditAmountSheet';
+import { BooksCheckSheet } from '@/components/modals/BooksCheckSheet';
 import styles from './AccountsPage.module.css';
 
 type Filter = 'all' | 'income' | 'expense' | 'session' | 'stock';
@@ -64,32 +65,33 @@ export function AccountsPage() {
   const [pendingDelete, setPendingDelete] = useState<Account | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [pendingEdit, setPendingEdit] = useState<Account | null>(null);
+  const [checking, setChecking] = useState(false);
   const auth = useAuthContext();
   const isAdmin = auth.status.state === 'authed' && auth.status.user.role === 'admin';
 
-  const { rows, loading } = useDateRangeRows<Account>({
-    collectionPath: 'accounts',
-    orderByField: 'businessDate',
-    orderByDir: 'desc',
-    parse: (id, data) => {
-      const parsed = accountSchema.safeParse({ ...data, id });
-      return parsed.success ? parsed.data : undefined;
-    },
-    range,
-  });
+  const { rows, loading, loadingMore, hasMore, total, loadMore, loadAll, refresh } =
+    usePagedRows<Account>({
+      collectionPath: 'accounts',
+      parse: (id, data) => {
+        const parsed = accountSchema.safeParse({ ...data, id });
+        return parsed.success ? parsed.data : undefined;
+      },
+      range,
+    });
 
   // Snacks sold inside sessions live in stockMovements (the session's own
   // income row bundles them into the table bill), so surface them under the
-  // Stock filter for a complete stock-revenue picture.
-  const { rows: movements } = useDateRangeRows<StockMovement>({
+  // Stock filter for a complete stock-revenue picture. Only fetched while
+  // that filter is active — it is the one view that needs them.
+  const { rows: movements, refresh: refreshMovements } = usePagedRows<StockMovement>({
     collectionPath: 'stockMovements',
-    orderByField: 'createdAt',
-    orderByDir: 'desc',
     parse: (id, data) => {
       const parsed = stockMovementSchema.safeParse({ ...data, id });
       return parsed.success ? parsed.data : undefined;
     },
     range,
+    enabled: filter === 'stock',
+    fetchAll: true,
   });
 
   const sessionStockRows = useMemo<LedgerRow[]>(
@@ -176,9 +178,24 @@ export function AccountsPage() {
       <header className={styles.header}>
         <div>
           <h1 className={styles.heading}>Accounts</h1>
-          <p className={styles.lede}>{loading ? 'Loading…' : `${rows.length} entries in range.`}</p>
+          <p className={styles.lede}>
+            {loading
+              ? 'Loading…'
+              : total != null && total > rows.length
+                ? `Showing ${rows.length} of ${total} entries in range.`
+                : `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'} in range.`}
+          </p>
         </div>
         <div className={styles.headerActions}>
+          {isAdmin ? (
+            <Button
+              variant="secondary"
+              onClick={() => setChecking(true)}
+              title="Cross-check bills, the ledger and the stock ledger for this range"
+            >
+              Books check
+            </Button>
+          ) : null}
           <Button variant="secondary" onClick={exportAll} disabled={filtered.length === 0}>
             Export .xlsx
           </Button>
@@ -233,9 +250,42 @@ export function AccountsPage() {
         </section>
       ))}
 
+      {hasMore ? (
+        <div className={styles.loadMore}>
+          <p className={styles.loadMoreNote}>
+            Totals above cover the {rows.length} loaded {rows.length === 1 ? 'entry' : 'entries'}
+            {total != null ? ` of ${total}` : ''} — load the rest for the full range.
+          </p>
+          <div className={styles.loadMoreActions}>
+            <Button variant="secondary" onClick={loadMore} disabled={loadingMore}>
+              {loadingMore ? 'Loading…' : 'Load more'}
+            </Button>
+            <Button variant="ghost" onClick={loadAll} disabled={loadingMore}>
+              Load all
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       <BottomSheet open={adding} onClose={() => setAdding(false)} title="Add ledger entry">
-        <AddEntryForm onDone={() => setAdding(false)} />
+        <AddEntryForm
+          onDone={() => {
+            setAdding(false);
+            refresh();
+          }}
+        />
       </BottomSheet>
+
+      {checking ? (
+        <BooksCheckSheet
+          range={range}
+          onRepaired={() => {
+            refresh();
+            refreshMovements();
+          }}
+          onClose={() => setChecking(false)}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={pendingDelete != null}
@@ -270,12 +320,13 @@ export function AccountsPage() {
               ? 'The linked session-log bill will be updated to the same amount.'
               : undefined
           }
-          onSave={(amount) =>
-            updateAccountAmount(
+          onSave={async (amount) => {
+            await updateAccountAmount(
               { id: pendingEdit.id, sessionLogId: pendingEdit.sessionLogId },
               amount,
-            )
-          }
+            );
+            refresh();
+          }}
           onClose={() => setPendingEdit(null)}
         />
       ) : null}
@@ -288,6 +339,7 @@ export function AccountsPage() {
     try {
       await deleteDoc(doc(db, 'accounts', pendingDelete.id));
       setPendingDelete(null);
+      refresh();
     } finally {
       setDeleting(false);
     }
@@ -380,6 +432,8 @@ function groupByDate(rows: LedgerRow[]): DayGroup[] {
   }
   const groups: DayGroup[] = [];
   for (const [day, entries] of byDay) {
+    // The server orders by business date only, so settle ties here.
+    entries.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
     groups.push({ day, entries });
   }
   groups.sort((a, b) => (a.day < b.day ? 1 : -1));

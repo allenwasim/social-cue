@@ -677,6 +677,43 @@ export async function settleSessionLog(
   await batch.commit();
 }
 
+/**
+ * Writes the income row a settled bill should already have. Used by the books
+ * check to repair a log whose accounts row never landed (an interrupted
+ * checkout, or a write refused while the project was over quota). Refuses if
+ * the bill is still pending — those settle through {@link settleSessionLog} —
+ * and is safe to re-run: an existing row for the log short-circuits it.
+ */
+export async function backfillLedgerRow(log: SessionLog): Promise<boolean> {
+  if (log.pending) throw new Error('That bill is still pending — settle it instead');
+  if (!log.payment) throw new Error('That bill has no payment method recorded');
+
+  const existing = await getDocs(
+    query(collection(db, 'accounts'), where('sessionLogId', '==', log.id)),
+  );
+  if (!existing.empty) return false;
+
+  const splitFields =
+    log.payment === 'mixed' && log.cashAmount != null && log.onlineAmount != null
+      ? { cashAmount: round2(log.cashAmount), onlineAmount: round2(log.onlineAmount) }
+      : {};
+
+  await setDoc(doc(collection(db, 'accounts')), {
+    type: 'income' as const,
+    source: 'session' as const,
+    category: (log.legs?.length ?? 0) > 1 ? 'multiple' : log.stationType,
+    amount: log.bill,
+    payment: log.payment,
+    ...splitFields,
+    remark: log.remark,
+    sessionLogId: log.id,
+    businessDate: log.businessDate,
+    businessMonth: log.businessMonth,
+    createdAt: serverTimestamp(),
+  });
+  return true;
+}
+
 export interface SessionLogBillingPatch {
   bill: number;
   payment: PaymentMethod;

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import { Button, ConfirmDialog, DateRangeFilter, StampCard, StampPill } from '@/components/ui';
 import { useAuthContext } from '@/auth/useAuthContext';
-import { useDateRangeRows } from '@/hooks/useDateRangeRows';
+import { usePagedRows } from '@/hooks/usePagedRows';
 import { downloadXlsx } from '@/lib/exportXlsx';
 import { consolidateExtras, fmtCurrency, fmtDuration } from '@/lib/billing';
 import { requireStation } from '@/lib/stations';
@@ -22,16 +22,15 @@ export function SessionLogPage() {
   const [range, setRange] = useState(() => presetRange('7d'));
   const auth = useAuthContext();
   const isAdmin = auth.status.state === 'authed' && auth.status.user.role === 'admin';
-  const { rows, loading } = useDateRangeRows<SessionLog>({
-    collectionPath: 'sessionLog',
-    orderByField: 'startTime',
-    orderByDir: 'desc',
-    parse: (id, data) => {
-      const parsed = sessionLogSchema.safeParse({ ...data, id });
-      return parsed.success ? parsed.data : undefined;
-    },
-    range,
-  });
+  const { rows, loading, loadingMore, hasMore, total, loadMore, loadAll, refresh } =
+    usePagedRows<SessionLog>({
+      collectionPath: 'sessionLog',
+      parse: (id, data) => {
+        const parsed = sessionLogSchema.safeParse({ ...data, id });
+        return parsed.success ? parsed.data : undefined;
+      },
+      range,
+    });
 
   const grouped = useMemo(() => groupByDay(rows), [rows]);
   const [pendingDelete, setPendingDelete] = useState<SessionLog | null>(null);
@@ -76,6 +75,7 @@ export function SessionLogPage() {
     try {
       await deleteSessionLogEntry(pendingDelete.id);
       setPendingDelete(null);
+      refresh();
     } finally {
       setDeleting(false);
     }
@@ -89,7 +89,9 @@ export function SessionLogPage() {
           <p className={styles.lede}>
             {loading
               ? 'Loading…'
-              : `${rows.length} session${rows.length === 1 ? '' : 's'} in range.`}
+              : total != null && total > rows.length
+                ? `Showing ${rows.length} of ${total} sessions in range.`
+                : `${rows.length} session${rows.length === 1 ? '' : 's'} in range.`}
           </p>
         </div>
         <Button variant="secondary" onClick={exportAll} disabled={rows.length === 0}>
@@ -126,6 +128,17 @@ export function SessionLogPage() {
         </div>
       ))}
 
+      {hasMore ? (
+        <div className={styles.loadMore}>
+          <Button variant="secondary" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? 'Loading…' : 'Load more'}
+          </Button>
+          <Button variant="ghost" onClick={loadAll} disabled={loadingMore}>
+            Load all
+          </Button>
+        </div>
+      ) : null}
+
       <ConfirmDialog
         open={pendingDelete != null}
         title="Delete this session log?"
@@ -144,13 +157,24 @@ export function SessionLogPage() {
         onCancel={() => setPendingDelete(null)}
       />
 
-      {settling ? <SettleSheet log={settling} onClose={() => setSettling(null)} /> : null}
+      {settling ? (
+        <SettleSheet
+          log={settling}
+          onClose={() => {
+            setSettling(null);
+            refresh();
+          }}
+        />
+      ) : null}
 
       {snackLog ? (
         <AddSnackToLogSheet
           log={snackLog}
           stockItems={stockItems}
-          onClose={() => setSnackLogId(null)}
+          onClose={() => {
+            setSnackLogId(null);
+            refresh();
+          }}
         />
       ) : null}
 
@@ -160,7 +184,10 @@ export function SessionLogPage() {
           currentAmount={pendingEdit.bill}
           currentPayment={pendingEdit.payment ?? 'cash'}
           currentCash={pendingEdit.cashAmount}
-          onSave={(patch) => updateSessionLogBilling(pendingEdit.id, patch)}
+          onSave={async (patch) => {
+            await updateSessionLogBilling(pendingEdit.id, patch);
+            refresh();
+          }}
           onClose={() => setPendingEdit(null)}
         />
       ) : null}

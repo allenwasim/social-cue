@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { DateRangeFilter, StampCard } from '@/components/ui';
-import { useDateRangeRows } from '@/hooks/useDateRangeRows';
+import { usePagedRows } from '@/hooks/usePagedRows';
 import { summarize, summarizeStock } from '@/lib/analytics';
 import { fmtCurrency, fmtDuration } from '@/lib/billing';
 import { presetRange } from '@/lib/dateRange';
@@ -15,10 +15,9 @@ import styles from './AnalyticsPage.module.css';
 
 export function AnalyticsPage() {
   const [range, setRange] = useState(() => presetRange('30d'));
-  const { rows, loading } = useDateRangeRows<SessionLog>({
+  const { rows, loading } = usePagedRows<SessionLog>({
     collectionPath: 'sessionLog',
-    orderByField: 'startTime',
-    orderByDir: 'desc',
+    fetchAll: true,
     parse: (id, data) => {
       const parsed = sessionLogSchema.safeParse({ ...data, id });
       return parsed.success ? parsed.data : undefined;
@@ -27,10 +26,9 @@ export function AnalyticsPage() {
   });
   const summary = useMemo(() => summarize(rows), [rows]);
 
-  const { rows: movements } = useDateRangeRows<StockMovement>({
+  const { rows: movements } = usePagedRows<StockMovement>({
     collectionPath: 'stockMovements',
-    orderByField: 'createdAt',
-    orderByDir: 'desc',
+    fetchAll: true,
     parse: (id, data) => {
       const parsed = stockMovementSchema.safeParse({ ...data, id });
       return parsed.success ? parsed.data : undefined;

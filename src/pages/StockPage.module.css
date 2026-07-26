@@ -446,3 +446,15 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+
+.loadMore {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-5) 0;
+}
+
+.rangeNote {
+  color: var(--color-ink-soft);
+  font-size: var(--fs-sm);
+}
