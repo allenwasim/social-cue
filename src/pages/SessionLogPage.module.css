@@ -252,3 +252,9 @@
   gap: var(--space-3);
   padding: var(--space-5) 0;
 }
+
+.headerActions {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}

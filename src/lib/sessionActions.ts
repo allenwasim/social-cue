@@ -677,6 +677,95 @@ export async function settleSessionLog(
   await batch.commit();
 }
 
+export interface ManualSessionInput {
+  stationId: string;
+  /** Links to a real guest when one was picked; free-text names get 'manual'. */
+  guestId?: string | undefined;
+  guestName: string;
+  guestPhone?: string | undefined;
+  startTime: Date;
+  endTime: Date;
+  /** What the guest actually paid — entered, not computed. */
+  amount: number;
+  rate: number;
+  payment?: PaymentMethod | undefined;
+  payLater?: boolean;
+  remark?: string;
+}
+
+/**
+ * Logs a session that was never rung up through the floor — a table staff
+ * forgot to start, or one played while the app was unavailable. Writes the
+ * same shapes checkout would (bill + matching income row, or a pending bill
+ * when paid later) in one batch, and books it on the business day its end
+ * time falls in, so the ledger and the log agree.
+ */
+export async function addManualSessionLog({
+  stationId,
+  guestId,
+  guestName,
+  guestPhone,
+  startTime,
+  endTime,
+  amount,
+  rate,
+  payment,
+  payLater = false,
+  remark = '',
+}: ManualSessionInput): Promise<string> {
+  const station = getStation(stationId);
+  if (!station) throw new Error(`Unknown station: ${stationId}`);
+  if (!guestName.trim()) throw new Error('Enter the guest name');
+  if (!Number.isFinite(amount) || amount < 0) throw new Error('Enter a valid amount');
+  if (endTime.getTime() <= startTime.getTime()) throw new Error('End time must be after the start');
+  if (!payLater && !payment) throw new Error('Pick a payment method or mark it pay later');
+
+  const durationSec = Math.round((endTime.getTime() - startTime.getTime()) / 1000);
+  const businessDay = businessDate(endTime);
+  const businessMo = businessMonth(endTime);
+  const logRef = doc(collection(db, 'sessionLog'));
+
+  const batch = writeBatch(db);
+  batch.set(logRef, {
+    stationId,
+    stationType: station.type,
+    guestId: guestId ?? 'manual',
+    guestName: guestName.trim(),
+    ...(guestPhone ? { guestPhone } : {}),
+    startTime: Timestamp.fromDate(startTime),
+    endTime: Timestamp.fromDate(endTime),
+    durationSec,
+    rateSnapshot: rate,
+    sessionBill: round2(amount),
+    extras: 0,
+    extrasItems: [],
+    bill: round2(amount),
+    minApplied: false,
+    ...(payLater ? { pending: true } : { payment }),
+    remark,
+    businessDate: businessDay,
+    businessMonth: businessMo,
+  });
+
+  if (!payLater) {
+    batch.set(doc(collection(db, 'accounts')), {
+      type: 'income' as const,
+      source: 'session' as const,
+      category: station.type,
+      amount: round2(amount),
+      payment,
+      remark,
+      sessionLogId: logRef.id,
+      businessDate: businessDay,
+      businessMonth: businessMo,
+      createdAt: serverTimestamp(),
+    });
+  }
+
+  await batch.commit();
+  return logRef.id;
+}
+
 /**
  * Writes the income row a settled bill should already have. Used by the books
  * check to repair a log whose accounts row never landed (an interrupted

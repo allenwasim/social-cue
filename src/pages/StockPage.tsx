@@ -427,6 +427,8 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
         return parsed.success ? parsed.data : undefined;
       },
       range,
+      // Revenue / profit / units below are range figures — load the range.
+      fetchAll: true,
     });
   const sales = useMemo(() => rows.filter((r) => r.type === 'sale'), [rows]);
   const grouped = useMemo(() => groupByDay(sales), [sales]);

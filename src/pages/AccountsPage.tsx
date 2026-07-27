@@ -77,6 +77,8 @@ export function AccountsPage() {
         return parsed.success ? parsed.data : undefined;
       },
       range,
+      // Totals below are range figures — load the range, not one page.
+      fetchAll: true,
     });
 
   // Snacks sold inside sessions live in stockMovements (the session's own

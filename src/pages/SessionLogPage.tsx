@@ -11,6 +11,7 @@ import { labelPayment, paymentSplit } from '@/lib/payments';
 import { openWhatsAppReceipt } from '@/lib/receipt';
 import { copyReceiptImageToClipboard } from '@/lib/receiptImage';
 import { deleteSessionLogEntry, updateSessionLogBilling } from '@/lib/sessionActions';
+import { AddPastSessionSheet } from '@/components/modals/AddPastSessionSheet';
 import { AddSnackToLogSheet } from '@/components/modals/AddSnackToLogSheet';
 import { EditBillingSheet } from '@/components/modals/EditBillingSheet';
 import { SettleSheet } from '@/components/modals/SettleSheet';
@@ -30,6 +31,9 @@ export function SessionLogPage() {
         return parsed.success ? parsed.data : undefined;
       },
       range,
+      // Day totals must cover whole days, so pull the range (capped) rather
+      // than a page that could cut a day in half.
+      fetchAll: true,
     });
 
   const grouped = useMemo(() => groupByDay(rows), [rows]);
@@ -38,6 +42,7 @@ export function SessionLogPage() {
   const [pendingEdit, setPendingEdit] = useState<SessionLog | null>(null);
   const [settling, setSettling] = useState<SessionLog | null>(null);
   const [snackLogId, setSnackLogId] = useState<string | null>(null);
+  const [addingPast, setAddingPast] = useState(false);
   const { items: stockItems } = useStockItems();
   // The sheet reads the LIVE row so the owed amount updates as snacks land.
   const snackLog = snackLogId ? (rows.find((r) => r.id === snackLogId) ?? null) : null;
@@ -94,9 +99,14 @@ export function SessionLogPage() {
                 : `${rows.length} session${rows.length === 1 ? '' : 's'} in range.`}
           </p>
         </div>
-        <Button variant="secondary" onClick={exportAll} disabled={rows.length === 0}>
-          Export .xlsx
-        </Button>
+        <div className={styles.headerActions}>
+          <Button variant="secondary" onClick={() => setAddingPast(true)}>
+            Add past session
+          </Button>
+          <Button variant="secondary" onClick={exportAll} disabled={rows.length === 0}>
+            Export .xlsx
+          </Button>
+        </div>
       </header>
 
       <DateRangeFilter value={range} onChange={setRange} />
@@ -156,6 +166,10 @@ export function SessionLogPage() {
         onConfirm={() => void confirmDelete()}
         onCancel={() => setPendingDelete(null)}
       />
+
+      {addingPast ? (
+        <AddPastSessionSheet onAdded={refresh} onClose={() => setAddingPast(false)} />
+      ) : null}
 
       {settling ? (
         <SettleSheet
