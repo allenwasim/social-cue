@@ -38,6 +38,8 @@ export interface UsePagedRowsResult<T> {
   hasMore: boolean;
   /** Exact number of documents in range (one aggregation read), null while counting. */
   total: number | null;
+  /** Documents the schema rejected — surfaced so bad data isn't invisible. */
+  skipped: number;
   error: string | null;
   loadMore: () => void;
   loadAll: () => void;
@@ -75,6 +77,7 @@ export function usePagedRows<T>({
   const [hasMore, setHasMore] = useState(false);
   const [total, setTotal] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
 
   const parseRef = useRef(parse);
@@ -84,8 +87,17 @@ export function usePagedRows<T>({
   // query can't append their rows to the new list.
   const generationRef = useRef(0);
 
+  /**
+   * One page. `size` is how many documents the server returned; `rows` only
+   * those that parsed. Paging must key off `size` — judging "is there another
+   * page?" by the parsed count stops early the moment one document fails
+   * validation, which is how a 30-day range came back holding a week.
+   */
   const fetchPage = useCallback(
-    async (after: QueryDocumentSnapshot | null, generation: number): Promise<T[]> => {
+    async (
+      after: QueryDocumentSnapshot | null,
+      generation: number,
+    ): Promise<{ rows: T[]; size: number }> => {
       const constraints = [
         where(dateField, '>=', from),
         where(dateField, '<=', to),
@@ -94,16 +106,26 @@ export function usePagedRows<T>({
         limit(pageSize),
       ];
       const snap = await getDocs(query(collection(db, collectionPath), ...constraints));
-      if (generation !== generationRef.current) return [];
+      if (generation !== generationRef.current) return { rows: [], size: 0 };
 
       const next: T[] = [];
+      let dropped = 0;
       snap.forEach((d) => {
         const parsed = parseRef.current(d.id, d.data());
         if (parsed) next.push(parsed);
+        else dropped += 1;
       });
+      if (dropped > 0) {
+        // Never lose a row in silence — a malformed document is data the
+        // operator needs to know about, not something to hide.
+        console.warn(
+          `[${collectionPath}] ${dropped} document(s) failed validation and were skipped`,
+        );
+        setSkipped((prev) => prev + dropped);
+      }
       cursorRef.current = snap.docs[snap.docs.length - 1] ?? cursorRef.current;
       setHasMore(snap.size === pageSize);
-      return next;
+      return { rows: next, size: snap.size };
     },
     [collectionPath, dateField, from, to, pageSize],
   );
@@ -123,19 +145,21 @@ export function usePagedRows<T>({
     setLoading(true);
     setError(null);
     setTotal(null);
+    setSkipped(0);
 
     void (async () => {
       try {
         const first = await fetchPage(null, generation);
         if (generation !== generationRef.current) return;
-        setRows(first);
+        setRows(first.rows);
         // Views that aggregate the range need every row, not just page one.
-        if (fetchAll && first.length === pageSize) {
-          let batch = first;
-          for (let page = 1; page < MAX_AUTO_PAGES && batch.length === pageSize; page += 1) {
-            batch = await fetchPage(cursorRef.current, generation);
+        if (fetchAll && first.size === pageSize) {
+          let size = first.size;
+          for (let page = 1; page < MAX_AUTO_PAGES && size === pageSize; page += 1) {
+            const batch = await fetchPage(cursorRef.current, generation);
             if (generation !== generationRef.current) return;
-            setRows((prev) => [...prev, ...batch]);
+            size = batch.size;
+            setRows((prev) => [...prev, ...batch.rows]);
           }
         }
       } catch (err) {
@@ -169,7 +193,7 @@ export function usePagedRows<T>({
       try {
         const more = await fetchPage(cursorRef.current, generation);
         if (generation !== generationRef.current) return;
-        setRows((prev) => [...prev, ...more]);
+        setRows((prev) => [...prev, ...more.rows]);
       } catch (err) {
         if (generation === generationRef.current) {
           setError(err instanceof Error ? err.message : 'Could not load more entries.');
@@ -189,8 +213,8 @@ export function usePagedRows<T>({
         for (let page = 0; page < MAX_AUTO_PAGES; page += 1) {
           const more = await fetchPage(cursorRef.current, generation);
           if (generation !== generationRef.current) return;
-          setRows((prev) => [...prev, ...more]);
-          if (more.length < pageSize) break;
+          setRows((prev) => [...prev, ...more.rows]);
+          if (more.size < pageSize) break;
         }
       } catch (err) {
         if (generation === generationRef.current) {
@@ -204,5 +228,16 @@ export function usePagedRows<T>({
 
   const refresh = useCallback(() => setReloadKey((k) => k + 1), []);
 
-  return { rows, loading, loadingMore, hasMore, total, error, loadMore, loadAll, refresh };
+  return {
+    rows,
+    loading,
+    loadingMore,
+    hasMore,
+    total,
+    skipped,
+    error,
+    loadMore,
+    loadAll,
+    refresh,
+  };
 }

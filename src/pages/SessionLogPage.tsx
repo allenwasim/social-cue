@@ -23,7 +23,7 @@ export function SessionLogPage() {
   const [range, setRange] = useState(() => presetRange('7d'));
   const auth = useAuthContext();
   const isAdmin = auth.status.state === 'authed' && auth.status.user.role === 'admin';
-  const { rows, loading, loadingMore, hasMore, total, loadMore, loadAll, refresh } =
+  const { rows, loading, loadingMore, hasMore, total, skipped, loadMore, loadAll, refresh } =
     usePagedRows<SessionLog>({
       collectionPath: 'sessionLog',
       parse: (id, data) => {
@@ -110,6 +110,13 @@ export function SessionLogPage() {
       </header>
 
       <DateRangeFilter value={range} onChange={setRange} />
+
+      {skipped > 0 ? (
+        <p className={styles.warning} role="alert">
+          {skipped} logged session{skipped === 1 ? '' : 's'} could not be read (malformed record)
+          and {skipped === 1 ? 'is' : 'are'} missing from this list and its totals.
+        </p>
+      ) : null}
 
       {grouped.length === 0 && !loading ? (
         <p className={styles.empty}>No sessions logged in this range.</p>

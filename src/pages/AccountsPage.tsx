@@ -69,7 +69,7 @@ export function AccountsPage() {
   const auth = useAuthContext();
   const isAdmin = auth.status.state === 'authed' && auth.status.user.role === 'admin';
 
-  const { rows, loading, loadingMore, hasMore, total, loadMore, loadAll, refresh } =
+  const { rows, loading, loadingMore, hasMore, total, skipped, loadMore, loadAll, refresh } =
     usePagedRows<Account>({
       collectionPath: 'accounts',
       parse: (id, data) => {
@@ -206,6 +206,14 @@ export function AccountsPage() {
       </header>
 
       <DateRangeFilter value={range} onChange={setRange} />
+
+      {skipped > 0 ? (
+        <p className={styles.warning} role="alert">
+          {skipped} ledger {skipped === 1 ? 'entry is' : 'entries are'} malformed and could not be
+          shown, so the totals below exclude {skipped === 1 ? 'it' : 'them'}. Run Books check to see
+          what needs fixing.
+        </p>
+      ) : null}
 
       <section className={styles.stats}>
         <Stat label="Income" amount={totals.income} accent="green" />

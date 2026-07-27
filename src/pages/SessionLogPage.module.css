@@ -258,3 +258,12 @@
   gap: var(--space-3);
   flex-wrap: wrap;
 }
+
+.warning {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-stamp-red) 10%, var(--color-paper));
+  border: 1px solid color-mix(in srgb, var(--color-stamp-red) 30%, transparent);
+  color: var(--color-stamp-red);
+  font-size: var(--fs-sm);
+}
