@@ -126,7 +126,9 @@ export const accountSchema = z.object({
   type: accountTypeSchema,
   source: accountSourceSchema,
   category: z.string().min(1),
-  amount: z.number().positive(),
+  // Zero is legitimate — a comped session still books an entry, and rejecting
+  // it here made those rows invisible everywhere instead of merely worthless.
+  amount: z.number().nonnegative(),
   payment: paymentMethodSchema.optional(),
   /** Cash / online split, present only when `payment === 'mixed'`. */
   cashAmount: z.number().nonnegative().optional(),

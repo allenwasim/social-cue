@@ -776,6 +776,8 @@ export async function addManualSessionLog({
 export async function backfillLedgerRow(log: SessionLog): Promise<boolean> {
   if (log.pending) throw new Error('That bill is still pending — settle it instead');
   if (!log.payment) throw new Error('That bill has no payment method recorded');
+  // Nothing to book for a comped session; writing ₹0 income is just noise.
+  if (log.bill <= 0) return false;
 
   const existing = await getDocs(
     query(collection(db, 'accounts'), where('sessionLogId', '==', log.id)),

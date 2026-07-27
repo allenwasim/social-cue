@@ -233,6 +233,26 @@ export function BooksCheckSheet({ range, onRepaired, onClose }: BooksCheckSheetP
               </section>
             ) : null}
 
+            {report.zeroBills.length > 0 ? (
+              <section className={styles.card}>
+                <div className={styles.cardHead}>
+                  <StampPill tone="info">No charge</StampPill>
+                </div>
+                <p className={styles.explain}>
+                  {report.zeroBills.length} bill{report.zeroBills.length === 1 ? '' : 's'} came to
+                  ₹0 — comped or closed without a charge — so there is no income to book. Nothing is
+                  missing from accounts.
+                </p>
+                <ul className={styles.list}>
+                  {report.zeroBills.slice(0, 8).map((l) => (
+                    <li key={l.id}>
+                      {l.guestName} · {l.businessDate}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
             {report.orphanLedger.length > 0 ? (
               <section className={styles.card}>
                 <div className={styles.cardHead}>

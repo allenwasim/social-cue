@@ -15,9 +15,11 @@ export interface BooksReport {
   /** Pay-later bills still owed — real money, deliberately not yet income. */
   pending: SessionLog[];
   pendingTotal: number;
-  /** Settled bills with no income row in accounts — the ledger is short. */
+  /** Settled bills carrying money that never reached accounts. */
   missingLedger: SessionLog[];
   missingLedgerTotal: number;
+  /** Free/comped bills with no income row — nothing to book, just noted. */
+  zeroBills: SessionLog[];
   /** Income rows whose session log is gone — the ledger is over-counting. */
   orphanLedger: Account[];
   /** Snacks billed to a session but absent from the stock ledger. */
@@ -74,7 +76,11 @@ export function reconcileBooks({
   const logIds = new Set(logs.map((l) => l.id));
 
   const pending = logs.filter((l) => l.pending === true);
-  const missingLedger = logs.filter((l) => !l.pending && !ledgerByLog.has(l.id));
+  const unbooked = logs.filter((l) => !l.pending && !ledgerByLog.has(l.id));
+  // A ₹0 bill has no income to book — reporting it as "the ledger is short"
+  // would be false, and writing a zero income row achieves nothing.
+  const missingLedger = unbooked.filter((l) => l.bill > 0);
+  const zeroBills = unbooked.filter((l) => l.bill <= 0);
 
   // An income row pointing at a log that no longer exists — only meaningful
   // when the log itself would have been inside the checked range.
@@ -113,6 +119,7 @@ export function reconcileBooks({
     pendingTotal: round2(pending.reduce((acc, l) => acc + l.bill, 0)),
     missingLedger,
     missingLedgerTotal: round2(missingLedger.reduce((acc, l) => acc + l.bill, 0)),
+    zeroBills,
     orphanLedger,
     missingSnackSales,
     checkedLogs: logs.length,

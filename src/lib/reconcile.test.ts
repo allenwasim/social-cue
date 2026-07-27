@@ -1,6 +1,12 @@
 import { Timestamp } from 'firebase/firestore';
 import { reconcileBooks } from './reconcile';
-import type { Account, ExtrasItem, SessionLog, StockMovement } from './schemas';
+import {
+  accountSchema,
+  type Account,
+  type ExtrasItem,
+  type SessionLog,
+  type StockMovement,
+} from './schemas';
 
 function makeLog(overrides: Partial<SessionLog> & Pick<SessionLog, 'id'>): SessionLog {
   return {
@@ -90,6 +96,18 @@ test('a settled bill with no income row is flagged with its amount', () => {
   expect(report.missingLedgerTotal).toBe(180);
 });
 
+test('a comped ₹0 bill is never reported as money missing from the ledger', () => {
+  const report = reconcileBooks({
+    logs: [makeLog({ id: 'l1', bill: 0, sessionBill: 0 }), makeLog({ id: 'l2', bill: 150 })],
+    accounts: [],
+    movements: [],
+  });
+  // only the bill that actually carries money is worth booking
+  expect(report.missingLedger.map((l) => l.id)).toEqual(['l2']);
+  expect(report.missingLedgerTotal).toBe(150);
+  expect(report.zeroBills.map((l) => l.id)).toEqual(['l1']);
+});
+
 test('an income row whose bill is gone is flagged as an orphan', () => {
   const report = reconcileBooks({
     logs: [],
@@ -133,4 +151,21 @@ test('ad-hoc extras without a stock item are never treated as stock sales', () =
     movements: [],
   });
   expect(report.missingSnackSales).toHaveLength(0);
+});
+
+test('a ₹0 income row parses instead of vanishing from the ledger', () => {
+  // Comped sessions write a zero income row; rejecting it on read made those
+  // rows invisible AND made the books check call them missing.
+  const parsed = accountSchema.safeParse({
+    id: 'a0',
+    type: 'income',
+    source: 'session',
+    category: 'board',
+    amount: 0,
+    remark: '',
+    businessDate: '2026-07-24',
+    businessMonth: '2026-07',
+    createdAt: Timestamp.fromMillis(0),
+  });
+  expect(parsed.success).toBe(true);
 });
