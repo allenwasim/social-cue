@@ -31,7 +31,7 @@ function targets(occupiedIds: string[] = []): MoveTarget[] {
     .map((station) => ({ station, occupied: occupiedIds.includes(station.id) }));
 }
 
-function renderPanel(moveTargets: MoveTarget[], onAddTable = noop) {
+function renderPanel(moveTargets: MoveTarget[], onAddTable = noop, onStop = noop) {
   return render(
     <ActiveSessionPanel
       session={session}
@@ -41,7 +41,7 @@ function renderPanel(moveTargets: MoveTarget[], onAddTable = noop) {
       onAddExtra={noop}
       onAddStock={noop}
       onRemoveExtra={noop}
-      onStop={noop}
+      onStop={onStop}
       onCloseTable={noop}
       onMove={noop}
       onAddTable={onAddTable}
@@ -108,4 +108,39 @@ test('a single table only offers the plain stop', () => {
   renderPanel(targets());
   expect(screen.getByRole('button', { name: 'Stop & bill' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Close this table' })).not.toBeInTheDocument();
+});
+
+test('a failed stop shows the error and allows retry', async () => {
+  const user = userEvent.setup();
+  const onStop = vi
+    .fn()
+    .mockRejectedValue(new Error('Failed to get document because the client is offline.'));
+  renderPanel(targets(), noop, onStop);
+
+  await user.click(screen.getByRole('button', { name: 'Stop & bill' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('client is offline');
+  expect(screen.getByRole('button', { name: 'Stop & bill' })).toBeEnabled();
+  await user.click(screen.getByRole('button', { name: 'Stop & bill' }));
+  expect(onStop).toHaveBeenCalledTimes(2);
+});
+
+test('stop disables conflicting actions while saving', async () => {
+  const user = userEvent.setup();
+  let finish!: () => void;
+  const onStop = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  renderPanel(targets(), noop, onStop);
+
+  await user.click(screen.getByRole('button', { name: 'Stop & bill' }));
+
+  expect(screen.getByRole('button', { name: 'Stopping…' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Move table' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Add table' })).toBeDisabled();
+  finish();
+  expect(await screen.findByRole('button', { name: 'Stop & bill' })).toBeEnabled();
 });

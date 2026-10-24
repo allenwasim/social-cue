@@ -11,6 +11,7 @@ import {
   skipMinimumFor,
 } from '@/lib/billing';
 import { requireStation } from '@/lib/stations';
+import { describeFirestoreError } from '@/lib/firestoreErrors';
 import type { Session, StockItem } from '@/lib/schemas';
 import type { StationDef } from '@/lib/stations';
 import { ExtrasPanel } from './ExtrasPanel';
@@ -67,6 +68,26 @@ export function ActiveSessionPanel({
   const [picking, setPicking] = useState<'move' | 'add' | null>(null);
   const [busy, setBusy] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<'stop' | 'close' | null>(null);
+
+  async function runAction(action: 'stop' | 'close') {
+    if (pendingAction) return;
+    setActionError(null);
+    setPendingAction(action);
+    try {
+      if (action === 'stop') await onStop();
+      else await onCloseTable();
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? describeFirestoreError(err.message)
+          : 'Could not save the session. Please try again.',
+      );
+    } finally {
+      setPendingAction(null);
+    }
+  }
 
   async function pick(toStationId: string) {
     setBusy(true);
@@ -182,28 +203,46 @@ export function ActiveSessionPanel({
       ) : (
         <div className={styles.actions}>
           {!grouped ? (
-            <Button variant="secondary" onClick={() => setPicking('move')}>
+            <Button
+              variant="secondary"
+              onClick={() => setPicking('move')}
+              disabled={pendingAction !== null}
+            >
               Move table
             </Button>
           ) : null}
-          <Button variant="secondary" onClick={() => setPicking('add')}>
+          <Button
+            variant="secondary"
+            onClick={() => setPicking('add')}
+            disabled={pendingAction !== null}
+          >
             Add table
           </Button>
           {grouped &&
           groupSessions.some((s) => s.stationId !== session.stationId && s.status === 'active') ? (
             <Button
               variant="secondary"
-              onClick={() => void onCloseTable()}
+              onClick={() => void runAction('close')}
+              disabled={pendingAction !== null}
               title="Frees this table for other guests — its charge and snacks move onto the party's bill"
             >
-              Close this table
+              {pendingAction === 'close' ? 'Closing…' : 'Close this table'}
             </Button>
           ) : null}
-          <Button variant="danger" onClick={() => void onStop()}>
-            {grouped ? 'Stop all & bill' : 'Stop & bill'}
+          <Button
+            variant="danger"
+            onClick={() => void runAction('stop')}
+            disabled={pendingAction !== null}
+          >
+            {pendingAction === 'stop' ? 'Stopping…' : grouped ? 'Stop all & bill' : 'Stop & bill'}
           </Button>
         </div>
       )}
+      {actionError ? (
+        <p className={styles.moveError} role="alert">
+          {actionError}
+        </p>
+      ) : null}
     </div>
   );
 }

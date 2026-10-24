@@ -24,6 +24,7 @@ import {
 } from './billing';
 import { businessDate, businessMonth } from './businessDay';
 import { getStation } from './stations';
+import { sessionSchema } from './schemas';
 import type {
   ExtrasItem,
   PaymentMethod,
@@ -339,9 +340,13 @@ export async function stopSession({
   await runTransaction(db, async (tx) => {
     const snaps = await Promise.all(stationIds.map((id) => tx.get(doc(db, 'sessions', id))));
     for (let i = 0; i < stationIds.length; i += 1) {
-      const data = snaps[i]?.data() as Session | undefined;
+      const raw = snaps[i]?.data();
       const id = stationIds[i]!;
-      if (!data) throw new Error('Session no longer exists');
+      if (!raw) throw new Error('Session no longer exists');
+      // Apply the same legacy-field defaults used by the live session readers.
+      const parsed = sessionSchema.safeParse({ ...raw, stationId: id });
+      if (!parsed.success) throw new Error(`Could not stop ${id}: session data is invalid`);
+      const data = parsed.data;
       if (data.status !== 'active') continue; // already frozen — idempotent
       const elapsedSec = netElapsedSec(data.startTime.toMillis(), nowMs, data.pausedSec ?? 0);
       const prior = data.priorLegs ?? [];
