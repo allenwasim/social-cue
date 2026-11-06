@@ -22,7 +22,7 @@ import {
 import { addStockExtra } from '@/lib/stockActions';
 import type { Guest, Pricing, Session, StockItem, TableMode } from '@/lib/schemas';
 import { describeFirestoreError } from '@/lib/firestoreErrors';
-import type { MoveTarget } from './ActiveSessionPanel';
+import type { MoveTarget } from './TablePicker';
 import { GuestPicker } from './GuestPicker';
 import { PartialStopPanel } from './PartialStopPanel';
 import { AddGuestForm } from './AddGuestForm';

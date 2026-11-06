@@ -11,6 +11,7 @@ interface EditBillingSheetProps {
   title: string;
   currentAmount: number;
   currentPayment: PaymentMethod;
+  pending?: boolean;
   currentCash?: number | undefined;
   onSave: (patch: SessionLogBillingPatch) => Promise<void>;
   onClose: () => void;
@@ -22,11 +23,14 @@ export function EditBillingSheet({
   currentAmount,
   currentPayment,
   currentCash,
+  pending = false,
   onSave,
   onClose,
 }: EditBillingSheetProps) {
   const [value, setValue] = useState(String(currentAmount));
-  const [payment, setPayment] = useState<PaymentMethod>(currentPayment);
+  const [payment, setPayment] = useState<PaymentMethod>(
+    currentPayment === 'card' ? 'online' : currentPayment,
+  );
   const [cash, setCash] = useState(currentCash != null ? String(currentCash) : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +68,8 @@ export function EditBillingSheet({
     <BottomSheet open onClose={onClose} title={title}>
       <div className={styles.form}>
         <p className={styles.current}>
-          Current: <strong>{fmtCurrency(currentAmount)}</strong> · {labelPayment(currentPayment)}
+          Current: <strong>{fmtCurrency(currentAmount)}</strong> ·{' '}
+          {pending ? 'Pay later' : labelPayment(currentPayment)}
         </p>
         <Input
           label="Amount (₹)"
@@ -74,9 +79,9 @@ export function EditBillingSheet({
           onChange={(e) => setValue(e.target.value)}
           error={valid ? undefined : 'Enter a non-negative number'}
         />
-        <fieldset className={styles.payment}>
+        <fieldset className={styles.payment} hidden={pending}>
           <legend>Payment</legend>
-          {(['cash', 'card', 'online', 'mixed'] as const).map((p) => (
+          {(['cash', 'online', 'mixed'] as const).map((p) => (
             <button
               key={p}
               type="button"
@@ -88,7 +93,7 @@ export function EditBillingSheet({
             </button>
           ))}
         </fieldset>
-        {payment === 'mixed' ? (
+        {!pending && payment === 'mixed' ? (
           <div className={styles.mixedRow}>
             <Input
               label="Cash (₹)"
@@ -101,7 +106,9 @@ export function EditBillingSheet({
           </div>
         ) : null}
         <p className={styles.note}>
-          The matching income entry in accounts is updated to the same amount and payment.
+          {pending
+            ? 'This bill stays unpaid. Use Settle to record payment.'
+            : 'The matching income entry in accounts is updated to the same amount and payment.'}
         </p>
         {error ? (
           <p className={styles.error} role="alert">

@@ -40,10 +40,10 @@ export function PartialStopPanel({
     <div className={styles.panel}>
       <div className={styles.banked}>
         <p className={styles.bankedLabel}>
-          {requireStation(session.stationId).label} finished · {fmtDuration(session.totalSec)}
+          {requireStation(session.stationId).label} paused · {fmtDuration(session.totalSec)}
         </p>
         <p className={styles.bankedValue}>{fmtCurrency(session.bill)}</p>
-        <p className={styles.bankedNote}>banked for the combined bill</p>
+        <p className={styles.bankedNote}>Timer stopped · no time charges until resumed</p>
       </div>
       <p className={styles.note}>
         {stillPlaying.map((s) => requireStation(s.stationId).label).join(' and ')}{' '}
@@ -55,7 +55,7 @@ export function PartialStopPanel({
           Close
         </Button>
         <Button variant="secondary" onClick={() => void resume()} disabled={busy}>
-          {busy ? 'Resuming…' : 'Continue this table'}
+          {busy ? 'Resuming…' : 'Resume this table'}
         </Button>
       </div>
     </div>

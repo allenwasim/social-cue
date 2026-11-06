@@ -37,8 +37,8 @@ test('shows the banked charge and which tables are still playing', () => {
       onClose={noop}
     />,
   );
-  expect(screen.getByText(/Board 2 finished · 1:00:00/)).toBeInTheDocument();
+  expect(screen.getByText(/Board 2 paused · 1:00:00/)).toBeInTheDocument();
   expect(screen.getByText('₹80')).toBeInTheDocument();
   expect(screen.getByText(/Pool 1 is still playing/)).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Continue this table' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Resume this table' })).toBeInTheDocument();
 });

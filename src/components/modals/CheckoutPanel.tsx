@@ -191,6 +191,18 @@ export function CheckoutPanel({
 
   return (
     <div className={styles.panel}>
+      <div className={styles.pauseNotice} role="status">
+        <strong>
+          {grouped ? 'All tables paused' : 'Session paused'}
+          {!grouped && session.stoppedAt
+            ? ` since ${format(session.stoppedAt.toDate(), 'h:mm a')}`
+            : ''}
+        </strong>
+        <span>
+          The timer is stopped. No time charges accrue until you resume. The table stays occupied
+          until checkout.
+        </span>
+      </div>
       <dl className={styles.summary}>
         {summaryLegs ? (
           <>
@@ -274,7 +286,7 @@ export function CheckoutPanel({
 
       <fieldset className={styles.payment}>
         <legend>Payment</legend>
-        {(['cash', 'card', 'online', 'mixed'] as const).map((p) => (
+        {(['cash', 'online', 'mixed'] as const).map((p) => (
           <button
             key={p}
             type="button"
@@ -316,7 +328,7 @@ export function CheckoutPanel({
           Close
         </Button>
         <Button variant="secondary" onClick={() => void resume()} disabled={busy !== null}>
-          {busy === 'resume' ? 'Resuming…' : grouped ? 'Continue all tables' : 'Continue session'}
+          {busy === 'resume' ? 'Resuming…' : grouped ? 'Resume all tables' : 'Resume session'}
         </Button>
         <Button
           variant="secondary"

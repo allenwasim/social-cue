@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Timestamp } from 'firebase/firestore';
-import { ActiveSessionPanel, type MoveTarget } from './ActiveSessionPanel';
+import { ActiveSessionPanel } from './ActiveSessionPanel';
+import type { MoveTarget } from './TablePicker';
 import { visibleStations } from '@/lib/stations';
 import type { Session } from '@/lib/schemas';
 
@@ -99,14 +100,14 @@ test('grouped sessions offer per-table stop alongside stop-all', () => {
     />,
   );
   expect(screen.getByRole('button', { name: 'Close this table' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Stop all & bill' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Pause all & bill' })).toBeInTheDocument();
   // moving a grouped table would break the party link, so it isn't offered
   expect(screen.queryByRole('button', { name: 'Move table' })).not.toBeInTheDocument();
 });
 
 test('a single table only offers the plain stop', () => {
   renderPanel(targets());
-  expect(screen.getByRole('button', { name: 'Stop & bill' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Pause & bill' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Close this table' })).not.toBeInTheDocument();
 });
 
@@ -117,11 +118,11 @@ test('a failed stop shows the error and allows retry', async () => {
     .mockRejectedValue(new Error('Failed to get document because the client is offline.'));
   renderPanel(targets(), noop, onStop);
 
-  await user.click(screen.getByRole('button', { name: 'Stop & bill' }));
+  await user.click(screen.getByRole('button', { name: 'Pause & bill' }));
 
   expect(await screen.findByRole('alert')).toHaveTextContent('client is offline');
-  expect(screen.getByRole('button', { name: 'Stop & bill' })).toBeEnabled();
-  await user.click(screen.getByRole('button', { name: 'Stop & bill' }));
+  expect(screen.getByRole('button', { name: 'Pause & bill' })).toBeEnabled();
+  await user.click(screen.getByRole('button', { name: 'Pause & bill' }));
   expect(onStop).toHaveBeenCalledTimes(2);
 });
 
@@ -136,11 +137,11 @@ test('stop disables conflicting actions while saving', async () => {
   );
   renderPanel(targets(), noop, onStop);
 
-  await user.click(screen.getByRole('button', { name: 'Stop & bill' }));
+  await user.click(screen.getByRole('button', { name: 'Pause & bill' }));
 
-  expect(screen.getByRole('button', { name: 'Stopping…' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Pausing…' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Move table' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Add table' })).toBeDisabled();
   finish();
-  expect(await screen.findByRole('button', { name: 'Stop & bill' })).toBeEnabled();
+  expect(await screen.findByRole('button', { name: 'Pause & bill' })).toBeEnabled();
 });

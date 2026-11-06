@@ -357,6 +357,7 @@ export async function restockItem(id: string, qty: number): Promise<void> {
       stockItemId: id,
       name: data.name,
       type: 'restock' as const,
+      ...(data.cost != null ? { unitCost: data.cost } : {}),
       qty,
       source: 'manual' as const,
       businessDate: businessDate(now),
@@ -387,6 +388,7 @@ export async function restockMany(lines: { item: StockItem; qty: number }[]): Pr
         stockItemId: line.item.id,
         name: data.name,
         type: 'restock' as const,
+        ...(data.cost != null ? { unitCost: data.cost } : {}),
         qty: line.qty,
         source: 'manual' as const,
         businessDate: businessDay,
@@ -422,7 +424,7 @@ export async function sellStockStandalone({
 }: SellStockInput): Promise<void> {
   const basket = lines.filter((l) => l.qty > 0);
   if (basket.length === 0) throw new Error('Add at least one item to sell');
-  const total = round2(basket.reduce((acc, l) => acc + l.item.price * l.qty, 0));
+  let total = round2(basket.reduce((acc, l) => acc + l.item.price * l.qty, 0));
   const now = new Date();
   const businessDay = businessDate(now);
   const businessMo = businessMonth(now);
@@ -446,6 +448,18 @@ export async function sellStockStandalone({
       }
     });
 
+    total = round2(
+      basket.reduce((sum, line, i) => sum + (snaps[i]!.data() as StockItem).price * line.qty, 0),
+    );
+    if (
+      payment === 'mixed' &&
+      (cashAmount == null ||
+        onlineAmount == null ||
+        cashAmount < 0 ||
+        onlineAmount < 0 ||
+        round2(cashAmount + onlineAmount) !== total)
+    )
+      throw new Error('Prices changed or payment split is invalid. Refresh and check the total.');
     basket.forEach((line, i) => {
       const data = snaps[i]!.data() as StockItem;
       const ref = doc(db, 'stockItems', line.item.id);
@@ -456,9 +470,18 @@ export async function sellStockStandalone({
         type: 'sale' as const,
         qty: line.qty,
         unitPrice: data.price,
+        ...(data.cost != null ? { unitCost: data.cost } : {}),
         amount: round2(data.price * line.qty),
         payment,
-        ...splitFields,
+        ...(payment === 'mixed'
+          ? {
+              cashAmount: round2(((data.price * line.qty) / total) * (cashAmount ?? 0)),
+              onlineAmount: round2(
+                data.price * line.qty -
+                  round2(((data.price * line.qty) / total) * (cashAmount ?? 0)),
+              ),
+            }
+          : {}),
         source: 'standalone' as const,
         accountId: accountRef.id,
         businessDate: businessDay,
@@ -510,6 +533,7 @@ export async function addStockExtraToLog(log: SessionLog, item: StockItem): Prom
       stockItemId: item.id,
       qty: 1,
       unitPrice: stock.price,
+      ...(stock.cost != null ? { unitCost: stock.cost } : {}),
     };
     const extrasItems = [...data.extrasItems, extra];
     tx.update(itemRef, { quantity: stock.quantity - 1, soldCount: increment(1) });
@@ -524,6 +548,7 @@ export async function addStockExtraToLog(log: SessionLog, item: StockItem): Prom
       type: 'sale' as const,
       qty: 1,
       unitPrice: stock.price,
+      ...(stock.cost != null ? { unitCost: stock.cost } : {}),
       amount: extra.amount,
       source: 'session' as const,
       sessionLogId: log.id,
@@ -559,6 +584,7 @@ export async function addStockExtra(stationId: string, item: StockItem, qty = 1)
       stockItemId: item.id,
       qty,
       unitPrice: stock.price,
+      ...(stock.cost != null ? { unitCost: stock.cost } : {}),
     };
     const items = [...session.extrasItems, extra];
     const extras = sumExtras(items);

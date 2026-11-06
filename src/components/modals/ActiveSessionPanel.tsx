@@ -1,3 +1,5 @@
+import { addExtraPerson } from '@/lib/sessionActions';
+import { pricedExtras } from '@/lib/billing';
 import { useState } from 'react';
 import { useLiveTimer } from '@/components/floor/useLiveTimer';
 import { Button } from '@/components/ui';
@@ -13,14 +15,9 @@ import {
 import { requireStation } from '@/lib/stations';
 import { describeFirestoreError } from '@/lib/firestoreErrors';
 import type { Session, StockItem } from '@/lib/schemas';
-import type { StationDef } from '@/lib/stations';
 import { ExtrasPanel } from './ExtrasPanel';
+import { TablePicker, type MoveTarget } from './TablePicker';
 import styles from './ActiveSessionPanel.module.css';
-
-export interface MoveTarget {
-  station: StationDef;
-  occupied: boolean;
-}
 
 interface ActiveSessionPanelProps {
   session: Session;
@@ -151,8 +148,29 @@ export function ActiveSessionPanel({
         </div>
       ) : null}
 
+      <div>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            setActionError(null);
+            void addExtraPerson(session.stationId)
+              .catch((err) =>
+                setActionError(err instanceof Error ? err.message : 'Could not add person'),
+              )
+              .finally(() => setBusy(false));
+          }}
+        >
+          Add extra person
+        </Button>
+        <p>
+          ₹50 minimum per person for the first hour, then ₹50/hour proportionately. Starts when
+          added; paused time is excluded.
+        </p>
+      </div>
       <ExtrasPanel
-        items={session.extrasItems}
+        items={pricedExtras(session, Date.now())}
         stockItems={stockItems}
         onAdd={onAddExtra}
         onAddStock={onAddStock}
@@ -160,46 +178,17 @@ export function ActiveSessionPanel({
       />
 
       {picking ? (
-        <div className={styles.movePanel}>
-          <p className={styles.moveTitle}>
-            {picking === 'add' ? 'Add which table?' : 'Move to which table?'}
-          </p>
-          {moveTargets.every((t) => t.occupied) ? (
-            <p className={styles.moveEmpty}>Every other table is busy right now.</p>
-          ) : (
-            <div className={styles.moveGrid}>
-              {moveTargets.map(({ station: s, occupied }) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  className={styles.moveOption}
-                  onClick={() => void pick(s.id)}
-                  disabled={busy || occupied}
-                  title={occupied ? `${s.label} has a session running` : undefined}
-                >
-                  {s.label}
-                  {occupied ? <span className={styles.moveBusy}> · busy</span> : null}
-                </button>
-              ))}
-            </div>
-          )}
-          {pickError ? (
-            <p className={styles.moveError} role="alert">
-              {pickError}
-            </p>
-          ) : null}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setPicking(null);
-              setPickError(null);
-            }}
-            disabled={busy}
-          >
-            Cancel
-          </Button>
-        </div>
+        <TablePicker
+          title={picking === 'add' ? 'Add which table?' : 'Move to which table?'}
+          targets={moveTargets}
+          busy={busy}
+          error={pickError}
+          onPick={(id) => void pick(id)}
+          onCancel={() => {
+            setPicking(null);
+            setPickError(null);
+          }}
+        />
       ) : (
         <div className={styles.actions}>
           {!grouped ? (
@@ -234,7 +223,7 @@ export function ActiveSessionPanel({
             onClick={() => void runAction('stop')}
             disabled={pendingAction !== null}
           >
-            {pendingAction === 'stop' ? 'Stopping…' : grouped ? 'Stop all & bill' : 'Stop & bill'}
+            {pendingAction === 'stop' ? 'Pausing…' : grouped ? 'Pause all & bill' : 'Pause & bill'}
           </Button>
         </div>
       )}

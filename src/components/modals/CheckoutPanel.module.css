@@ -78,19 +78,19 @@
   padding: 0;
   margin: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
 @media (min-width: 480px) {
   .payment {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 .mixedRow {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
 }
 
@@ -176,4 +176,47 @@
   flex-direction: column;
   gap: var(--space-3);
   padding-top: var(--space-3);
+}
+
+.pauseNotice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--color-carrom-orange) 40%, transparent);
+  background: color-mix(in srgb, var(--color-carrom-orange) 10%, var(--color-paper));
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+}
+.pauseNotice span {
+  color: var(--color-ink-soft);
+  font-size: var(--fs-sm);
+}
+.row {
+  gap: var(--space-3);
+}
+.row dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row dd {
+  flex-shrink: 0;
+}
+@media (max-width: 480px) {
+  .payOption {
+    padding: var(--space-3) var(--space-2);
+    min-width: 0;
+  }
+  .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .actions button {
+    white-space: normal;
+    min-height: 44px;
+    padding: 10px 8px;
+  }
+  .actions button:last-child {
+    grid-column: 1 / -1;
+  }
 }

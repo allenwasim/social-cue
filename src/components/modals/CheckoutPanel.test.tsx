@@ -61,7 +61,9 @@ test('a party of two tables shows one combined bill with per-table rows', () => 
   expect(screen.getByText(/Pool 1 · 1:00:00/)).toBeInTheDocument();
   // combined default: 200 + 300 time + 40 extras
   expect(screen.getByLabelText('Final amount (₹)')).toHaveValue('540');
-  expect(screen.getByRole('button', { name: 'Continue all tables' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Resume all tables' })).toBeInTheDocument();
+  expect(screen.getByRole('status')).toHaveTextContent('All tables paused');
+  expect(screen.getByRole('status')).toHaveTextContent('No time charges accrue until you resume.');
 });
 
 test('a single table keeps the plain time row and its own bill', () => {

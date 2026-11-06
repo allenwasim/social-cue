@@ -3,6 +3,8 @@ import {
   deleteField,
   doc,
   getDocs,
+  getDoc,
+  updateDoc,
   increment,
   query,
   runTransaction,
@@ -14,7 +16,10 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import {
+  carriedCharges,
   legTimeCharge,
+  pricedExtras,
+  sessionElapsedSec,
   netElapsedSec,
   priorLegsTotal,
   rateForStation,
@@ -24,7 +29,7 @@ import {
 } from './billing';
 import { businessDate, businessMonth } from './businessDay';
 import { getStation } from './stations';
-import { sessionSchema } from './schemas';
+import { sessionLogSchema, sessionSchema } from './schemas';
 import type {
   ExtrasItem,
   PaymentMethod,
@@ -269,7 +274,14 @@ export async function closeTable({
       ...(legMin ? { minApplied: true } : {}),
     };
 
-    const extrasItems = [...target.extrasItems, ...source.extrasItems];
+    const extrasItems = [
+      ...target.extrasItems,
+      ...pricedExtras(source, nowMs).map((item) => {
+        const frozen = { ...item };
+        delete frozen.personStartSec;
+        return frozen;
+      }),
+    ];
     tx.update(targetRef, {
       priorLegs: [...(target.priorLegs ?? []), ...(source.priorLegs ?? []), leg],
       extrasItems,
@@ -356,13 +368,17 @@ export async function stopSession({
       const finalLeg = legTimeCharge(elapsedSec, data.rateSnapshot, skipMinimumFor(data));
       // sessionBill is the time charge across every leg; bill adds extras once.
       const sessionBill = round2(priorAmount + finalLeg.sessionBill);
+      const extrasItems = pricedExtras(data, nowMs);
+      const extras = round2(data.extras + sumExtras(extrasItems) - sumExtras(data.extrasItems));
       tx.update(doc(db, 'sessions', id), {
         status: 'stopped',
         // When the table stopped — printed as the leg's end time on bills.
         stoppedAt: Timestamp.fromMillis(nowMs),
         totalSec: elapsedSec + priorSec,
         sessionBill,
-        bill: round2(sessionBill + data.extras),
+        extrasItems,
+        extras,
+        bill: round2(sessionBill + extras),
         minApplied: finalLeg.minApplied,
       });
     }
@@ -370,15 +386,14 @@ export async function stopSession({
 }
 
 /**
- * Re-arms a stopped session. The table stayed occupied while it was stopped,
- * so the clock bills straight through the gap — continuing simply flips the
- * status back. `startTime` is untouched so receipts show the real start.
- * (Older sessions may carry `pausedSec` from the previous policy; it is
- * still honoured when computing their time.)
+ * Re-arms a stopped session, banking the paused interval exactly once.
+ * The original start time stays intact for receipts. Transaction retries and
+ * repeated resume requests cannot charge or subtract the same pause twice.
  */
 export async function resumeSession(
   stationId: string,
   linkedStationIds: string[] = [],
+  nowMs = Date.now(),
 ): Promise<void> {
   const stationIds = [stationId, ...linkedStationIds];
   await runTransaction(db, async (tx) => {
@@ -389,6 +404,9 @@ export async function resumeSession(
       if (data.status === 'active') continue; // idempotent across the party
       tx.update(doc(db, 'sessions', stationIds[i]!), {
         status: 'active',
+        pausedSec:
+          (data.pausedSec ?? 0) +
+          (data.stoppedAt ? Math.max(0, (nowMs - data.stoppedAt.toMillis()) / 1000) : 0),
         stoppedAt: deleteField(),
       });
     }
@@ -409,8 +427,8 @@ export interface CheckoutInput {
   /** Optional manual override of the final bill. */
   finalBill?: number;
   /** Cash / online split, required (and summing to the bill) when mixed. */
-  cashAmount?: number;
-  onlineAmount?: number;
+  cashAmount?: number | undefined;
+  onlineAmount?: number | undefined;
   remark?: string;
   /** When the splittable table's mode matters for analytics. */
   tableMode?: TableMode;
@@ -563,6 +581,7 @@ export async function checkoutSession({
         type: 'sale' as const,
         qty: item.qty ?? 1,
         ...(item.unitPrice != null ? { unitPrice: item.unitPrice } : {}),
+        ...(item.unitCost != null ? { unitCost: item.unitCost } : {}),
         amount: item.amount,
         source: 'session' as const,
         sessionLogId: logRef.id,
@@ -633,25 +652,30 @@ export async function deleteSessionLogEntry(sessionLogId: string): Promise<void>
 
 export interface SettleInput {
   payment: PaymentMethod;
-  cashAmount?: number;
-  onlineAmount?: number;
+  /** What the guest actually paid, when it differs from the bill owed. */
+  amount?: number | undefined;
+  cashAmount?: number | undefined;
+  onlineAmount?: number | undefined;
 }
 
 /**
  * Settles a pay-later session-log entry: records how the guest finally paid
  * and writes the accounts income row that checkout deferred. Revenue lands on
  * the session's own business day so the log and the ledger tell one story.
+ * A settled `amount` replaces the bill, so the entry and the ledger agree.
  */
 export async function settleSessionLog(
   log: SessionLog,
-  { payment, cashAmount, onlineAmount }: SettleInput,
+  { payment, amount = log.bill, cashAmount, onlineAmount }: SettleInput,
 ): Promise<void> {
   if (!log.pending) throw new Error('This bill is already settled');
+  if (!Number.isFinite(amount) || amount < 0) throw new Error('Enter a valid amount');
+  const bill = round2(amount);
   if (payment === 'mixed') {
-    if (cashAmount == null || onlineAmount == null) {
+    if (cashAmount == null || onlineAmount == null || cashAmount < 0 || onlineAmount < 0) {
       throw new Error('Mixed payments need the cash / online split');
     }
-    if (round2(cashAmount + onlineAmount) !== round2(log.bill)) {
+    if (round2(cashAmount + onlineAmount) !== bill) {
       throw new Error('Cash + online must add up to the bill');
     }
   }
@@ -662,6 +686,7 @@ export async function settleSessionLog(
 
   const batch = writeBatch(db);
   batch.update(doc(db, 'sessionLog', log.id), {
+    bill,
     payment,
     ...splitFields,
     pending: deleteField(),
@@ -670,7 +695,7 @@ export async function settleSessionLog(
     type: 'income' as const,
     source: 'session' as const,
     category: (log.legs?.length ?? 0) > 1 ? 'multiple' : log.stationType,
-    amount: log.bill,
+    amount: bill,
     payment,
     ...splitFields,
     remark: log.remark,
@@ -680,6 +705,70 @@ export async function settleSessionLog(
     createdAt: serverTimestamp(),
   });
   await batch.commit();
+}
+
+export interface ContinuePendingInput {
+  log: SessionLog;
+  toStationId: string;
+  pricing: Pricing;
+}
+
+/**
+ * Puts a guest with an unpaid bill back on a table instead of settling: a new
+ * session starts on `toStationId` carrying the earlier tables and snacks (see
+ * {@link carriedCharges}), and the unpaid entry is removed so the whole visit
+ * settles once at checkout and is never counted twice.
+ *
+ * Staff may only delete an unpaid entry that names the table it is moving to
+ * and that the same write hands to that table, so the entry is tagged first
+ * and the move then happens in one transaction. A failed move (the table was
+ * taken) leaves the entry unpaid, as before.
+ */
+export async function continuePendingSession({
+  log,
+  toStationId,
+  pricing,
+}: ContinuePendingInput): Promise<void> {
+  if (!log.pending) throw new Error('This bill is already settled');
+  const toStation = getStation(toStationId);
+  if (!toStation) throw new Error(`Unknown station: ${toStationId}`);
+
+  const logRef = doc(db, 'sessionLog', log.id);
+  const toRef = doc(db, 'sessions', toStationId);
+  await updateDoc(logRef, { continuedTo: toStationId });
+
+  await runTransaction(db, async (tx) => {
+    const logSnap = await tx.get(logRef);
+    const parsed = sessionLogSchema.safeParse({ ...logSnap.data(), id: log.id });
+    if (!parsed.success || !parsed.data.pending) {
+      throw new Error('This bill is no longer unpaid');
+    }
+    const toSnap = await tx.get(toRef);
+    if (toSnap.exists()) throw new Error(`${toStation.label} is occupied`);
+
+    const current = parsed.data;
+    const { priorLegs, extrasItems, extras } = carriedCharges(current);
+    tx.set(toRef, {
+      stationId: toStationId,
+      stationType: toStation.type,
+      guestId: current.guestId,
+      guestName: current.guestName,
+      ...(current.guestPhone ? { guestPhone: current.guestPhone } : {}),
+      startTime: serverTimestamp(),
+      status: 'active',
+      rateSnapshot: rateForStation(toStationId, pricing),
+      totalSec: 0,
+      sessionBill: 0,
+      extras,
+      extrasItems,
+      bill: 0,
+      minApplied: false,
+      pausedSec: 0,
+      priorLegs,
+      carriedLogId: current.id,
+    });
+    tx.delete(logRef);
+  });
 }
 
 export interface ManualSessionInput {
@@ -814,8 +903,8 @@ export interface SessionLogBillingPatch {
   bill: number;
   payment: PaymentMethod;
   /** Cash / online split; persisted only when `payment === 'mixed'`. */
-  cashAmount?: number;
-  onlineAmount?: number;
+  cashAmount?: number | undefined;
+  onlineAmount?: number | undefined;
 }
 
 /**
@@ -832,7 +921,7 @@ export async function updateSessionLogBilling(
     throw new Error('Amount must be a non-negative number');
   }
   if (payment === 'mixed') {
-    if (cashAmount == null || onlineAmount == null) {
+    if (cashAmount == null || onlineAmount == null || cashAmount < 0 || onlineAmount < 0) {
       throw new Error('Mixed payments need the cash / online split');
     }
     if (round2(cashAmount + onlineAmount) !== round2(bill)) {
@@ -844,10 +933,24 @@ export async function updateSessionLogBilling(
       ? { cashAmount: round2(cashAmount), onlineAmount: round2(onlineAmount) }
       : { cashAmount: deleteField(), onlineAmount: deleteField() };
 
+  const logSnap = await getDoc(doc(db, 'sessionLog', sessionLogId));
+  if (logSnap.data()?.pending) {
+    await updateDoc(doc(db, 'sessionLog', sessionLogId), { bill });
+    return;
+  }
   const accountsSnap = await getDocs(
     query(collection(db, 'accounts'), where('sessionLogId', '==', sessionLogId)),
   );
+  const movementsSnap = await getDocs(
+    query(collection(db, 'stockMovements'), where('sessionLogId', '==', sessionLogId)),
+  );
   const batch = writeBatch(db);
+  movementsSnap.forEach((d) =>
+    batch.update(
+      d.ref,
+      movementPayment({ bill, payment, cashAmount, onlineAmount }, Number(d.data().amount ?? 0)),
+    ),
+  );
   batch.update(doc(db, 'sessionLog', sessionLogId), { bill, payment, ...split });
   accountsSnap.forEach((d) => {
     batch.update(doc(db, 'accounts', d.id), { amount: bill, payment, ...split });
@@ -873,4 +976,85 @@ export async function updateAccountAmount(
     batch.update(doc(db, 'sessionLog', account.sessionLogId), { bill: amount });
   }
   await batch.commit();
+}
+
+export async function updateAccountBilling(
+  account: { id: string; sessionLogId?: string | undefined },
+  patch: SessionLogBillingPatch,
+): Promise<void> {
+  if (account.sessionLogId) return updateSessionLogBilling(account.sessionLogId, patch);
+  if (!Number.isFinite(patch.bill) || patch.bill < 0) throw new Error('Invalid amount');
+  if (
+    patch.payment === 'mixed' &&
+    (patch.cashAmount == null ||
+      patch.onlineAmount == null ||
+      patch.cashAmount < 0 ||
+      patch.onlineAmount < 0 ||
+      round2(patch.cashAmount + patch.onlineAmount) !== round2(patch.bill))
+  )
+    throw new Error('Invalid payment split');
+  const batch = writeBatch(db);
+  const payment = patch.payment === 'card' ? 'online' : patch.payment;
+  const split =
+    payment === 'mixed'
+      ? { cashAmount: patch.cashAmount, onlineAmount: patch.onlineAmount }
+      : { cashAmount: deleteField(), onlineAmount: deleteField() };
+  const movements = await getDocs(
+    query(collection(db, 'stockMovements'), where('accountId', '==', account.id)),
+  );
+  const accountSnap = await getDoc(doc(db, 'accounts', account.id));
+  const amountChanged = accountSnap.data()?.amount !== patch.bill;
+  const previousTotal = movements.docs.reduce((sum, d) => sum + Number(d.data().amount ?? 0), 0);
+  let allocated = 0;
+  movements.docs.forEach((d, index) => {
+    const previous = Number(d.data().amount ?? 0);
+    const amount = amountChanged
+      ? index === movements.size - 1
+        ? round2(patch.bill - allocated)
+        : Math.min(
+            round2(patch.bill - allocated),
+            round2(
+              patch.bill * (previousTotal > 0 ? previous / previousTotal : 1 / movements.size),
+            ),
+          )
+      : previous;
+    allocated = round2(allocated + amount);
+    batch.update(d.ref, {
+      ...(amountChanged ? { amount } : {}),
+      ...movementPayment(patch, amount),
+    });
+  });
+  batch.update(doc(db, 'accounts', account.id), { amount: patch.bill, payment, ...split });
+  await batch.commit();
+}
+
+export async function addExtraPerson(stationId: string, nowMs = Date.now()): Promise<void> {
+  const ref = doc(db, 'sessions', stationId);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const data = sessionSchema.parse({ ...snap.data(), stationId });
+    if (data.status !== 'active') throw new Error('Resume the session before adding a person.');
+    const extrasItems = [
+      ...pricedExtras(data, nowMs),
+      {
+        id: crypto.randomUUID(),
+        name: 'Extra person',
+        amount: 50,
+        personStartSec: sessionElapsedSec(data, nowMs),
+      },
+    ];
+    tx.update(ref, {
+      extrasItems,
+      extras: round2(data.extras + sumExtras(extrasItems) - sumExtras(data.extrasItems)),
+    });
+  });
+}
+
+function movementPayment(patch: SessionLogBillingPatch, amount: number) {
+  const cash = patch.bill > 0 ? round2((amount * (patch.cashAmount ?? 0)) / patch.bill) : 0;
+  return {
+    payment: patch.payment === 'card' ? 'online' : patch.payment,
+    cashAmount: patch.payment === 'mixed' ? cash : deleteField(),
+    onlineAmount: patch.payment === 'mixed' ? round2(amount - cash) : deleteField(),
+  };
 }

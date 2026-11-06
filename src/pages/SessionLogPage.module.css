@@ -103,7 +103,7 @@
   padding: var(--space-3);
 }
 
-@media (min-width: 560px) {
+@media (min-width: 900px) {
   .entryBody {
     grid-template-columns: 1fr auto;
     gap: var(--space-3);
@@ -215,7 +215,7 @@
   justify-content: flex-start;
 }
 
-@media (min-width: 560px) {
+@media (min-width: 900px) {
   .entryRight {
     justify-content: flex-end;
   }
@@ -266,4 +266,122 @@
   border: 1px solid color-mix(in srgb, var(--color-stamp-red) 30%, transparent);
   color: var(--color-stamp-red);
   font-size: var(--fs-sm);
+}
+
+.viewToggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.outstanding {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.balanceLabel {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--color-ink-soft);
+  font-weight: 600;
+}
+.balanceAmount {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.balanceNote {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--color-ink-soft);
+}
+.entryGuest,
+.entryMeta {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .viewToggle {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .viewToggle button {
+    white-space: normal;
+  }
+  .dayHeader {
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .entryRight {
+    gap: var(--space-2);
+  }
+  .entryRight button {
+    flex: 1 0 auto;
+  }
+  .loadMore {
+    flex-wrap: wrap;
+  }
+}
+
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.entryActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px 12px;
+}
+.entryLead {
+  min-height: 44px;
+}
+.entryRight {
+  border-top: var(--border-divider);
+  padding-top: 8px;
+}
+.entryAmount {
+  margin-right: auto;
+}
+.entryLead > span:last-child {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .page {
+    gap: 12px;
+  }
+  .heading {
+    font-size: 1.5rem;
+  }
+  .header {
+    gap: 8px;
+  }
+  .headerActions {
+    gap: 8px;
+  }
+  .headerActions button {
+    font-size: 0.8125rem;
+    padding: 8px 12px;
+    min-height: 40px;
+  }
+  .entryRight button {
+    flex: 0 1 auto;
+  }
+  .entryRight {
+    gap: 6px;
+  }
+  .entryRight button {
+    padding-inline: 8px;
+    font-size: 0.75rem;
+  }
+  .entryAmount {
+    font-size: 1.125rem;
+  }
+  .dayHeader h3 {
+    font: 600 0.875rem var(--font-body);
+  }
+  .dayTotal {
+    font-size: 0.8125rem;
+  }
 }

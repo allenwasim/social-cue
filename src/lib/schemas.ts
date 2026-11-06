@@ -22,9 +22,11 @@ export const extrasItemSchema = z.object({
   name: z.string().min(1),
   amount: z.number().nonnegative(),
   /** Set when the extra is a snack drawn from stock (vs. an ad-hoc charge). */
+  personStartSec: z.number().nonnegative().optional(),
   stockItemId: z.string().min(1).optional(),
   qty: z.number().int().positive().optional(),
   unitPrice: z.number().nonnegative().optional(),
+  unitCost: z.number().nonnegative().optional(),
 });
 export type ExtrasItem = z.infer<typeof extrasItemSchema>;
 
@@ -71,6 +73,8 @@ export const sessionSchema = z.object({
   groupId: z.string().min(1).optional(),
   /** True on the party's first table — the only one the minimum applies to. */
   groupPrimary: z.boolean().optional(),
+  /** The unpaid session-log entry this session picked up when it was continued. */
+  carriedLogId: z.string().min(1).optional(),
 });
 export type Session = z.infer<typeof sessionSchema>;
 
@@ -263,6 +267,7 @@ export const stockMovementSchema = z.object({
   /** Signed on-hand change for `adjust` rows (qty stays the magnitude). */
   delta: z.number().int().optional(),
   unitPrice: z.number().nonnegative().optional(),
+  unitCost: z.number().nonnegative().optional(),
   amount: z.number().nonnegative().optional(),
   payment: paymentMethodSchema.optional(),
   cashAmount: z.number().nonnegative().optional(),

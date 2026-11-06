@@ -2,7 +2,7 @@ import { labelPayment, paymentSplit } from './payments';
 
 test('paymentSplit routes pure methods to a single bucket', () => {
   expect(paymentSplit({ payment: 'cash', amount: 100 })).toEqual({ cash: 100, card: 0, online: 0 });
-  expect(paymentSplit({ payment: 'card', amount: 100 })).toEqual({ cash: 0, card: 100, online: 0 });
+  expect(paymentSplit({ payment: 'card', amount: 100 })).toEqual({ cash: 0, card: 0, online: 100 });
   expect(paymentSplit({ payment: 'online', amount: 100 })).toEqual({
     cash: 0,
     card: 0,
@@ -35,7 +35,7 @@ test('paymentSplit fills the missing half so parts always sum to amount', () => 
 
 test('labelPayment covers every method', () => {
   expect(labelPayment('cash')).toBe('Cash');
-  expect(labelPayment('card')).toBe('Card');
+  expect(labelPayment('card')).toBe('Online');
   expect(labelPayment('online')).toBe('Online');
   expect(labelPayment('mixed')).toBe('Mixed');
 });

@@ -1,6 +1,16 @@
+import { useUnpaidSessions } from '@/hooks/useUnpaidSessions';
+import { useReadOnly } from '@/hooks/useReadOnly';
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { format } from 'date-fns';
-import { Button, ConfirmDialog, DateRangeFilter, StampCard, StampPill } from '@/components/ui';
+import {
+  Button,
+  ConfirmDialog,
+  DateRangeFilter,
+  Input,
+  StampCard,
+  StampPill,
+} from '@/components/ui';
 import { useAuthContext } from '@/auth/useAuthContext';
 import { usePagedRows } from '@/hooks/usePagedRows';
 import { downloadXlsx } from '@/lib/exportXlsx';
@@ -17,38 +27,65 @@ import { EditBillingSheet } from '@/components/modals/EditBillingSheet';
 import { SettleSheet } from '@/components/modals/SettleSheet';
 import { useStockItems } from '@/hooks/useStockItems';
 import { sessionLogSchema, type SessionLog } from '@/lib/schemas';
+import { useUIStore } from '@/store/useUIStore';
 import styles from './SessionLogPage.module.css';
 
 export function SessionLogPage() {
-  const [range, setRange] = useState(() => presetRange('7d'));
+  const readOnly = useReadOnly();
+  const navigate = useNavigate();
+  const openStation = useUIStore((s) => s.openStation);
+  const [view, setView] = useState<'all' | 'pending'>('all');
+  const [search, setSearch] = useState('');
+  const unpaid = useUnpaidSessions(view === 'pending');
+  const [range, setRange] = useState(() => presetRange('today'));
   const auth = useAuthContext();
   const isAdmin = auth.status.state === 'authed' && auth.status.user.role === 'admin';
-  const { rows, loading, loadingMore, hasMore, total, skipped, loadMore, loadAll, refresh } =
-    usePagedRows<SessionLog>({
-      collectionPath: 'sessionLog',
-      parse: (id, data) => {
-        const parsed = sessionLogSchema.safeParse({ ...data, id });
-        return parsed.success ? parsed.data : undefined;
-      },
-      range,
-      // Day totals must cover whole days, so pull the range (capped) rather
-      // than a page that could cut a day in half.
-      fetchAll: true,
-    });
+  const history = usePagedRows<SessionLog>({
+    collectionPath: 'sessionLog',
+    parse: (id, data) => {
+      const parsed = sessionLogSchema.safeParse({ ...data, id });
+      return parsed.success ? parsed.data : undefined;
+    },
+    range,
+    enabled: view === 'all',
+    // Day totals must cover whole days, so pull the range (capped) rather
+    // than a page that could cut a day in half.
+    fetchAll: true,
+    fetchAllPageSize: 250,
+  });
 
-  const grouped = useMemo(() => groupByDay(rows), [rows]);
+  const { loadingMore, loadMore, loadAll, refresh } = history;
+  const { rows, loading, skipped, error } = view === 'pending' ? unpaid : history;
+  const hasMore = view === 'all' && history.hasMore;
+  const total = view === 'pending' ? unpaid.rows.length : history.total;
+  const visibleRows = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return rows.filter(
+      (row) =>
+        !term ||
+        row.guestName.toLowerCase().includes(term) ||
+        (row.guestPhone ?? '').includes(term),
+    );
+  }, [rows, search]);
+  const outstanding = rows.reduce((sum, row) => sum + row.bill, 0);
+  const grouped = useMemo(() => {
+    const groups = groupByDay(visibleRows);
+    return view === 'pending'
+      ? groups.reverse().map((group) => ({ ...group, entries: group.entries.reverse() }))
+      : groups;
+  }, [visibleRows, view]);
   const [pendingDelete, setPendingDelete] = useState<SessionLog | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [pendingEdit, setPendingEdit] = useState<SessionLog | null>(null);
   const [settling, setSettling] = useState<SessionLog | null>(null);
   const [snackLogId, setSnackLogId] = useState<string | null>(null);
   const [addingPast, setAddingPast] = useState(false);
-  const { items: stockItems } = useStockItems();
+  const { items: stockItems } = useStockItems(snackLogId != null);
   // The sheet reads the LIVE row so the owed amount updates as snacks land.
   const snackLog = snackLogId ? (rows.find((r) => r.id === snackLogId) ?? null) : null;
 
   function exportAll() {
-    const data = rows.map((r) => ({
+    const data = visibleRows.map((r) => ({
       Date: r.businessDate,
       Station:
         (r.legs?.length ?? 0) > 1
@@ -70,7 +107,10 @@ export function SessionLogPage() {
       Remark: r.remark,
       'Table mode': r.tableMode ?? '',
     }));
-    const stamp = `${format(range.from, 'yyyy-MM-dd')}_to_${format(range.to, 'yyyy-MM-dd')}`;
+    const stamp =
+      view === 'pending'
+        ? 'all-unpaid'
+        : `${format(range.from, 'yyyy-MM-dd')}_to_${format(range.to, 'yyyy-MM-dd')}`;
     downloadXlsx(data, `session-log_${stamp}.xlsx`);
   }
 
@@ -93,23 +133,96 @@ export function SessionLogPage() {
           <h1 className={styles.heading}>Session log</h1>
           <p className={styles.lede}>
             {loading
-              ? 'Loading…'
+              ? rows.length
+                ? `${rows.length} sessions loaded · loading the rest…`
+                : 'Loading sessions…'
               : total != null && total > rows.length
                 ? `Showing ${rows.length} of ${total} sessions in range.`
-                : `${rows.length} session${rows.length === 1 ? '' : 's'} in range.`}
+                : `${rows.length} session${rows.length === 1 ? '' : 's'} ${view === 'pending' ? 'unpaid across all dates.' : 'in range.'}`}
           </p>
         </div>
         <div className={styles.headerActions}>
-          <Button variant="secondary" onClick={() => setAddingPast(true)}>
+          <Button variant="secondary" disabled={readOnly} onClick={() => setAddingPast(true)}>
             Add past session
           </Button>
-          <Button variant="secondary" onClick={exportAll} disabled={rows.length === 0}>
+          <Button
+            variant="secondary"
+            onClick={exportAll}
+            disabled={loading || !!error || visibleRows.length === 0}
+          >
             Export .xlsx
           </Button>
         </div>
       </header>
 
-      <DateRangeFilter value={range} onChange={setRange} />
+      <div className={styles.filters}>
+        <div className={styles.viewToggle} role="group" aria-label="Payment status">
+          <Button
+            aria-pressed={view === 'all'}
+            variant={view === 'all' ? 'primary' : 'secondary'}
+            onClick={() => setView('all')}
+          >
+            All sessions
+          </Button>
+          <Button
+            aria-pressed={view === 'pending'}
+            variant={view === 'pending' ? 'primary' : 'secondary'}
+            onClick={() => setView('pending')}
+          >
+            All unpaid
+          </Button>
+        </div>
+        {view === 'all' ? (
+          <DateRangeFilter value={range} onChange={setRange} />
+        ) : (
+          <StampCard accent="orange" className={styles.outstanding}>
+            <div>
+              <p className={styles.balanceLabel}>
+                {skipped > 0 ? 'Known outstanding balance' : 'Total outstanding'}
+              </p>
+              <p className={styles.balanceAmount}>
+                {loading || error ? '—' : fmtCurrency(outstanding)}
+              </p>
+            </div>
+            <p className={styles.balanceNote}>
+              {loading
+                ? 'Loading unpaid bills…'
+                : error
+                  ? 'Unpaid bills could not be loaded.'
+                  : `${rows.length} unpaid bill${rows.length === 1 ? '' : 's'} · all dates · oldest first`}
+            </p>
+            <p className={styles.balanceNote}>
+              Includes older months. Date filters do not apply here.
+            </p>
+          </StampCard>
+        )}
+        <Input
+          label="Search guest or phone"
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+      {loading && rows.length > 0 ? (
+        <p className={styles.lede} role="status">
+          Showing loaded sessions. Day totals update as the remaining sessions arrive.
+        </p>
+      ) : null}
+      {view === 'pending' && search.trim() ? (
+        <p className={styles.lede}>
+          {visibleRows.length} matching bills ·{' '}
+          {fmtCurrency(visibleRows.reduce((sum, row) => sum + row.bill, 0))}. Total outstanding
+          above includes all guests.
+        </p>
+      ) : null}
+      {error ? (
+        <div className={styles.warning} role="alert">
+          Could not load bills. Check your connection and try again.{' '}
+          <Button variant="secondary" onClick={view === 'pending' ? unpaid.retry : refresh}>
+            Retry
+          </Button>
+        </div>
+      ) : null}
 
       {skipped > 0 ? (
         <p className={styles.warning} role="alert">
@@ -118,15 +231,24 @@ export function SessionLogPage() {
         </p>
       ) : null}
 
-      {grouped.length === 0 && !loading ? (
-        <p className={styles.empty}>No sessions logged in this range.</p>
+      {grouped.length === 0 && !loading && !error ? (
+        <p className={styles.empty}>
+          {search.trim()
+            ? 'No guests match your search.'
+            : view === 'pending'
+              ? 'All caught up — no unpaid bills.'
+              : 'No sessions logged in this range.'}
+        </p>
       ) : null}
 
       {grouped.map(({ day, entries, total }) => (
         <div key={day} className={styles.dayBlock}>
           <header className={styles.dayHeader}>
             <h3>{format(new Date(day), 'EEE, d MMM yyyy')}</h3>
-            <span className={styles.dayTotal}>{fmtCurrency(total)}</span>
+            <span className={styles.dayTotal}>
+              {loading || hasMore ? 'Loaded · ' : ''}
+              {fmtCurrency(total)}
+            </span>
           </header>
           <ul className={styles.entries}>
             {entries.map((r) => (
@@ -145,7 +267,7 @@ export function SessionLogPage() {
         </div>
       ))}
 
-      {hasMore ? (
+      {hasMore && !loading ? (
         <div className={styles.loadMore}>
           <Button variant="secondary" onClick={loadMore} disabled={loadingMore}>
             {loadingMore ? 'Loading…' : 'Load more'}
@@ -185,6 +307,11 @@ export function SessionLogPage() {
             setSettling(null);
             refresh();
           }}
+          onContinued={(stationId) => {
+            setSettling(null);
+            openStation(stationId);
+            void navigate('/');
+          }}
         />
       ) : null}
 
@@ -202,6 +329,7 @@ export function SessionLogPage() {
       {pendingEdit ? (
         <EditBillingSheet
           title={`Edit bill · ${pendingEdit.guestName}`}
+          pending={pendingEdit.pending ?? false}
           currentAmount={pendingEdit.bill}
           currentPayment={pendingEdit.payment ?? 'cash'}
           currentCash={pendingEdit.cashAmount}
@@ -236,6 +364,7 @@ function Entry({ row, isAdmin, onDelete, onEdit, onSettle, onAddSnack }: EntryPr
         .join(concurrent ? ' + ' : ' → ')}`
     : station.label;
   const [billState, setBillState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const readOnly = useReadOnly();
   const [expanded, setExpanded] = useState(false);
   // Multi-table visits list per-table durations in the breakdown; the header
   // shows the wall-clock window so it can't exceed the start → end times.
@@ -304,7 +433,7 @@ function Entry({ row, isAdmin, onDelete, onEdit, onSettle, onAddSnack }: EntryPr
             <StampPill tone="info">{row.payment ? labelPayment(row.payment) : '—'}</StampPill>
           )}
           <span className={styles.entryAmount}>{fmtCurrency(row.bill)}</span>
-          {row.pending ? (
+          {row.pending && !readOnly ? (
             <>
               <Button size="sm" variant="secondary" onClick={onAddSnack}>
                 Add snack
@@ -314,37 +443,44 @@ function Entry({ row, isAdmin, onDelete, onEdit, onSettle, onAddSnack }: EntryPr
               </Button>
             </>
           ) : null}
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => void copyBill()}
-            title="Copy bill image"
-            disabled={!canReceipt}
-          >
-            {billState === 'copied' ? 'Copied ✓' : billState === 'error' ? 'Failed' : 'Bill'}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => openWhatsAppReceipt(receiptInput)}
-            title="WhatsApp receipt"
-            disabled={!canReceipt}
-          >
-            WhatsApp
-          </Button>
-          {isAdmin ? (
-            <>
-              <Button size="sm" variant="ghost" onClick={onEdit}>
-                Edit
-              </Button>
-              <Button size="sm" variant="ghost" onClick={onDelete}>
-                Delete
-              </Button>
-            </>
-          ) : null}
         </div>
       </div>
-      {expanded ? <EntryBreakdown row={row} /> : null}
+      {expanded ? (
+        <>
+          <EntryBreakdown row={row} />
+          <div className={styles.entryActions}>
+            {' '}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => void copyBill()}
+              title="Copy bill image"
+              disabled={!canReceipt}
+            >
+              {billState === 'copied' ? 'Copied ✓' : billState === 'error' ? 'Failed' : 'Bill'}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => openWhatsAppReceipt(receiptInput)}
+              title="WhatsApp receipt"
+              disabled={!canReceipt}
+            >
+              WhatsApp
+            </Button>
+            {isAdmin ? (
+              <>
+                <Button size="sm" variant="ghost" onClick={onEdit}>
+                  Edit
+                </Button>
+                <Button size="sm" variant="ghost" onClick={onDelete}>
+                  Delete
+                </Button>
+              </>
+            ) : null}
+          </div>
+        </>
+      ) : null}
       {row.remark ? <p className={styles.remark}>{row.remark}</p> : null}
     </StampCard>
   );

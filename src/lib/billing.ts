@@ -1,5 +1,5 @@
 import { requireStation } from './stations';
-import type { ExtrasItem, Pricing, Session, StationType } from './schemas';
+import type { ExtrasItem, Pricing, Session, SessionLeg, SessionLog, StationType } from './schemas';
 
 /** Flat minimum charge as a fraction of the hourly rate. */
 export const MIN_CHARGE_FACTOR = 0.6;
@@ -95,11 +95,10 @@ export function legTimeCharge(
 
 /**
  * Billable seconds for a table: wall-clock since `startMs` minus any paused
- * time already banked on the session (legacy docs only — since July 2026 a
- * continued session bills straight through its stopped gap). Clamped to ≥ 0.
+ * time already banked on the session. Clamped to ≥ 0.
  */
 export function netElapsedSec(startMs: number, nowMs: number, pausedSec = 0): number {
-  return Math.max(0, Math.floor((nowMs - startMs) / 1000) - Math.max(0, Math.floor(pausedSec)));
+  return Math.max(0, Math.floor((nowMs - startMs) / 1000 - Math.max(0, pausedSec)));
 }
 
 /**
@@ -162,7 +161,13 @@ export function liveSessionCharge(session: Session, nowMs: number): LiveCharge {
   const elapsed = netElapsedSec(session.startTime.toMillis(), nowMs, session.pausedSec ?? 0);
   const leg = legTimeCharge(elapsed, session.rateSnapshot, skipMinimumFor(session));
   return {
-    bill: round2(priorLegsTotal(session.priorLegs) + leg.sessionBill + session.extras),
+    bill: round2(
+      priorLegsTotal(session.priorLegs) +
+        leg.sessionBill +
+        session.extras +
+        sumExtras(pricedExtras(session, nowMs)) -
+        sumExtras(session.extrasItems),
+    ),
     minApplied: leg.minApplied,
   };
 }
@@ -187,4 +192,77 @@ export function fmtCurrency(amount: number): string {
     currency: 'INR',
     maximumFractionDigits: 0,
   }).format(amount);
+}
+
+/** Extra people cost ₹50 minimum, then ₹50/hour of unpaused attendance. */
+export function extraPersonCharge(durationSec: number): number {
+  return round2(Math.max(50, (Math.max(0, durationSec) * 50) / 3600));
+}
+export function sessionElapsedSec(session: Session, nowMs: number): number {
+  const sequential = session.priorLegs
+    .filter((leg) => leg.startMs == null)
+    .reduce((sum, leg) => sum + leg.durationSec, 0);
+  const concurrent = session.priorLegs
+    .filter((leg) => leg.startMs != null)
+    .reduce((sum, leg) => sum + leg.durationSec, 0);
+  return session.status === 'stopped'
+    ? Math.max(0, session.totalSec - concurrent)
+    : netElapsedSec(session.startTime.toMillis(), nowMs, session.pausedSec ?? 0) + sequential;
+}
+export interface CarriedCharges {
+  priorLegs: SessionLeg[];
+  extrasItems: ExtrasItem[];
+  extras: number;
+}
+
+/**
+ * Turns an unpaid session-log entry back into charges a live session can
+ * carry, so a guest who continues on another table settles one bill.
+ *
+ * - Every table becomes a banked leg with no wall-clock bounds — the same
+ *   shape a moved leg has — so the minimum is not charged a second time.
+ * - Snacks lose their stock link (their sale was recorded when the entry was
+ *   checked out) and extra-person lines lose their start offset (their charge
+ *   is final, and the new table's timer must not re-price them).
+ * - The carried figures always add up to the entry's bill. A manual override
+ *   lands on the last table; a discount larger than that table's charge is
+ *   carried as a single line for the whole amount owed.
+ */
+export function carriedCharges(log: SessionLog): CarriedCharges {
+  const recordedLegs: SessionLeg[] = log.legs?.length
+    ? log.legs
+    : [
+        {
+          stationId: log.stationId,
+          stationType: log.stationType,
+          durationSec: log.durationSec,
+          amount: log.sessionBill,
+          ...(log.minApplied ? { minApplied: true } : {}),
+        },
+      ];
+  const priorLegs = recordedLegs.map(({ startMs: _start, endMs: _end, ...leg }) => leg);
+  const extrasItems = log.extrasItems.map(
+    ({ stockItemId: _stock, unitCost: _cost, personStartSec: _person, ...item }) => item,
+  );
+
+  const adjust = round2(log.bill - priorLegsTotal(priorLegs) - sumExtras(extrasItems));
+  const last = priorLegs[priorLegs.length - 1]!;
+  if (last.amount + adjust >= 0) {
+    priorLegs[priorLegs.length - 1] = { ...last, amount: round2(last.amount + adjust) };
+    return { priorLegs, extrasItems, extras: sumExtras(extrasItems) };
+  }
+  return {
+    priorLegs: priorLegs.map((leg) => ({ ...leg, amount: 0 })),
+    extrasItems: [{ id: `carried-${log.id}`, name: 'Earlier visit', amount: log.bill }],
+    extras: log.bill,
+  };
+}
+
+export function pricedExtras(session: Session, nowMs: number): ExtrasItem[] {
+  const elapsed = sessionElapsedSec(session, nowMs);
+  return session.extrasItems.map((item) =>
+    item.personStartSec == null
+      ? item
+      : { ...item, amount: extraPersonCharge(elapsed - item.personStartSec) },
+  );
 }

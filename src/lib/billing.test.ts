@@ -1,3 +1,4 @@
+import { extraPersonCharge, pricedExtras } from './billing';
 import {
   calcBill,
   consolidateExtras,
@@ -312,4 +313,139 @@ test('consolidateExtras folds repeated snacks into one line', () => {
       { id: 'y', name: 'Tip', amount: 20 },
     ]),
   ).toHaveLength(2);
+});
+
+test('extra people have a one-hour minimum and proportionate later time', () => {
+  expect(extraPersonCharge(600)).toBe(50);
+  expect(extraPersonCharge(3600)).toBe(50);
+  expect(extraPersonCharge(5400)).toBe(75);
+  expect(extraPersonCharge(7200)).toBe(100);
+});
+test('extra person time excludes pauses and starts when added', () => {
+  const s = makeSession({
+    pausedSec: 1800,
+    extras: 50,
+    extrasItems: [{ id: 'person', name: 'Extra person', amount: 50, personStartSec: 1800 }],
+  });
+  expect(pricedExtras(s, 9000_000)[0]?.amount).toBe(75);
+  expect(liveSessionCharge(s, 9000_000).bill).toBe(275);
+});
+
+test('closing a parallel table does not add attendance time to an extra person', () => {
+  const s = makeSession({
+    extras: 50,
+    extrasItems: [{ id: 'person', name: 'Extra person', amount: 50, personStartSec: 0 }],
+    priorLegs: [
+      {
+        stationId: 'pool-1',
+        stationType: 'pool',
+        durationSec: 3600,
+        amount: 100,
+        startMs: 0,
+        endMs: 3600_000,
+      },
+    ],
+  });
+  expect(pricedExtras(s, 3600_000)[0]?.amount).toBe(50);
+});
+
+import { carriedCharges } from './billing';
+import { sessionLogSchema, type SessionLog } from './schemas';
+
+function makeLog(overrides: Partial<SessionLog>): SessionLog {
+  return sessionLogSchema.parse({
+    id: 'log-1',
+    stationId: 'pool-1',
+    stationType: 'pool',
+    guestId: 'g',
+    guestName: 'Asha',
+    startTime: Timestamp.fromMillis(0),
+    endTime: Timestamp.fromMillis(3600_000),
+    durationSec: 3600,
+    rateSnapshot: 100,
+    sessionBill: 100,
+    extras: 40,
+    extrasItems: [
+      {
+        id: 'cola',
+        name: 'Cola',
+        amount: 40,
+        stockItemId: 'stock-cola',
+        qty: 1,
+        unitPrice: 40,
+        unitCost: 25,
+      },
+    ],
+    bill: 140,
+    minApplied: false,
+    pending: true,
+    businessDate: '2026-10-28',
+    businessMonth: '2026-10',
+    ...overrides,
+  });
+}
+
+test('carriedCharges banks a single-table visit as a passed-through leg', () => {
+  const carried = carriedCharges(makeLog({}));
+  expect(carried.priorLegs).toEqual([
+    { stationId: 'pool-1', stationType: 'pool', durationSec: 3600, amount: 100 },
+  ]);
+  // The sale was recorded at checkout — the carried snack must not record it again.
+  expect(carried.extrasItems).toEqual([
+    { id: 'cola', name: 'Cola', amount: 40, qty: 1, unitPrice: 40 },
+  ]);
+  expect(carried.extras).toBe(40);
+  // The continued table is not charged the minimum a second time.
+  expect(skipMinimumFor(makeSession({ priorLegs: carried.priorLegs }))).toBe(true);
+});
+
+test('carriedCharges drops wall-clock bounds and extra-person offsets', () => {
+  const carried = carriedCharges(
+    makeLog({
+      sessionBill: 150,
+      extras: 50,
+      extrasItems: [{ id: 'p', name: 'Extra person', amount: 50, personStartSec: 600 }],
+      bill: 200,
+      legs: [
+        {
+          stationId: 'pool-1',
+          stationType: 'pool',
+          durationSec: 3600,
+          amount: 100,
+          startMs: 0,
+          endMs: 3600_000,
+        },
+        {
+          stationId: 'board-2',
+          stationType: 'board',
+          durationSec: 1800,
+          amount: 50,
+          startMs: 3600_000,
+          endMs: 5400_000,
+        },
+      ],
+    }),
+  );
+  expect(carried.priorLegs.every((l) => l.startMs == null && l.endMs == null)).toBe(true);
+  expect(carried.extrasItems[0]).not.toHaveProperty('personStartSec');
+  // A carried extra person keeps its final charge however long the new table runs.
+  const session = makeSession({ extras: carried.extras, extrasItems: carried.extrasItems });
+  expect(pricedExtras(session, 7200_000)[0]?.amount).toBe(50);
+});
+
+test('carriedCharges always adds up to the bill that was owed', () => {
+  const raised = carriedCharges(makeLog({ bill: 160 }));
+  expect(raised.priorLegs[0]?.amount).toBe(120);
+  expect(priorLegsTotal(raised.priorLegs) + raised.extras).toBe(160);
+
+  const discounted = carriedCharges(makeLog({ bill: 110 }));
+  expect(discounted.priorLegs[0]?.amount).toBe(70);
+  expect(priorLegsTotal(discounted.priorLegs) + discounted.extras).toBe(110);
+});
+
+test('carriedCharges carries a discount deeper than the table charge as one line', () => {
+  const carried = carriedCharges(makeLog({ bill: 30 }));
+  expect(carried.priorLegs[0]).toMatchObject({ durationSec: 3600, amount: 0 });
+  expect(carried.extrasItems).toEqual([{ id: 'carried-log-1', name: 'Earlier visit', amount: 30 }]);
+  expect(carried.extras).toBe(30);
 });

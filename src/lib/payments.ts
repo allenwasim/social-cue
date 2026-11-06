@@ -32,7 +32,7 @@ export function paymentSplit({
     case 'cash':
       return { ...zero, cash: amount };
     case 'card':
-      return { ...zero, card: amount };
+      return { ...zero, online: amount };
     case 'online':
       return { ...zero, online: amount };
     case 'mixed': {
@@ -54,7 +54,7 @@ export function labelPayment(p: PaymentMethod): string {
     case 'cash':
       return 'Cash';
     case 'card':
-      return 'Card';
+      return 'Online';
     case 'online':
       return 'Online';
     case 'mixed':
