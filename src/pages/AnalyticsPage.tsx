@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { DateRangeFilter, StampCard } from '@/components/ui';
 import { usePagedRows } from '@/hooks/usePagedRows';
-import { summarize, summarizeStock } from '@/lib/analytics';
-import { fmtCurrency, fmtDuration } from '@/lib/billing';
+import { summarize, summarizeMoney, summarizeStock } from '@/lib/analytics';
+import { fmtCurrency, fmtDuration, round2 } from '@/lib/billing';
 import { presetRange } from '@/lib/dateRange';
 import {
+  accountSchema,
   sessionLogSchema,
   stockMovementSchema,
+  type Account,
   type SessionLog,
   type StationType,
   type StockMovement,
@@ -14,8 +16,8 @@ import {
 import styles from './AnalyticsPage.module.css';
 
 export function AnalyticsPage() {
-  const [range, setRange] = useState(() => presetRange('30d'));
-  const { rows, loading } = usePagedRows<SessionLog>({
+  const [range, setRange] = useState(() => presetRange('month'));
+  const { rows, loading, total } = usePagedRows<SessionLog>({
     collectionPath: 'sessionLog',
     fetchAll: true,
     parse: (id, data) => {
@@ -25,6 +27,22 @@ export function AnalyticsPage() {
     range,
   });
   const summary = useMemo(() => summarize(rows), [rows]);
+
+  // Money comes from the ledger — the same rows and the same sums as Accounts.
+  const {
+    rows: accounts,
+    loading: accountsLoading,
+    total: accountsTotal,
+  } = usePagedRows<Account>({
+    collectionPath: 'accounts',
+    fetchAll: true,
+    parse: (id, data) => {
+      const parsed = accountSchema.safeParse({ ...data, id });
+      return parsed.success ? parsed.data : undefined;
+    },
+    range,
+  });
+  const money = useMemo(() => summarizeMoney(accounts, rows), [accounts, rows]);
 
   const { rows: movements } = usePagedRows<StockMovement>({
     collectionPath: 'stockMovements',
@@ -37,28 +55,105 @@ export function AnalyticsPage() {
   });
   const stock = useMemo(() => summarizeStock(movements), [movements]);
 
+  const busy = loading || accountsLoading;
+  // The range reads are capped; say so rather than under-report quietly.
+  const capped =
+    (total != null && total > rows.length) ||
+    (accountsTotal != null && accountsTotal > accounts.length);
+  // Every session bill is either paid (a ledger row) or still owed; anything
+  // left over means the bills and the ledger disagree.
+  const unbooked = round2(summary.totalRevenue - money.incomeBySource.session - money.unpaid);
+
   return (
     <div className={styles.page}>
       <header className={styles.header}>
         <div>
           <h1 className={styles.heading}>Analytics</h1>
           <p className={styles.lede}>
-            {loading ? 'Loading…' : `${summary.totalSessions} sessions in range.`}
+            {busy
+              ? 'Loading…'
+              : capped
+                ? 'This range holds more entries than load at once — narrow the dates for full totals.'
+                : `${summary.totalSessions} sessions in range.`}
           </p>
         </div>
       </header>
 
-      <DateRangeFilter value={range} onChange={setRange} />
+      <DateRangeFilter showMonthPicker value={range} onChange={setRange} />
 
-      <section className={styles.statRow}>
-        <BigStat label="Total revenue" value={fmtCurrency(summary.totalRevenue)} />
-        <BigStat label="Sessions" value={String(summary.totalSessions)} />
-        <BigStat label="Avg duration" value={fmtDuration(summary.avgDurationSec)} />
+      {!busy && !capped && unbooked !== 0 ? (
+        <p className={styles.warning} role="alert">
+          Session bills and the ledger differ by {fmtCurrency(Math.abs(unbooked))} in this range.
+          Run Books check on Accounts to find the entries.
+        </p>
+      ) : null}
+
+      <section className={styles.statRow} aria-label="Money">
+        <BigStat label="Income" value={fmtCurrency(money.income)} />
+        <BigStat label="Expense" value={fmtCurrency(money.expense)} />
+        <BigStat label="Profit" value={fmtCurrency(money.profit)} />
       </section>
 
       <section className={styles.grid}>
+        <StampCard accent="purple">
+          <h2 className={styles.cardHeading}>Collected</h2>
+          <p className={styles.cardNote}>Income by payment method (mixed bills split in).</p>
+          <ul className={styles.kv}>
+            <li>
+              <span>Cash</span>
+              <span className={styles.numeric}>{fmtCurrency(money.cash)}</span>
+            </li>
+            <li>
+              <span>Online</span>
+              <span className={styles.numeric}>{fmtCurrency(money.online)}</span>
+            </li>
+            <li>
+              <span>Unpaid bills</span>
+              <span className={styles.numeric}>
+                {fmtCurrency(money.unpaid)} <em className={styles.muted}>· {money.unpaidCount}</em>
+              </span>
+            </li>
+          </ul>
+        </StampCard>
+
         <StampCard accent="green">
-          <h2 className={styles.cardHeading}>Revenue by station type</h2>
+          <h2 className={styles.cardHeading}>Income by source</h2>
+          <ul className={styles.kv}>
+            <li>
+              <span>Sessions</span>
+              <span className={styles.numeric}>{fmtCurrency(money.incomeBySource.session)}</span>
+            </li>
+            <li>
+              <span>Counter snacks</span>
+              <span className={styles.numeric}>{fmtCurrency(money.incomeBySource.stock)}</span>
+            </li>
+            <li>
+              <span>Other income</span>
+              <span className={styles.numeric}>{fmtCurrency(money.incomeBySource.manual)}</span>
+            </li>
+          </ul>
+        </StampCard>
+
+        <StampCard accent="ink">
+          <h2 className={styles.cardHeading}>Sessions</h2>
+          <ul className={styles.kv}>
+            <li>
+              <span>Played</span>
+              <span className={styles.numeric}>{summary.totalSessions}</span>
+            </li>
+            <li>
+              <span>Avg duration</span>
+              <span className={styles.numeric}>{fmtDuration(summary.avgDurationSec)}</span>
+            </li>
+          </ul>
+        </StampCard>
+
+        <StampCard accent="green">
+          <h2 className={styles.cardHeading}>Session bills by station type</h2>
+          <p className={styles.cardNote}>
+            {fmtCurrency(summary.totalRevenue)} billed: {fmtCurrency(money.incomeBySource.session)}{' '}
+            paid, {fmtCurrency(money.unpaid)} unpaid.
+          </p>
           <ul className={styles.kv}>
             {(['ps4', 'board', 'pool'] as StationType[]).map((t) => (
               <li key={t}>
@@ -69,30 +164,6 @@ export function AnalyticsPage() {
                 </span>
               </li>
             ))}
-          </ul>
-        </StampCard>
-
-        <StampCard accent="purple">
-          <h2 className={styles.cardHeading}>Payment mix</h2>
-          <p className={styles.cardNote}>Money collected by method (mixed bills split in).</p>
-          <ul className={styles.kv}>
-            {(['cash', 'card', 'online'] as const).map((p) => (
-              <li key={p}>
-                <span>{p === 'cash' ? 'Cash' : p === 'card' ? 'Card' : 'Online'}</span>
-                <span className={styles.numeric}>
-                  {fmtCurrency(summary.byPayment[p].amount)}{' '}
-                  <em className={styles.muted}>· {summary.byPayment[p].count}</em>
-                </span>
-              </li>
-            ))}
-            {summary.mixedCount > 0 ? (
-              <li>
-                <span>Mixed bills</span>
-                <span className={styles.numeric}>
-                  <em className={styles.muted}>{summary.mixedCount} split</em>
-                </span>
-              </li>
-            ) : null}
           </ul>
         </StampCard>
 
@@ -111,12 +182,12 @@ export function AnalyticsPage() {
         </StampCard>
 
         <StampCard accent="paper" className={styles.wide}>
-          <h2 className={styles.cardHeading}>Revenue by hour</h2>
+          <h2 className={styles.cardHeading}>Session bills by hour</h2>
           <HourChart byHour={summary.byHour} />
         </StampCard>
 
         <StampCard accent="paper" className={styles.wide}>
-          <h2 className={styles.cardHeading}>Revenue by weekday</h2>
+          <h2 className={styles.cardHeading}>Session bills by weekday</h2>
           <WeekdayChart byWeekday={summary.byWeekday} />
         </StampCard>
 
@@ -191,14 +262,21 @@ function BigStat({ label, value }: { label: string; value: string }) {
 function HourChart({ byHour }: { byHour: number[] }) {
   const max = Math.max(1, ...byHour);
   return (
-    <ol className={styles.chart}>
-      {byHour.map((v, h) => (
-        <li key={h} className={styles.bar} title={`${h}:00 · ${fmtCurrency(v)}`}>
-          <span className={styles.barFill} style={{ height: `${(v / max) * 100}%` }} />
-          <span className={styles.barLabel}>{h}</span>
-        </li>
-      ))}
-    </ol>
+    <div
+      className={styles.chartScroll}
+      role="region"
+      aria-label="Hourly session revenue"
+      tabIndex={0}
+    >
+      <ol className={`${styles.chart} ${styles.hourChart}`}>
+        {byHour.map((v, h) => (
+          <li key={h} className={styles.bar} title={`${h}:00 · ${fmtCurrency(v)}`}>
+            <span className={styles.barFill} style={{ height: `${(v / max) * 100}%` }} />
+            <span className={styles.barLabel}>{h}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 

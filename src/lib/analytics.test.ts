@@ -1,5 +1,5 @@
 import { Timestamp } from 'firebase/firestore';
-import { monthTotals, summarize, summarizeStock } from './analytics';
+import { monthTotals, summarize, summarizeMoney, summarizeStock } from './analytics';
 import type { Account, SessionLog, StockMovement } from './schemas';
 
 function ts(iso: string): Timestamp {
@@ -35,7 +35,7 @@ test('summarize: empty input', () => {
   expect(s.topGuests).toEqual([]);
 });
 
-test('summarize: aggregates by type and payment', () => {
+test('summarize: aggregates by type', () => {
   const rows: SessionLog[] = [
     baseLog,
     { ...baseLog, id: 'b', stationId: 'board-2', stationType: 'board', bill: 80, payment: 'card' },
@@ -47,9 +47,6 @@ test('summarize: aggregates by type and payment', () => {
   expect(s.byType.pool.revenue).toBe(100);
   expect(s.byType.board.revenue).toBe(80);
   expect(s.byType.ps4.revenue).toBe(150);
-  expect(s.byPayment.cash.count).toBe(1);
-  expect(s.byPayment.card.amount).toBe(80);
-  expect(s.byPayment.online.amount).toBe(150);
 });
 
 test('summarize: top guests ranked by revenue', () => {
@@ -62,18 +59,6 @@ test('summarize: top guests ranked by revenue', () => {
   expect(s.topGuests[0]?.name).toBe('Alex');
   expect(s.topGuests[0]?.total).toBe(300);
   expect(s.topGuests[1]?.name).toBe('Bo');
-});
-
-test('summarize: mixed payment splits collected money into cash and online', () => {
-  const rows: SessionLog[] = [
-    { ...baseLog, id: 'm', payment: 'mixed', bill: 300, cashAmount: 200, onlineAmount: 100 },
-  ];
-  const s = summarize(rows);
-  expect(s.byPayment.cash.amount).toBe(200);
-  expect(s.byPayment.online.amount).toBe(100);
-  expect(s.mixedCount).toBe(1);
-  // A mixed bill isn't counted as a pure cash/online transaction.
-  expect(s.byPayment.cash.count).toBe(0);
 });
 
 const baseMove: StockMovement = {
@@ -165,4 +150,42 @@ test('monthTotals: groups income vs expense, computes profit', () => {
   expect(totals[0]?.profit).toBe(250);
   expect(totals[1]?.month).toBe('2026-04');
   expect(totals[1]?.profit).toBe(80);
+});
+
+test('summarizeMoney: every ledger row counts, split by source and payment method', () => {
+  const accounts: Account[] = [
+    baseAccount,
+    { ...baseAccount, id: 'card', amount: 80, payment: 'card' },
+    {
+      ...baseAccount,
+      id: 'mixed',
+      amount: 300,
+      payment: 'mixed',
+      cashAmount: 200,
+      onlineAmount: 100,
+    },
+    { ...baseAccount, id: 'counter', source: 'stock', category: 'snacks', amount: 40 },
+    { ...baseAccount, id: 'tip', source: 'manual', category: 'Tips', amount: 25 },
+    { ...baseAccount, id: 'rent', type: 'expense', source: 'manual', amount: 150 },
+  ];
+  const money = summarizeMoney(accounts, []);
+  expect(money.incomeBySource).toEqual({ session: 480, stock: 40, manual: 25 });
+  expect(money.income).toBe(545);
+  expect(money.expense).toBe(150);
+  expect(money.profit).toBe(395);
+  // Card is online money; a mixed bill splits into both; expenses are not netted off.
+  expect(money.cash).toBe(365);
+  expect(money.online).toBe(180);
+});
+
+test('summarizeMoney: unpaid bills are owed, not income', () => {
+  const logs: SessionLog[] = [
+    baseLog,
+    { ...baseLog, id: 'later', payment: undefined, pending: true, bill: 120 },
+    { ...baseLog, id: 'later2', payment: undefined, pending: true, bill: 60.5 },
+  ];
+  const money = summarizeMoney([baseAccount], logs);
+  expect(money.income).toBe(100);
+  expect(money.unpaid).toBe(180.5);
+  expect(money.unpaidCount).toBe(2);
 });

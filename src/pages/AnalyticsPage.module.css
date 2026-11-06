@@ -49,9 +49,19 @@
   background: var(--color-paper-2);
 }
 
+.warning {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-stamp-red) 10%, var(--color-paper));
+  border: 1px solid color-mix(in srgb, var(--color-stamp-red) 30%, transparent);
+  color: var(--color-stamp-red);
+  font-size: var(--fs-sm);
+  margin: 0;
+}
+
 .statRow {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: var(--space-3);
 }
 
@@ -76,7 +86,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: var(--space-4);
 }
 
@@ -174,4 +184,53 @@
   font-size: 9px;
   color: var(--color-ink-soft);
   font-variant-numeric: tabular-nums;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+.grid > *,
+.statRow > * {
+  min-width: 0;
+}
+.kv li {
+  gap: 8px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.numeric {
+  margin-left: auto;
+  text-align: right;
+}
+.chartScroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: 8px;
+}
+.hourChart {
+  min-width: 540px;
+}
+.bar {
+  min-width: 0;
+}
+.barLabel {
+  font-size: 11px;
+}
+.bigValue {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .statRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bigValue {
+    font-size: clamp(1.2rem, 5vw, 1.75rem);
+  }
+  .bigLabel {
+    letter-spacing: 0.02em;
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

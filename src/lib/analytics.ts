@@ -1,5 +1,6 @@
+import { round2 } from './billing';
 import { paymentSplit } from './payments';
-import type { Account, SessionLog, StationType, StockMovement } from './schemas';
+import type { Account, AccountSource, SessionLog, StationType, StockMovement } from './schemas';
 
 export interface AnalyticsSummary {
   totalSessions: number;
@@ -7,10 +8,6 @@ export interface AnalyticsSummary {
   avgDurationSec: number;
 
   byType: Record<StationType, { sessions: number; revenue: number; avgDurationSec: number }>;
-  /** `amount` is money actually collected by that method (mixed bills split in). */
-  byPayment: Record<'cash' | 'card' | 'online', { count: number; amount: number }>;
-  /** Number of bills settled with a cash+online split. */
-  mixedCount: number;
   byHour: number[]; // 24 buckets, revenue per starting hour
   byWeekday: number[]; // 7 buckets, Sun..Sat, revenue
   topGuests: { name: string; total: number; count: number }[];
@@ -23,41 +20,18 @@ export function summarize(rows: SessionLog[]): AnalyticsSummary {
     board: { sessions: 0, revenue: 0, avgDurationSec: 0 },
     pool: { sessions: 0, revenue: 0, avgDurationSec: 0 },
   };
-  const byPayment: AnalyticsSummary['byPayment'] = {
-    cash: { count: 0, amount: 0 },
-    card: { count: 0, amount: 0 },
-    online: { count: 0, amount: 0 },
-  };
   const byHour = new Array<number>(24).fill(0);
   const byWeekday = new Array<number>(7).fill(0);
   const guestAcc = new Map<string, { name: string; total: number; count: number }>();
   const largeTableSplit = { split: 0, full: 0 };
 
   let totalDuration = 0;
-  let mixedCount = 0;
 
   for (const r of rows) {
     const type = r.stationType;
     byType[type].sessions += 1;
     byType[type].revenue += r.bill;
     byType[type].avgDurationSec += r.durationSec;
-
-    // Route collected money into the right buckets; mixed bills split across
-    // two. Pay-later rows have no method yet — their revenue counts, but the
-    // payment breakdown only ever shows money actually collected.
-    if (r.payment) {
-      const split = paymentSplit({
-        payment: r.payment,
-        amount: r.bill,
-        cashAmount: r.cashAmount,
-        onlineAmount: r.onlineAmount,
-      });
-      byPayment.cash.amount += split.cash;
-      byPayment.card.amount += split.card;
-      byPayment.online.amount += split.online;
-      if (r.payment === 'mixed') mixedCount += 1;
-      else byPayment[r.payment].count += 1;
-    }
 
     const start = r.startTime.toDate();
     byHour[start.getHours()] = (byHour[start.getHours()] ?? 0) + r.bill;
@@ -91,12 +65,70 @@ export function summarize(rows: SessionLog[]): AnalyticsSummary {
     totalRevenue,
     avgDurationSec,
     byType,
-    byPayment,
-    mixedCount,
     byHour,
     byWeekday,
     topGuests,
     largeTableSplit,
+  };
+}
+
+export interface MoneySummary {
+  income: number;
+  /** Income by origin: session checkouts, counter snack sales, manual entries. */
+  incomeBySource: Record<AccountSource, number>;
+  expense: number;
+  profit: number;
+  /** Income collected by method (mixed rows split in); expenses aren't netted off. */
+  cash: number;
+  online: number;
+  /** Pay-later bills in range not yet settled: played, but not in the ledger until paid. */
+  unpaid: number;
+  unpaidCount: number;
+}
+
+/**
+ * The money figures Accounts and Analytics both show, computed in one place
+ * so the two pages cannot disagree. Everything collected or spent comes from
+ * the ledger; bills still owed come from the session log, because they reach
+ * the ledger only when settled.
+ */
+export function summarizeMoney(accounts: Account[], logs: SessionLog[]): MoneySummary {
+  const incomeBySource: Record<AccountSource, number> = { session: 0, stock: 0, manual: 0 };
+  let expense = 0;
+  let cash = 0;
+  let online = 0;
+  for (const a of accounts) {
+    if (a.type === 'expense') {
+      expense += a.amount;
+      continue;
+    }
+    incomeBySource[a.source] += a.amount;
+    if (a.payment) {
+      const split = paymentSplit({
+        payment: a.payment,
+        amount: a.amount,
+        cashAmount: a.cashAmount,
+        onlineAmount: a.onlineAmount,
+      });
+      cash += split.cash;
+      online += split.online;
+    }
+  }
+  const unpaidLogs = logs.filter((l) => l.pending);
+  const income = round2(incomeBySource.session + incomeBySource.stock + incomeBySource.manual);
+  return {
+    income,
+    incomeBySource: {
+      session: round2(incomeBySource.session),
+      stock: round2(incomeBySource.stock),
+      manual: round2(incomeBySource.manual),
+    },
+    expense: round2(expense),
+    profit: round2(income - expense),
+    cash: round2(cash),
+    online: round2(online),
+    unpaid: round2(unpaidLogs.reduce((sum, l) => sum + l.bill, 0)),
+    unpaidCount: unpaidLogs.length,
   };
 }
 
