@@ -35,10 +35,10 @@ function AdminsCard() {
 
   return (
     <StampCard accent="paper">
-      <h2 className={styles.sectionHeading}>Admins & staff</h2>
+      <h2 className={styles.sectionHeading}>Admins, staff & shareholders</h2>
       <p className={styles.sectionLede}>
-        Promote staff to admin or demote back to staff. The seed admin ({SEED_ADMIN_EMAIL}) cannot
-        be demoted from the UI.
+        Assign admin, staff, or shareholder (view only) access. The seed admin ({SEED_ADMIN_EMAIL})
+        cannot be demoted from the UI.
       </p>
       <ul className={styles.userList}>
         {users.map((u) => (
@@ -57,13 +57,13 @@ function AdminsCard() {
 interface UserRowProps {
   user: User;
   isSelf: boolean;
-  onSetRole: (role: 'staff' | 'admin') => Promise<void>;
+  onSetRole: (role: 'staff' | 'admin' | 'shareholder') => Promise<void>;
 }
 
 function UserRow({ user, isSelf, onSetRole }: UserRowProps) {
   const [busy, setBusy] = useState(false);
   const isSeed = user.email.toLowerCase() === SEED_ADMIN_EMAIL;
-  const target: 'staff' | 'admin' = user.role === 'admin' ? 'staff' : 'admin';
+  const target: 'staff' | 'admin' | 'shareholder' = user.role === 'admin' ? 'staff' : 'admin';
 
   async function flip() {
     setBusy(true);
@@ -84,6 +84,19 @@ function UserRow({ user, isSelf, onSetRole }: UserRowProps) {
         {user.displayName ? <p className={styles.userName}>{user.displayName}</p> : null}
       </div>
       <div className={styles.rowActions}>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={busy || isSeed}
+          onClick={() => {
+            setBusy(true);
+            void onSetRole(user.role === 'shareholder' ? 'staff' : 'shareholder').finally(() =>
+              setBusy(false),
+            );
+          }}
+        >
+          {user.role === 'shareholder' ? 'Make staff' : 'Make shareholder (view only)'}
+        </Button>
         <StampPill tone={user.role === 'admin' ? 'info' : 'neutral'}>{user.role}</StampPill>
         <Button
           size="sm"

@@ -165,7 +165,7 @@ export const whitelistSchema = z.object({
 });
 export type Whitelist = z.infer<typeof whitelistSchema>;
 
-export const userRoleSchema = z.enum(['staff', 'admin']);
+export const userRoleSchema = z.enum(['staff', 'admin', 'shareholder']);
 export type UserRole = z.infer<typeof userRoleSchema>;
 
 export const userSchema = z.object({

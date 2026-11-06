@@ -1,3 +1,4 @@
+import { useReadOnly } from '@/hooks/useReadOnly';
 import { useEffect, useRef, useState } from 'react';
 import { Button, BottomSheet, ConfirmDialog, StampCard } from '@/components/ui';
 import { GameForm } from '@/components/modals/GameForm';
@@ -7,6 +8,7 @@ import type { Game } from '@/lib/schemas';
 import styles from './GamesAdminPage.module.css';
 
 export function GamesAdminPage() {
+  const readOnly = useReadOnly();
   const { games, loading, addGame, updateGame, deleteGame } = useGames();
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Game | null>(null);
@@ -54,7 +56,7 @@ export function GamesAdminPage() {
             on the public status page&apos;s Games tab.
           </p>
         </div>
-        <Button onClick={() => setAdding(true)}>Add game</Button>
+        {!readOnly ? <Button onClick={() => setAdding(true)}>Add game</Button> : null}
       </header>
 
       {games.length === 0 ? (
@@ -85,10 +87,20 @@ export function GamesAdminPage() {
                     <p className={styles.gameDesc}>{g.description || 'No description yet.'}</p>
                   </div>
                   <div className={styles.gameActions}>
-                    <Button size="sm" variant="ghost" onClick={() => setEditing(g)}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={readOnly}
+                      onClick={() => setEditing(g)}
+                    >
                       Edit
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setPendingDelete(g)}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={readOnly}
+                      onClick={() => setPendingDelete(g)}
+                    >
                       Delete
                     </Button>
                   </div>

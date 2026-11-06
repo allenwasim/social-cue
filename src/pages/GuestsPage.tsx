@@ -1,3 +1,4 @@
+import { useReadOnly } from '@/hooks/useReadOnly';
 import { useMemo, useState } from 'react';
 import { Button, ConfirmDialog, Input, StampCard } from '@/components/ui';
 import { AddGuestForm } from '@/components/modals/AddGuestForm';
@@ -10,6 +11,7 @@ import type { Guest } from '@/lib/schemas';
 import styles from './GuestsPage.module.css';
 
 export function GuestsPage() {
+  const readOnly = useReadOnly();
   const { guests, loading, addGuest, updateGuest, deleteGuest } = useGuests();
   const { sessions } = useSessions();
   const auth = useAuthContext();
@@ -64,7 +66,7 @@ export function GuestsPage() {
           >
             Save all to contacts
           </Button>
-          <Button onClick={() => setAdding(true)}>Add guest</Button>
+          {!readOnly ? <Button onClick={() => setAdding(true)}>Add guest</Button> : null}
         </div>
       </header>
 
@@ -86,7 +88,9 @@ export function GuestsPage() {
             <GuestRow
               guest={g}
               canDelete={isAdmin}
-              onEdit={() => setEditing(g)}
+              onEdit={() => {
+                if (!readOnly) setEditing(g);
+              }}
               onDelete={() => setPendingDelete(g)}
             />
           </li>
@@ -141,6 +145,7 @@ interface GuestRowProps {
 }
 
 function GuestRow({ guest, canDelete, onEdit, onDelete }: GuestRowProps) {
+  const readOnly = useReadOnly();
   return (
     <StampCard accent="paper" padded={false} className={styles.row}>
       <div className={styles.rowBody}>
@@ -158,7 +163,7 @@ function GuestRow({ guest, canDelete, onEdit, onDelete }: GuestRowProps) {
           >
             Call
           </Button>
-          <Button size="sm" variant="ghost" onClick={onEdit}>
+          <Button size="sm" variant="ghost" onClick={onEdit} disabled={readOnly}>
             Edit
           </Button>
           {canDelete ? (
