@@ -60,7 +60,7 @@ export function TableModeSwitch({ sessions }: TableModeSwitchProps) {
       </button>
       {!guard.ok ? (
         <p className={styles.hint} role="status">
-          {guard.reason}
+          Switch when tables are free
         </p>
       ) : null}
       {error ? (

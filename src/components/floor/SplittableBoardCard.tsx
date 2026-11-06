@@ -66,7 +66,7 @@ export function SplittableBoardCard({
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') onOpenStation(station.id);
       }}
-      aria-label={`Board 1 (full), ${idle ? 'available' : stopped ? 'billing' : 'occupied'}`}
+      aria-label={`Board 1 (full), ${idle ? 'available' : stopped ? 'paused' : 'occupied'}`}
     >
       <div className={styles.frame} aria-hidden="true" />
       <div className={styles.illustrationWrap}>
@@ -88,9 +88,9 @@ export function SplittableBoardCard({
           <h3 className={styles.title}>Board 1 · Full</h3>
           <StampPill
             tone={idle ? 'available' : stopped ? 'billing' : 'occupied'}
-            monogram={idle ? 'A' : stopped ? 'B' : 'O'}
+            monogram={idle ? 'A' : stopped ? 'Ⅱ' : 'O'}
           >
-            {idle ? 'Available' : stopped ? 'Billing' : 'Occupied'}
+            {idle ? 'Available' : stopped ? 'Paused' : 'Occupied'}
           </StampPill>
         </div>
         {fullSession ? (

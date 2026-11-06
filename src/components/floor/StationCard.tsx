@@ -58,9 +58,9 @@ export function StationCard({ station, session, onClick, layout }: StationCardPr
           <h3 className={styles.title}>{station.label}</h3>
           <StampPill
             tone={idle ? 'available' : stopped ? 'billing' : 'occupied'}
-            monogram={idle ? 'A' : stopped ? 'B' : 'O'}
+            monogram={idle ? 'A' : stopped ? 'Ⅱ' : 'O'}
           >
-            {idle ? 'Available' : stopped ? 'Billing' : 'Occupied'}
+            {idle ? 'Available' : stopped ? 'Paused' : 'Occupied'}
           </StampPill>
         </div>
         {session ? (
@@ -126,5 +126,5 @@ function accentFor(
 
 function statusLabel(s: Session | undefined): string {
   if (!s) return 'available';
-  return s.status === 'active' ? 'occupied' : 'billing';
+  return s.status === 'active' ? 'occupied' : 'paused';
 }
