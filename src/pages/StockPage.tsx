@@ -1,3 +1,10 @@
+import { inventoryRows, LOW_STOCK, stockProfit } from '@/lib/stockReporting';
+import { downloadXlsx } from '@/lib/exportXlsx';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { EditBillingSheet } from '@/components/modals/EditBillingSheet';
+import { updateAccountBilling, updateSessionLogBilling } from '@/lib/sessionActions';
+import { useReadOnly } from '@/hooks/useReadOnly';
 import { useMemo, useRef, useState } from 'react';
 import { format } from 'date-fns';
 import {
@@ -35,15 +42,16 @@ import {
 } from '@/lib/schemas';
 import styles from './StockPage.module.css';
 
-const LOW_STOCK = 3;
-
 export function StockPage() {
+  const readOnly = useReadOnly();
   const auth = useAuthContext();
   const isAdmin = auth.status.state === 'authed' && auth.status.user.role === 'admin';
   const { items, loading } = useStockItems();
+  const [search, setSearch] = useState('');
   const active = useMemo(() => items.filter((i) => !i.archived), [items]);
 
   const [tab, setTab] = useState<'history' | 'inventory'>('history');
+  const [historyRevision, setHistoryRevision] = useState(0);
   const [selling, setSelling] = useState(false);
   const [restocking, setRestocking] = useState(false);
   const [editing, setEditing] = useState<StockItem | null>(null);
@@ -52,6 +60,12 @@ export function StockPage() {
   const [deleting, setDeleting] = useState(false);
 
   const lowCount = active.filter((i) => i.quantity <= LOW_STOCK).length;
+
+  // A stock-take sheet: every snack on the shelf, whatever the search box says.
+  function exportInventory() {
+    const stamp = format(new Date(), 'yyyy-MM-dd_HHmm');
+    downloadXlsx(inventoryRows(active), `stock-inventory_${stamp}.xlsx`, 'Inventory');
+  }
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -77,7 +91,7 @@ export function StockPage() {
                 }.`}
           </p>
         </div>
-        <div className={styles.headerActions}>
+        <div className={styles.headerActions} hidden={readOnly}>
           <Button
             variant="secondary"
             onClick={() => setRestocking(true)}
@@ -110,34 +124,70 @@ export function StockPage() {
           </button>
         ))}
       </div>
+      <Input
+        label="Search stock"
+        type="search"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
 
-      {tab === 'history' ? (
-        <StockHistory isAdmin={isAdmin} items={items} />
-      ) : (
+      <div hidden={tab !== 'history'}>
+        <StockHistory key={historyRevision} isAdmin={isAdmin} items={items} search={search} />
+      </div>
+      {tab === 'inventory' ? (
         <>
+          <div className={styles.inventoryBar}>
+            <Button
+              variant="secondary"
+              onClick={exportInventory}
+              disabled={loading || active.length === 0}
+            >
+              Export .xlsx
+            </Button>
+          </div>
           {!loading && active.length === 0 ? (
             <p className={styles.empty}>No snacks yet. Add one to start tracking inventory.</p>
           ) : null}
+          {active.length > 0 &&
+          !active.some((item) => item.name.toLowerCase().includes(search.trim().toLowerCase())) ? (
+            <p className={styles.empty}>No stock matches your search.</p>
+          ) : null}
           <div className={styles.grid}>
-            {active.map((item) => (
-              <ItemCard
-                key={item.id}
-                item={item}
-                isAdmin={isAdmin}
-                onEdit={() => setEditing(item)}
-                onDelete={() => setPendingDelete(item)}
-              />
-            ))}
+            {active
+              .filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
+              .map((item) => (
+                <ItemCard
+                  key={item.id}
+                  item={item}
+                  isAdmin={isAdmin}
+                  onEdit={() => {
+                    if (!readOnly) setEditing(item);
+                  }}
+                  onDelete={() => setPendingDelete(item)}
+                />
+              ))}
           </div>
         </>
-      )}
+      ) : null}
 
       <BottomSheet open={selling} onClose={() => setSelling(false)} title="Sell snacks">
-        <SellSheet items={active} onDone={() => setSelling(false)} />
+        <SellSheet
+          items={active}
+          onDone={() => {
+            setSelling(false);
+            setHistoryRevision((v) => v + 1);
+          }}
+        />
       </BottomSheet>
 
       <BottomSheet open={restocking} onClose={() => setRestocking(false)} title="Restock">
-        <RestockSheet items={active} onDone={() => setRestocking(false)} />
+        <RestockSheet
+          items={active}
+          onDone={() => {
+            setRestocking(false);
+            setHistoryRevision((v) => v + 1);
+          }}
+        />
       </BottomSheet>
 
       <BottomSheet
@@ -184,6 +234,7 @@ interface ItemCardProps {
 }
 
 function ItemCard({ item, isAdmin, onEdit, onDelete }: ItemCardProps) {
+  const readOnly = useReadOnly();
   const tone = item.quantity === 0 ? 'occupied' : item.quantity <= LOW_STOCK ? 'info' : 'available';
   return (
     <StampCard accent="paper" className={styles.card}>
@@ -195,7 +246,7 @@ function ItemCard({ item, isAdmin, onEdit, onDelete }: ItemCardProps) {
         </div>
         <StampPill tone={tone}>{item.quantity === 0 ? 'Out' : `${item.quantity} left`}</StampPill>
       </div>
-      <div className={styles.cardActions}>
+      <div className={styles.cardActions} hidden={readOnly}>
         <Button size="sm" variant="ghost" onClick={onEdit}>
           Edit
         </Button>
@@ -284,6 +335,7 @@ function RestockSheet({ items, onDone }: { items: StockItem[]; onDone: () => voi
 
 function SellSheet({ items, onDone }: { items: StockItem[]; onDone: () => void }) {
   const [qtys, setQtys] = useState<Record<string, number>>({});
+  const [query, setQuery] = useState('');
   const [payment, setPayment] = useState<PaymentMethod>('cash');
   const [cash, setCash] = useState('');
   const [busy, setBusy] = useState(false);
@@ -293,6 +345,10 @@ function SellSheet({ items, onDone }: { items: StockItem[]; onDone: () => void }
     .map((item) => ({ item, qty: qtys[item.id] ?? 0 }))
     .filter((l) => l.qty > 0);
   const total = round2(lines.reduce((acc, l) => acc + l.item.price * l.qty, 0));
+  // Search only narrows the list; quantities picked under an earlier search
+  // stay in the cart and in the total.
+  const q = query.trim().toLowerCase();
+  const shown = q ? items.filter((item) => item.name.toLowerCase().includes(q)) : items;
 
   const parsedCash = Number(cash);
   const onlineAmount = round2(total - (parsedCash || 0));
@@ -323,8 +379,18 @@ function SellSheet({ items, onDone }: { items: StockItem[]; onDone: () => void }
 
   return (
     <div className={styles.form}>
+      <Input
+        label="Search snacks"
+        type="search"
+        placeholder="Search snacks…"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {shown.length === 0 ? (
+        <p className={styles.empty}>No snacks match “{query.trim()}”.</p>
+      ) : null}
       <ul className={styles.sellList}>
-        {items.map((item) => {
+        {shown.map((item) => {
           const qty = qtys[item.id] ?? 0;
           return (
             <li key={item.id} className={styles.sellRow}>
@@ -360,7 +426,7 @@ function SellSheet({ items, onDone }: { items: StockItem[]; onDone: () => void }
       </ul>
 
       <div className={styles.paymentRow}>
-        {(['cash', 'card', 'online', 'mixed'] as const).map((p) => (
+        {(['cash', 'online', 'mixed'] as const).map((p) => (
           <button
             key={p}
             type="button"
@@ -402,8 +468,16 @@ function SellSheet({ items, onDone }: { items: StockItem[]; onDone: () => void }
   );
 }
 
-function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[] }) {
-  const [range, setRange] = useState(() => presetRange('7d'));
+function StockHistory({
+  isAdmin,
+  items,
+  search,
+}: {
+  isAdmin: boolean;
+  items: StockItem[];
+  search: string;
+}) {
+  const [range, setRange] = useState(() => presetRange('month'));
   const [pendingDelete, setPendingDelete] = useState<StockMovement | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteNotice, setDeleteNotice] = useState<string | null>(null);
@@ -419,7 +493,7 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
     [items],
   );
   const hasActiveInventory = items.some((item) => !item.archived);
-  const { rows, loading, loadingMore, hasMore, total, loadMore, loadAll, refresh } =
+  const { rows, loading, loadingMore, hasMore, total, error, skipped, loadMore, loadAll, refresh } =
     usePagedRows<StockMovement>({
       collectionPath: 'stockMovements',
       parse: (id, data) => {
@@ -429,24 +503,17 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
       range,
       // Revenue / profit / units below are range figures — load the range.
       fetchAll: true,
+      fetchAllPageSize: 250,
     });
-  const sales = useMemo(() => rows.filter((r) => r.type === 'sale'), [rows]);
+  const sales = useMemo(
+    () =>
+      rows.filter(
+        (r) => r.type === 'sale' && r.name.toLowerCase().includes(search.trim().toLowerCase()),
+      ),
+    [rows, search],
+  );
   const grouped = useMemo(() => groupByDay(sales), [sales]);
-  const totals = useMemo(() => {
-    let revenue = 0;
-    let units = 0;
-    let profit = 0;
-    for (const r of sales) {
-      const amount = r.amount ?? 0;
-      const unitCost = costById.get(r.stockItemId);
-      revenue += amount;
-      units += r.qty;
-      // Profit = sale value − purchase value. Snacks with no cost set count
-      // their full revenue as profit until a purchase value is entered.
-      profit += amount - (unitCost ?? 0) * r.qty;
-    }
-    return { revenue, units, profit: round2(profit) };
-  }, [sales, costById]);
+  const totals = useMemo(() => stockProfit(sales, costById), [sales, costById]);
 
   // Per-snack profit so the operator can identify which stock actually earns.
   const byItem = useMemo(() => {
@@ -462,19 +529,50 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
         revenue: 0,
         profit: 0,
       };
-      const amount = r.amount ?? 0;
+      const amount = r.amount ?? (r.unitPrice ?? 0) * r.qty;
       acc.units += r.qty;
       acc.revenue += amount;
-      acc.profit += amount - (costById.get(r.stockItemId) ?? 0) * r.qty;
+      const cost = r.unitCost ?? costById.get(r.stockItemId);
+      if (cost != null) acc.profit += amount - cost * r.qty;
       m.set(r.stockItemId, acc);
     }
-    return [...m.values()].sort((a, b) => b.profit - a.profit);
+    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [sales, costById]);
 
   return (
     <section className={styles.history}>
       <DateRangeFilter value={range} onChange={setRange} />
+      {loading ? (
+        <p role="status" className={styles.rangeNote}>
+          {rows.length ? `${rows.length} entries loaded · completing totals…` : 'Loading sales…'}
+        </p>
+      ) : null}
+      {error ? (
+        <p role="alert" className={styles.error}>
+          Could not load all stock history.{' '}
+          <Button variant="ghost" onClick={refresh}>
+            Retry
+          </Button>
+        </p>
+      ) : null}
+      {skipped > 0 ? (
+        <p role="alert" className={styles.rangeNote}>
+          {skipped} stock records could not be read; totals exclude them.
+        </p>
+      ) : null}
+      {sales.some((r) => r.unitCost == null) ? (
+        <p className={styles.rangeNote}>
+          Older sales have no saved purchase cost; their profit uses the current purchase value as
+          an estimate. Missing costs are excluded from profit.
+        </p>
+      ) : null}
 
+      {totals.unknownUnits > 0 ? (
+        <p className={styles.rangeNote}>
+          {totals.unknownUnits} sold units have no purchase cost; profit and cost totals exclude
+          those units.
+        </p>
+      ) : null}
       {total != null && total > rows.length ? (
         <p className={styles.rangeNote}>
           Showing the latest {rows.length} of {total} entries — figures below cover what is loaded.
@@ -485,45 +583,83 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
         <div className={styles.historySummary}>
           <StampCard accent="green" className={styles.summaryCard}>
             <p className={styles.summaryLabel}>Snack revenue</p>
-            <p className={styles.summaryValue}>{fmtCurrency(totals.revenue)}</p>
+            <p className={styles.summaryValue}>
+              {loading || error ? '—' : fmtCurrency(totals.revenue)}
+            </p>
+          </StampCard>
+          <StampCard accent="red" className={styles.summaryCard}>
+            <p className={styles.summaryLabel}>Stock expense (cost of units sold)</p>
+            <p className={styles.summaryValue}>
+              {loading || error
+                ? '—'
+                : fmtCurrency(
+                    sales.reduce(
+                      (sum, r) => sum + (r.unitCost ?? costById.get(r.stockItemId) ?? 0) * r.qty,
+                      0,
+                    ),
+                  )}
+            </p>
           </StampCard>
           <StampCard accent="orange" className={styles.summaryCard}>
             <p className={styles.summaryLabel}>Profit</p>
-            <p className={styles.summaryValue}>{fmtCurrency(totals.profit)}</p>
+            <p className={styles.summaryValue}>
+              {loading || error ? '—' : fmtCurrency(totals.profit)}
+            </p>
+          </StampCard>
+        </div>
+      ) : null}
+
+      <details className={styles.disclosure}>
+        <summary>Stock details & profit by snack</summary>
+        <div className={styles.historySummary}>
+          {' '}
+          <StampCard accent="red" className={styles.summaryCard}>
+            <p className={styles.summaryLabel}>Restock expense (known costs)</p>
+            <p className={styles.summaryValue}>
+              {loading || error
+                ? '—'
+                : fmtCurrency(
+                    rows
+                      .filter((r) => r.type === 'restock')
+                      .reduce(
+                        (sum, r) => sum + (r.unitCost ?? costById.get(r.stockItemId) ?? 0) * r.qty,
+                        0,
+                      ),
+                  )}
+            </p>
           </StampCard>
           <StampCard accent="yellow" className={styles.summaryCard}>
             <p className={styles.summaryLabel}>Units sold</p>
-            <p className={styles.summaryValue}>{totals.units}</p>
+            <p className={styles.summaryValue}>{loading || error ? '—' : totals.units}</p>
           </StampCard>
           <StampCard accent="purple" className={styles.summaryCard}>
             <p className={styles.summaryLabel}>Total stock value</p>
             <p className={styles.summaryValue}>{fmtCurrency(totalStockValue)}</p>
           </StampCard>
         </div>
-      ) : null}
-
-      {byItem.length > 0 ? (
-        <StampCard accent="paper" className={styles.byItem}>
-          <p className={styles.byItemHeading}>Profit by snack</p>
-          <ul className={styles.byItemList}>
-            {byItem.map((it) => (
-              <li key={it.id} className={styles.byItemRow}>
-                <span className={styles.byItemName}>{it.name}</span>
-                <span className={styles.byItemUnits}>{it.units} sold</span>
-                <span
-                  className={styles.byItemProfit}
-                  data-positive={it.profit > 0}
-                  data-negative={it.profit < 0}
-                >
-                  {fmtCurrency(it.profit)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </StampCard>
-      ) : null}
-
-      {!loading && sales.length === 0 ? (
+        {byItem.length > 0 ? (
+          <StampCard accent="paper" className={styles.byItem}>
+            <p className={styles.byItemHeading}>Profit by snack</p>
+            <ul className={styles.byItemList}>
+              {byItem.map((it) => (
+                <li key={it.id} className={styles.byItemRow}>
+                  <span className={styles.byItemName}>{it.name}</span>
+                  <span className={styles.byItemUnits}>{it.units} sold</span>
+                  <span
+                    className={styles.byItemProfit}
+                    data-positive={it.profit > 0}
+                    data-negative={it.profit < 0}
+                  >
+                    {fmtCurrency(it.profit)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </StampCard>
+        ) : null}
+      </details>
+      <h2 className={styles.sectionHeading}>Sales</h2>
+      {!loading && !error && sales.length === 0 ? (
         <p className={styles.empty}>No snack sales in this range.</p>
       ) : null}
 
@@ -531,7 +667,10 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
         <div key={day} className={styles.historyDay}>
           <header className={styles.historyDayHeader}>
             <h3>{format(new Date(day), 'EEE, d MMM yyyy')}</h3>
-            <span className={styles.historyDayTotal}>{fmtCurrency(total)}</span>
+            <span className={styles.historyDayTotal}>
+              {loading || hasMore ? 'Loaded · ' : ''}
+              {fmtCurrency(total)}
+            </span>
           </header>
           <ul className={styles.historyList}>
             {entries.map((r) => (
@@ -594,7 +733,7 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
         onCancel={() => setPendingDelete(null)}
       />
 
-      {hasMore ? (
+      {hasMore && !loading ? (
         <div className={styles.loadMore}>
           <Button variant="secondary" onClick={loadMore} disabled={loadingMore}>
             {loadingMore ? 'Loading…' : 'Load more'}
@@ -629,6 +768,7 @@ function StockHistory({ isAdmin, items }: { isAdmin: boolean; items: StockItem[]
         );
       }
       setPendingDelete(null);
+      refresh();
     } catch (err) {
       setDeleteNotice(err instanceof Error ? err.message : 'Could not delete the entry.');
       setPendingDelete(null);
@@ -653,6 +793,39 @@ function EditMovementSheet({
   const [qty, setQty] = useState(String(movement.qty));
   const [amount, setAmount] = useState(movement.amount != null ? String(movement.amount) : '');
   const [amountTouched, setAmountTouched] = useState(false);
+  const [billEdit, setBillEdit] = useState<{
+    amount: number;
+    payment: PaymentMethod;
+    cash?: number;
+    pending: boolean;
+  } | null>(null);
+  async function openBill() {
+    setBusy(true);
+    setError(null);
+    try {
+      const id = movement.sessionLogId ?? movement.accountId;
+      if (!id) throw new Error('This older sale has no linked bill. Edit its payment in Accounts.');
+      const snap = await getDoc(doc(db, movement.sessionLogId ? 'sessionLog' : 'accounts', id));
+      if (!snap.exists()) throw new Error('Linked bill no longer exists.');
+      const data = snap.data() as {
+        bill?: number;
+        amount?: number;
+        payment?: PaymentMethod;
+        cashAmount?: number;
+        pending?: boolean;
+      };
+      setBillEdit({
+        amount: data.bill ?? data.amount ?? 0,
+        payment: data.payment ?? 'cash',
+        ...(data.cashAmount != null ? { cash: data.cashAmount } : {}),
+        pending: data.pending ?? false,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load bill');
+    } finally {
+      setBusy(false);
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -691,47 +864,71 @@ function EditMovementSheet({
   }
 
   return (
-    <BottomSheet open onClose={onClose} title={`Edit entry · ${movement.name}`}>
-      <div className={styles.form}>
-        <Input
-          label="Quantity (units)"
-          value={qty}
-          inputMode="numeric"
-          autoFocus
-          onChange={(e) => setQty(e.target.value)}
-          error={qtyValid ? undefined : 'Enter a whole number above zero'}
-        />
-        {movement.amount != null ? (
+    <>
+      <BottomSheet open onClose={onClose} title={`Edit entry · ${movement.name}`}>
+        <div className={styles.form}>
           <Input
-            label="Amount (₹)"
-            value={derivedAmount}
-            inputMode="decimal"
-            onChange={(e) => {
-              setAmountTouched(true);
-              setAmount(e.target.value);
-            }}
-            error={amountValid ? undefined : 'Enter a non-negative number'}
+            label="Quantity (units)"
+            value={qty}
+            inputMode="numeric"
+            autoFocus
+            onChange={(e) => setQty(e.target.value)}
+            error={qtyValid ? undefined : 'Enter a whole number above zero'}
           />
-        ) : null}
-        <p className={styles.formNote}>
-          The correction ripples: shelf count and sold tallies adjust, and for sales the linked bill
-          and accounts entry follow the new amount.
-        </p>
-        {error ? (
-          <p className={styles.error} role="alert">
-            {error}
+          {movement.amount != null ? (
+            <Input
+              label="Amount (₹)"
+              value={derivedAmount}
+              inputMode="decimal"
+              onChange={(e) => {
+                setAmountTouched(true);
+                setAmount(e.target.value);
+              }}
+              error={amountValid ? undefined : 'Enter a non-negative number'}
+            />
+          ) : null}
+          <p className={styles.formNote}>
+            The correction ripples: shelf count and sold tallies adjust, and for sales the linked
+            bill and accounts entry follow the new amount.
           </p>
-        ) : null}
-        <div className={styles.formActions}>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button onClick={() => void save()} disabled={!qtyValid || !amountValid || busy}>
-            {busy ? 'Saving…' : 'Save'}
-          </Button>
+          {movement.type === 'sale' ? (
+            <Button variant="secondary" disabled={busy} onClick={() => void openBill()}>
+              Edit linked bill / payment
+            </Button>
+          ) : null}
+          {error ? (
+            <p className={styles.error} role="alert">
+              {error}
+            </p>
+          ) : null}
+          <div className={styles.formActions}>
+            <Button variant="ghost" onClick={onClose} disabled={busy}>
+              Cancel
+            </Button>
+            <Button onClick={() => void save()} disabled={!qtyValid || !amountValid || busy}>
+              {busy ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
         </div>
-      </div>
-    </BottomSheet>
+      </BottomSheet>
+      {billEdit ? (
+        <EditBillingSheet
+          title="Edit linked bill / payment"
+          currentAmount={billEdit.amount}
+          currentPayment={billEdit.payment}
+          currentCash={billEdit.cash}
+          pending={billEdit.pending}
+          onClose={() => setBillEdit(null)}
+          onSave={async (patch) => {
+            if (movement.sessionLogId) await updateSessionLogBilling(movement.sessionLogId, patch);
+            else if (movement.accountId)
+              await updateAccountBilling({ id: movement.accountId }, patch);
+            setBillEdit(null);
+            onClose();
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 
