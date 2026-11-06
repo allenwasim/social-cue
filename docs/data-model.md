@@ -8,7 +8,7 @@ Every collection's authoritative shape is the zod schema in [`src/lib/schemas.ts
 
 Live state of a station. The doc ID **is** the station ID, so each station has at most one live session.
 
-- **Created** when staff starts a session (`Start` button in the session modal).
+- **Created** when staff starts a session (`Start` button in the session modal), or when an unpaid `sessionLog` entry is continued on a table — that session carries the entry's tables as `priorLegs`, its snacks as plain extras, and its id as `carriedLogId`.
 - **Updated** while running: `status` flips `active → stopped` when staff hits "Stop & Bill". `extrasItems` is appended to as drinks/snacks are added. `payment` and final `bill` are set on the checkout screen.
 - **Deleted** at checkout, atomically with creating the corresponding `sessionLog` entry and `accounts` income entry.
 
@@ -27,8 +27,8 @@ The customer roster.
 The permanent log of completed sessions. One row per checkout. `id` is a Firestore auto-id.
 
 - **Created** at checkout, atomically with deleting the session and writing the income entry.
-- **Never updated** except for the `remark` field (free-text note).
-- **Deleted** only by admin (rare; for mistakes).
+- **Never updated** except for the `remark` field (free-text note), and — while `pending` (pay later) — its settlement: payment, split, and the amount actually paid (`bill`).
+- **Deleted** by admin (rare; for mistakes), or by staff when continuing an unpaid entry on a table: the entry is first tagged `continuedTo: <stationId>`, and rules allow the delete only in the same write that creates that station's session with a matching `carriedLogId`, so the bill always moves rather than vanishes.
 
 Indexed on `(businessMonth ASC, startTime DESC)` so the log page can paginate by month without a client-side sort.
 
@@ -37,10 +37,11 @@ Indexed on `(businessMonth ASC, startTime DESC)` so the log page can paginate by
 The income/expense ledger. Auto-id.
 
 - **Income, source = `'session'`**: written at checkout from `sessionLog`. Has a `sessionLogId` link.
-- **Income/Expense, source = `'manual'`**: written from the Accounts page (admin only).
+- **Income/Expense, source = `'manual'`**: written from the Accounts page (admin only). Staff may write manual **expenses** from the Expenses page.
+- **Read** in full by admins and shareholders; staff may read only `type == 'expense'` rows, so their queries filter on it.
 - **Updated** only the `remark` field for session-source rows; full edit for manual rows.
 
-Indexed on `(businessMonth ASC, businessDate DESC)`.
+Indexed on `(businessMonth ASC, businessDate DESC)`, and on `(type ASC, businessDate DESC)` for the staff expense list.
 
 ### `settings/pricing`
 

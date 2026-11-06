@@ -4,7 +4,17 @@ import {
   assertFails,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, deleteDoc, Timestamp } from 'firebase/firestore';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  Timestamp,
+  where,
+} from 'firebase/firestore';
 import { authed, makeEnv, seed } from './setup';
 
 const STAFF = 'staff@example.com';
@@ -61,9 +71,28 @@ describe('staff vs admin', () => {
     await assertSucceeds(setDoc(doc(db, 'settings/pricing'), { ps4: 200, board: 80, pool: 100 }));
   });
 
-  test('staff cannot read accounts', async () => {
+  test('staff can read expense entries but not income', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const base = {
+        source: 'manual',
+        category: 'Misc',
+        amount: 100,
+        remark: '',
+        businessDate: '2026-05-24',
+        businessMonth: '2026-05',
+        createdAt: Timestamp.now(),
+      };
+      await setDoc(doc(ctx.firestore(), 'accounts/spent'), { ...base, type: 'expense' });
+      await setDoc(doc(ctx.firestore(), 'accounts/earned'), { ...base, type: 'income' });
+    });
     const db = authed(env, STAFF, 'staffuid').firestore();
-    await assertFails(getDoc(doc(db, 'accounts/x')));
+    await assertSucceeds(getDoc(doc(db, 'accounts/spent')));
+    await assertFails(getDoc(doc(db, 'accounts/earned')));
+    // A list passes only when the query itself is limited to expenses.
+    await assertSucceeds(
+      getDocs(query(collection(db, 'accounts'), where('type', '==', 'expense'))),
+    );
+    await assertFails(getDocs(collection(db, 'accounts')));
   });
 
   test('staff can create a session-source income row', async () => {
@@ -84,20 +113,38 @@ describe('staff vs admin', () => {
     );
   });
 
-  test('staff cannot create a manual expense', async () => {
+  test('staff can log a manual expense', async () => {
     const db = authed(env, STAFF, 'staffuid').firestore();
-    await assertFails(
+    await assertSucceeds(
       setDoc(doc(db, 'accounts/xyz'), {
         type: 'expense',
         source: 'manual',
-        category: 'maintenance',
+        category: 'Shop maintenance',
         amount: 500,
+        payment: 'cash',
         remark: '',
         businessDate: '2026-05-24',
         businessMonth: '2026-05',
         createdAt: Timestamp.now(),
       }),
     );
+  });
+
+  test('staff cannot log manual income or a malformed expense', async () => {
+    const db = authed(env, STAFF, 'staffuid').firestore();
+    const expense = {
+      type: 'expense',
+      source: 'manual',
+      category: 'Misc',
+      amount: 200,
+      remark: '',
+      businessDate: '2026-05-24',
+      businessMonth: '2026-05',
+      createdAt: Timestamp.now(),
+    };
+    await assertFails(setDoc(doc(db, 'accounts/inc'), { ...expense, type: 'income' }));
+    await assertFails(setDoc(doc(db, 'accounts/zero'), { ...expense, amount: 0 }));
+    await assertFails(setDoc(doc(db, 'accounts/link'), { ...expense, sessionLogId: 'log-1' }));
   });
 
   test('only admin can delete sessionLog rows', async () => {

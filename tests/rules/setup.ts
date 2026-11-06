@@ -18,7 +18,7 @@ export async function makeEnv(): Promise<RulesTestEnvironment> {
 
 export interface SeedOptions {
   whitelistEmails?: string[];
-  users?: { uid: string; email: string; role: 'staff' | 'admin' }[];
+  users?: { uid: string; email: string; role: 'staff' | 'admin' | 'shareholder' }[];
   pricing?: { ps4: number; board: number; pool: number };
   tableMode?: 'split' | 'full';
   activeSessionStationIds?: string[];

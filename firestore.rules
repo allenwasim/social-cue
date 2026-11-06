@@ -34,6 +34,14 @@ service cloud.firestore {
       return isWhitelisted() && userExists() && (userRole() == 'staff' || userRole() == 'admin');
     }
 
+    function canView() {
+      return isWhitelisted() && userExists() && userRole() in ['staff', 'admin', 'shareholder'];
+    }
+
+    function canViewAccounts() {
+      return isWhitelisted() && userExists() && userRole() in ['admin', 'shareholder'];
+    }
+
     function isAdmin() {
       return isWhitelisted() && userExists() && userRole() == 'admin';
     }
@@ -60,44 +68,70 @@ service cloud.firestore {
     }
 
     match /sessions/{stationId} {
-      allow read, create, update, delete: if isStaff();
+      allow read: if canView();
+      allow create, update, delete: if isStaff();
     }
 
     match /guests/{guestId} {
-      allow read, create, update: if isStaff();
+      allow read: if canView();
+      allow create, update: if isStaff();
       allow delete: if isAdmin();
     }
 
     match /sessionLog/{entryId} {
-      allow read: if isStaff();
+      allow read: if canView();
       allow create: if isStaff();
-      // Staff may amend the free-text remark and settle a pay-later entry
-      // (recording how it was finally paid); admins may also correct the
-      // final bill, payment method, and extras figures (the client keeps the
-      // linked accounts row and stock history in sync).
+      // Staff may amend the free-text remark, settle a pay-later entry
+      // (recording how — and how much — the guest finally paid), and tag one
+      // with the table it is about to continue on; admins may also correct
+      // the final bill, payment method, and extras figures (the client keeps
+      // the linked accounts row and stock history in sync).
       allow update: if (isStaff()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['remark']))
         || (isStaff()
             && resource.data.pending == true
             && request.resource.data.diff(resource.data).affectedKeys()
-                 .hasOnly(['payment', 'cashAmount', 'onlineAmount', 'pending']))
+                 .hasOnly(['bill', 'payment', 'cashAmount', 'onlineAmount', 'pending']))
         || (isStaff()
             && resource.data.pending == true
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['extrasItems', 'extras', 'bill']))
+        || (isStaff()
+            && resource.data.pending == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['continuedTo'])
+            && request.resource.data.continuedTo is string)
         || (isAdmin()
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['bill', 'remark', 'payment', 'cashAmount', 'onlineAmount',
                            'extras', 'extrasItems', 'pending']));
-      allow delete: if isAdmin();
+      // Staff may remove an unpaid entry only by continuing it: the same write
+      // must start a session on the tagged table that carries this entry.
+      allow delete: if isAdmin()
+        || (isStaff()
+            && resource.data.pending == true
+            && resource.data.continuedTo is string
+            && getAfter(/databases/$(database)/documents/sessions/$(resource.data.continuedTo))
+                 .data.carriedLogId == entryId);
     }
 
     match /accounts/{entryId} {
-      allow read: if isAdmin();
+      // Staff see what was spent, never income — their queries must filter
+      // on type == 'expense' for a list to pass.
+      allow read: if canViewAccounts() || (isStaff() && resource.data.type == 'expense');
       // Staff write the income rows for session checkouts and counter snack
-      // sales; everything else (manual entries, edits, deletes) is admin-only.
+      // sales, and may log a manual expense without being able to read the
+      // ledger back; everything else (manual income, edits, deletes) is
+      // admin-only.
       allow create: if isStaff()
         && (request.resource.data.source == 'session' || request.resource.data.source == 'stock');
+      allow create: if isStaff()
+        && request.resource.data.source == 'manual'
+        && request.resource.data.type == 'expense'
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && hasOnlyKeys(['type', 'source', 'category', 'amount', 'payment', 'cashAmount',
+                        'onlineAmount', 'description', 'remark', 'businessDate',
+                        'businessMonth', 'createdAt']);
       allow create, delete: if isAdmin();
       allow update: if isAdmin()
         || (isStaff()
@@ -108,7 +142,7 @@ service cloud.firestore {
     // Snack catalogue: staff add types and restock/sell; deleting a type
     // outright stays admin-only.
     match /stockItems/{itemId} {
-      allow read: if isStaff();
+      allow read: if canView();
       allow create, update: if isStaff();
       allow delete: if isAdmin();
     }
@@ -117,26 +151,26 @@ service cloud.firestore {
     // a line's figures — everything identifying the movement (item, type,
     // day, source) stays immutable.
     match /stockMovements/{moveId} {
-      allow read: if isStaff();
+      allow read: if canView();
       allow create: if isStaff();
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['qty', 'amount', 'delta']);
+             .hasOnly(['qty', 'amount', 'delta', 'payment', 'cashAmount', 'onlineAmount']);
       allow delete: if isAdmin();
     }
 
     match /settings/pricing {
-      allow read: if isStaff();
+      allow read: if canView();
       allow write: if isAdmin();
     }
 
     match /settings/tableModes {
-      allow read: if isStaff();
+      allow read: if canView();
       allow write: if isStaff() && tableModeFlipAllowed();
     }
 
     match /settings/shopStatus {
-      allow read: if isStaff();
+      allow read: if canView();
       allow write: if isStaff()
         && request.resource.data.keys().hasOnly(['open'])
         && request.resource.data.open is bool;

@@ -2,12 +2,12 @@
 
 ## Identities
 
-| Identity         | How they sign in           | What they can do                                                                                          |
-| ---------------- | -------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Anonymous        | n/a                        | Read only `public/floorStatus`. Nothing else.                                                             |
-| Whitelisted user | Google sign-in             | Promoted to `staff` or `admin` based on their `users/{uid}` doc                                           |
-| `staff`          | Whitelisted Google account | Floor / Guests / Session log / Pricing (read) / Sessions                                                  |
-| `admin`          | Whitelisted Google account | Everything `staff` can, plus Accounts / Analytics / Dashboard / Admin / Pricing (write) / table-mode flip |
+| Identity         | How they sign in           | What they can do                                                                                           |
+| ---------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Anonymous        | n/a                        | Read only `public/floorStatus`. Nothing else.                                                              |
+| Whitelisted user | Google sign-in             | Promoted to `staff` or `admin` based on their `users/{uid}` doc                                            |
+| `staff`          | Whitelisted Google account | Floor / Guests / Session log / Pricing (read) / Sessions / Expenses (log and read expenses — never income) |
+| `admin`          | Whitelisted Google account | Everything `staff` can, plus Accounts / Analytics / Dashboard / Admin / Pricing (write) / table-mode flip  |
 
 ## How "whitelist" works
 
@@ -46,7 +46,8 @@ Sharing the `/status` URL is therefore equivalent to sharing what's painted on t
 
 - Anonymous can read `public/floorStatus`; nothing else.
 - Authed-but-not-whitelisted user is denied everywhere.
-- `staff` cannot write to `accounts`, `users`, `settings/pricing`, `settings/tableModes`, `settings/whitelist`.
+- `staff` cannot write to `users`, `settings/pricing`, `settings/whitelist`; in `accounts` they may only create session/stock income rows and manual expenses, and read only expense rows.
+- `staff` can delete an unpaid `sessionLog` entry only in the write that hands it to a new session (`carriedLogId`).
 - `admin` can write to all of the above.
 - Mode flip on `settings/tableModes` is denied if the relevant guarded session doc exists.
 - Only the function service account can write `public/floorStatus`.
