@@ -17,7 +17,7 @@ const getCountFromServer = vi.hoisted(() => vi.fn());
 vi.mock('firebase/firestore', () => ({
   collection: () => ({}),
   query: (...args: unknown[]) => args,
-  where: () => ({}),
+  where: (...args: unknown[]) => ({ where: args }),
   orderBy: () => ({}),
   limit: () => ({}),
   startAfter: () => ({}),
@@ -129,4 +129,98 @@ test('disabled ranges read nothing', async () => {
   await waitFor(() => expect(result.current.loading).toBe(false));
   expect(getDocs).not.toHaveBeenCalled();
   expect(result.current.rows).toHaveLength(0);
+});
+
+test('an equality filter narrows both the pages and the count', async () => {
+  pages = [[makeDoc('e1')]];
+  const { result } = renderHook(() =>
+    usePagedRows<{ id: string }>({
+      collectionPath: 'accounts',
+      where: { field: 'type', value: 'expense' },
+      parse: (id) => ({ id }),
+      range,
+      pageSize: 5,
+    }),
+  );
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  await waitFor(() => expect(getCountFromServer).toHaveBeenCalled());
+
+  // Rules let staff list only expenses, so neither read may omit the filter.
+  const filter = { where: ['type', '==', 'expense'] };
+  const pageQuery = getDocs.mock.calls[0]?.[0] as unknown[];
+  expect(pageQuery.flat()).toContainEqual(filter);
+  expect(getCountFromServer.mock.calls[0]?.[0]).toContainEqual(filter);
+});
+
+test('exposes page one while larger continuation batches and the range total load', async () => {
+  let finish!: (value: ReturnType<typeof snapshotOf>) => void;
+  getDocs.mockResolvedValueOnce(snapshotOf([makeDoc('a'), makeDoc('b')])).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const { result } = renderHook(() =>
+    usePagedRows({
+      collectionPath: 'accounts',
+      parse: (id) => ({ id }),
+      range,
+      pageSize: 2,
+      fetchAll: true,
+      fetchAllPageSize: 10,
+    }),
+  );
+  await waitFor(() => expect(result.current.rows).toHaveLength(2));
+  expect(result.current.loading).toBe(true);
+  expect(result.current.loadingMore).toBe(true);
+  expect(getCountFromServer).toHaveBeenCalledOnce();
+  finish(snapshotOf([makeDoc('c')]));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.rows.map((r) => r.id)).toEqual(['a', 'b', 'c']);
+  expect(result.current.hasMore).toBe(false);
+});
+
+test('keeps already loaded rows when a continuation fails', async () => {
+  getDocs
+    .mockResolvedValueOnce(snapshotOf([makeDoc('a'), makeDoc('b')]))
+    .mockRejectedValueOnce(new Error('Connection interrupted'));
+  const { result } = renderHook(() =>
+    usePagedRows({
+      collectionPath: 'accounts',
+      parse: (id) => ({ id }),
+      range,
+      pageSize: 2,
+      fetchAll: true,
+    }),
+  );
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.rows).toHaveLength(2);
+  expect(result.current.error).toBe('Connection interrupted');
+  expect(result.current.hasMore).toBe(true);
+});
+
+test('a range change clears old rows and ignores stale responses', async () => {
+  let finishOld!: (value: ReturnType<typeof snapshotOf>) => void;
+  getDocs
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishOld = resolve;
+        }),
+    )
+    .mockResolvedValueOnce(snapshotOf([makeDoc('new')]));
+  const { result, rerender } = renderHook(
+    ({ selected }) =>
+      usePagedRows({
+        collectionPath: 'accounts',
+        parse: (id) => ({ id }),
+        range: selected,
+      }),
+    { initialProps: { selected: range } },
+  );
+  rerender({ selected: { ...range, from: new Date('2026-07-01') } });
+  await waitFor(() => expect(result.current.rows.map((r) => r.id)).toEqual(['new']));
+  finishOld(snapshotOf([makeDoc('old')]));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.rows.map((r) => r.id)).toEqual(['new']);
 });

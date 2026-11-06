@@ -13,11 +13,13 @@ export interface UseStockItemsResult {
  * items are kept (callers filter them) so historical movements still resolve a
  * name. Mirrors {@link useGames} / {@link usePricing}.
  */
-export function useStockItems(): UseStockItemsResult {
+export function useStockItems(enabled = true): UseStockItemsResult {
   const [items, setItems] = useState<StockItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!enabled) return;
+    setLoading(true);
     return onSnapshot(
       collection(db, 'stockItems'),
       (snap) => {
@@ -26,7 +28,7 @@ export function useStockItems(): UseStockItemsResult {
           const parsed = stockItemSchema.safeParse({ ...d.data(), id: d.id });
           if (parsed.success) next.push(parsed.data);
         });
-        next.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+        next.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
         setItems(next);
         setLoading(false);
       },
@@ -36,7 +38,7 @@ export function useStockItems(): UseStockItemsResult {
         setLoading(false);
       },
     );
-  }, []);
+  }, [enabled]);
 
   return { items, loading };
 }

@@ -13,16 +13,22 @@ interface DateRangeFilterProps {
   value: DateRange;
   onChange: (next: DateRange) => void;
   className?: string;
+  showMonthPicker?: boolean;
 }
 
 const CHIPS: { id: RangePreset; label: string }[] = [
   { id: 'today', label: 'Today' },
-  { id: '7d', label: '7 days' },
-  { id: '30d', label: '30 days' },
+  { id: 'month', label: 'This month' },
+  { id: 'previous-month', label: 'Previous month' },
   { id: 'custom', label: 'Custom' },
 ];
 
-export function DateRangeFilter({ value, onChange, className }: DateRangeFilterProps) {
+export function DateRangeFilter({
+  value,
+  onChange,
+  className,
+  showMonthPicker = false,
+}: DateRangeFilterProps) {
   function pickPreset(p: RangePreset) {
     if (p === 'custom') {
       onChange(customRange(value.from, value.to));
@@ -45,6 +51,23 @@ export function DateRangeFilter({ value, onChange, className }: DateRangeFilterP
 
   return (
     <div className={`${styles.filter} ${className ?? ''}`}>
+      <label className={styles.mobilePreset}>
+        <span className={styles.fieldLabel}>Period</span>
+        <select
+          aria-label="Date range"
+          value={value.preset}
+          onChange={(e) => pickPreset(e.target.value as RangePreset)}
+        >
+          {!CHIPS.some((chip) => chip.id === value.preset) ? (
+            <option value={value.preset}>Current range</option>
+          ) : null}
+          {CHIPS.map((chip) => (
+            <option key={chip.id} value={chip.id}>
+              {chip.label}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className={styles.chips} role="tablist" aria-label="Date range">
         {CHIPS.map((c) => (
           <button
@@ -60,6 +83,23 @@ export function DateRangeFilter({ value, onChange, className }: DateRangeFilterP
         ))}
       </div>
 
+      {showMonthPicker ? (
+        <label className={styles.field}>
+          Month
+          <input
+            type="month"
+            aria-label="Statistics month"
+            value={format(value.from, 'yyyy-MM')}
+            onChange={(e) => {
+              const d = fromInputDate(`${e.target.value}-01`);
+              if (d) {
+                const month = presetRange('month', d);
+                onChange(customRange(month.from, month.to));
+              }
+            }}
+          />
+        </label>
+      ) : null}
       {value.preset === 'custom' ? (
         <div className={styles.custom}>
           <label className={styles.field}>

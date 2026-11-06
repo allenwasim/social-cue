@@ -1,7 +1,15 @@
-import { startOfDay, endOfDay, subDays, format } from 'date-fns';
-import { businessMonth } from './businessDay';
+import {
+  startOfDay,
+  endOfDay,
+  subDays,
+  startOfMonth,
+  endOfMonth,
+  subMonths,
+  format,
+} from 'date-fns';
+import { businessDayOf, businessMonth } from './businessDay';
 
-export type RangePreset = 'today' | '7d' | '30d' | 'custom';
+export type RangePreset = 'today' | 'month' | 'previous-month' | '7d' | '30d' | 'custom';
 
 export interface DateRange {
   preset: RangePreset;
@@ -9,10 +17,22 @@ export interface DateRange {
   to: Date;
 }
 
-export function presetRange(preset: 'today' | '7d' | '30d', now: Date = new Date()): DateRange {
-  const to = endOfDay(now);
+/**
+ * A preset range ending on `day`. Ranges filter on business dates, so the
+ * default is the current *business* day: between midnight and the 6 AM
+ * rollover, "Today" is still the night being played, not an empty new date.
+ */
+export function presetRange(
+  preset: Exclude<RangePreset, 'custom'>,
+  day: Date = businessDayOf(new Date()),
+): DateRange {
+  if (preset === 'month' || preset === 'previous-month') {
+    const month = preset === 'month' ? day : subMonths(day, 1);
+    return { preset, from: startOfMonth(month), to: endOfMonth(month) };
+  }
+  const to = endOfDay(day);
   const days = preset === 'today' ? 1 : preset === '7d' ? 7 : 30;
-  const from = startOfDay(subDays(now, days - 1));
+  const from = startOfDay(subDays(day, days - 1));
   return { preset, from, to };
 }
 

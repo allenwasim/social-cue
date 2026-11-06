@@ -29,6 +29,15 @@ export interface UsePagedRowsOptions<T> {
   enabled?: boolean;
   /** Pull the whole range up front — for views that aggregate it, like Analytics. */
   fetchAll?: boolean;
+  /** Larger continuation batches reduce round trips without delaying the first page. */
+  fetchAllPageSize?: number;
+  /**
+   * Narrows the range to documents where `field == value`. Needed when rules
+   * only allow a slice of the collection (staff may read expenses, not the
+   * whole ledger): the query itself must prove it stays inside that slice.
+   * Pair it with a composite index on (field, dateField desc).
+   */
+  where?: { field: string; value: string };
 }
 
 export interface UsePagedRowsResult<T> {
@@ -68,8 +77,12 @@ export function usePagedRows<T>({
   pageSize = DEFAULT_PAGE_SIZE,
   enabled = true,
   fetchAll = false,
+  fetchAllPageSize = pageSize,
+  where: equals,
 }: UsePagedRowsOptions<T>): UsePagedRowsResult<T> {
   const { from, to } = rangeDateStrings(range);
+  const equalsField = equals?.field;
+  const equalsValue = equals?.value;
 
   const [rows, setRows] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,19 +106,28 @@ export function usePagedRows<T>({
    * page?" by the parsed count stops early the moment one document fails
    * validation, which is how a 30-day range came back holding a week.
    */
+  // The range as one query; pages and the count both read exactly this, so a
+  // filtered view needs only the one index.
+  const rangeQuery = useCallback(
+    () =>
+      query(
+        collection(db, collectionPath),
+        ...(equalsField != null ? [where(equalsField, '==', equalsValue)] : []),
+        where(dateField, '>=', from),
+        where(dateField, '<=', to),
+        orderBy(dateField, 'desc'),
+      ),
+    [collectionPath, dateField, from, to, equalsField, equalsValue],
+  );
+
   const fetchPage = useCallback(
     async (
       after: QueryDocumentSnapshot | null,
       generation: number,
+      size = pageSize,
     ): Promise<{ rows: T[]; size: number }> => {
-      const constraints = [
-        where(dateField, '>=', from),
-        where(dateField, '<=', to),
-        orderBy(dateField, 'desc'),
-        ...(after ? [startAfter(after)] : []),
-        limit(pageSize),
-      ];
-      const snap = await getDocs(query(collection(db, collectionPath), ...constraints));
+      const constraints = [...(after ? [startAfter(after)] : []), limit(size)];
+      const snap = await getDocs(query(rangeQuery(), ...constraints));
       if (generation !== generationRef.current) return { rows: [], size: 0 };
 
       const next: T[] = [];
@@ -124,10 +146,10 @@ export function usePagedRows<T>({
         setSkipped((prev) => prev + dropped);
       }
       cursorRef.current = snap.docs[snap.docs.length - 1] ?? cursorRef.current;
-      setHasMore(snap.size === pageSize);
+      setHasMore(snap.size === size);
       return { rows: next, size: snap.size };
     },
-    [collectionPath, dateField, from, to, pageSize],
+    [collectionPath, rangeQuery, pageSize],
   );
 
   // First page + exact range count whenever the range (or refresh key) changes.
@@ -135,6 +157,9 @@ export function usePagedRows<T>({
     const generation = generationRef.current + 1;
     generationRef.current = generation;
     cursorRef.current = null;
+    setLoadingMore(false);
+    setRows([]);
+    setHasMore(false);
     if (!enabled) {
       setRows([]);
       setLoading(false);
@@ -147,46 +172,51 @@ export function usePagedRows<T>({
     setTotal(null);
     setSkipped(0);
 
+    // Count independently; it must not wait for every page of a large month.
+    void getCountFromServer(rangeQuery())
+      .then((snapshot) => {
+        if (generation === generationRef.current) setTotal(snapshot.data().count);
+      })
+      .catch(() => {
+        /* Counts are optional; rows can still load. */
+      });
+
     void (async () => {
       try {
         const first = await fetchPage(null, generation);
         if (generation !== generationRef.current) return;
         setRows(first.rows);
-        // Views that aggregate the range need every row, not just page one.
+        // Render page one immediately; finish range totals in larger batches.
         if (fetchAll && first.size === pageSize) {
-          let size = first.size;
-          for (let page = 1; page < MAX_AUTO_PAGES && size === pageSize; page += 1) {
-            const batch = await fetchPage(cursorRef.current, generation);
+          setLoadingMore(true);
+          const maxDocuments = MAX_AUTO_PAGES * pageSize;
+          let loaded = first.size;
+          while (loaded < maxDocuments) {
+            const batchSize = Math.min(Math.max(pageSize, fetchAllPageSize), maxDocuments - loaded);
+            const batch = await fetchPage(cursorRef.current, generation, batchSize);
             if (generation !== generationRef.current) return;
-            size = batch.size;
+            loaded += batch.size;
             setRows((prev) => [...prev, ...batch.rows]);
+            if (batch.size < batchSize) break;
           }
         }
       } catch (err) {
         if (generation !== generationRef.current) return;
-        setRows([]);
         setError(err instanceof Error ? err.message : 'Could not load entries.');
       } finally {
-        if (generation === generationRef.current) setLoading(false);
-      }
-
-      try {
-        const countSnap = await getCountFromServer(
-          query(
-            collection(db, collectionPath),
-            where(dateField, '>=', from),
-            where(dateField, '<=', to),
-          ),
-        );
-        if (generation === generationRef.current) setTotal(countSnap.data().count);
-      } catch {
-        // A missing count is cosmetic — the list still works.
+        if (generation === generationRef.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     })();
-  }, [collectionPath, dateField, from, to, reloadKey, fetchPage, enabled, fetchAll, pageSize]);
+    return () => {
+      generationRef.current += 1;
+    };
+  }, [rangeQuery, reloadKey, fetchPage, enabled, fetchAll, pageSize, fetchAllPageSize]);
 
   const loadMore = useCallback(() => {
-    if (loadingMore || !hasMore) return;
+    if (loading || loadingMore || !hasMore) return;
     const generation = generationRef.current;
     setLoadingMore(true);
     void (async () => {
@@ -202,10 +232,10 @@ export function usePagedRows<T>({
         if (generation === generationRef.current) setLoadingMore(false);
       }
     })();
-  }, [fetchPage, hasMore, loadingMore]);
+  }, [fetchPage, hasMore, loading, loadingMore]);
 
   const loadAll = useCallback(() => {
-    if (loadingMore || !hasMore) return;
+    if (loading || loadingMore || !hasMore) return;
     const generation = generationRef.current;
     setLoadingMore(true);
     void (async () => {
@@ -224,7 +254,7 @@ export function usePagedRows<T>({
         if (generation === generationRef.current) setLoadingMore(false);
       }
     })();
-  }, [fetchPage, hasMore, loadingMore, pageSize]);
+  }, [fetchPage, hasMore, loading, loadingMore, pageSize]);
 
   const refresh = useCallback(() => setReloadKey((k) => k + 1), []);
 

@@ -7,6 +7,8 @@
 
 .chips {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   background: var(--color-paper-2);
   border-radius: var(--radius-pill);
   padding: 3px;
@@ -14,6 +16,7 @@
 }
 
 .chip {
+  min-height: 44px;
   border: none;
   background: transparent;
   padding: 6px 14px;
@@ -77,4 +80,62 @@
   outline: none;
   border-color: var(--color-controller-purple);
   box-shadow: var(--focus-ring);
+}
+
+@media (max-width: 480px) {
+  .chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    border-radius: var(--radius-md);
+  }
+  .chip {
+    padding: 8px 10px;
+  }
+  .custom {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .field {
+    min-width: 0;
+  }
+  .field input {
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+.mobilePreset {
+  display: none;
+}
+@media (max-width: 600px) {
+  .filter {
+    gap: 8px 12px;
+  }
+  .chips {
+    display: none;
+  }
+  .mobilePreset {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    min-width: 130px;
+  }
+  .mobilePreset select {
+    width: 100%;
+    min-height: 44px;
+    border: var(--border-card);
+    border-radius: var(--radius-md);
+    color: var(--color-ink);
+    background: var(--color-paper-2);
+    padding: 8px 12px;
+    font: inherit;
+  }
+  .summary {
+    flex: 1;
+    font-size: 0.75rem;
+  }
 }
