@@ -12,6 +12,7 @@ import { Flip7Page } from '@/pages/Flip7Page';
 import { SessionLogPage } from '@/pages/SessionLogPage';
 import { StockPage } from '@/pages/StockPage';
 import { AccountsPage } from '@/pages/AccountsPage';
+import { ExpensesPage } from '@/pages/ExpensesPage';
 import { AnalyticsPage } from '@/pages/AnalyticsPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { AdminPage } from '@/pages/AdminPage';
@@ -41,11 +42,14 @@ export function App() {
               <Route path="/pricing" element={<PricingPage />} />
               <Route path="/flip7" element={<Flip7Page />} />
               <Route path="/games" element={<GamesAdminPage />} />
+              <Route path="/expenses" element={<ExpensesPage />} />
 
-              <Route element={<RequireAdmin />}>
+              <Route element={<RequireAdmin allowShareholder />}>
                 <Route path="/accounts" element={<AccountsPage />} />
                 <Route path="/analytics" element={<AnalyticsPage />} />
                 <Route path="/dashboard" element={<DashboardPage />} />
+              </Route>
+              <Route element={<RequireAdmin />}>
                 <Route path="/admin" element={<AdminPage />} />
               </Route>
             </Route>
