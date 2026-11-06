@@ -8,9 +8,10 @@ import styles from './Header.module.css';
 
 interface HeaderProps {
   onMenuClick?: () => void;
+  menuOpen?: boolean;
 }
 
-export function Header({ onMenuClick }: HeaderProps) {
+export function Header({ onMenuClick, menuOpen = false }: HeaderProps) {
   const auth = useAuthContext();
   const theme = useUIStore((s) => s.theme);
   const setTheme = useUIStore((s) => s.setTheme);
@@ -38,6 +39,8 @@ export function Header({ onMenuClick }: HeaderProps) {
             className={styles.menu}
             onClick={onMenuClick}
             aria-label="Open navigation"
+            aria-expanded={menuOpen}
+            aria-controls="app-navigation"
           >
             <svg
               width={22}
@@ -52,8 +55,8 @@ export function Header({ onMenuClick }: HeaderProps) {
           </button>
         ) : null}
         <span className={styles.brand}>
-          <Logo variant="mark" size={48} />
-          <Logo variant="wordmark" size={48} />
+          <Logo variant="mark" size={48} className={styles.brandMark} />
+          <Logo variant="wordmark" size={48} className={styles.wordmark} />
         </span>
       </div>
       <div className={styles.right}>

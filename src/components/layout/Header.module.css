@@ -41,6 +41,13 @@
   background: var(--color-paper-2);
 }
 
+/* Phones reach the drawer from the bottom bar's More button instead. */
+@media (max-width: 767px) {
+  .menu {
+    display: none;
+  }
+}
+
 .date {
   font-size: var(--fs-sm);
   color: var(--color-ink-soft);
@@ -105,5 +112,51 @@
 @media (min-width: 1280px) {
   .menu {
     display: none;
+  }
+}
+
+.header {
+  flex-shrink: 0;
+}
+.menu,
+.themeBtn {
+  width: 44px;
+  height: 44px;
+}
+.right {
+  flex-shrink: 0;
+}
+.brand {
+  min-width: 0;
+}
+.wordmark {
+  min-width: 0;
+}
+@media (max-width: 767px) {
+  .header {
+    padding-inline: 12px;
+  }
+  .brandMark {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 36px;
+  }
+  .brandMark img {
+    width: 100%;
+    height: auto !important;
+  }
+  .wordmark {
+    width: clamp(90px, 28vw, 140px);
+  }
+  .wordmark img {
+    width: 100%;
+    height: auto !important;
+    max-height: 40px;
+  }
+  .user button {
+    padding-inline: 8px;
+  }
+  .right {
+    gap: 4px;
   }
 }

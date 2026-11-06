@@ -15,6 +15,13 @@
   padding: var(--space-4);
 }
 
+/* Phones: leave room so the last of the page can scroll clear of the bottom bar. */
+@media (max-width: 767px) {
+  .main {
+    padding-bottom: calc(var(--space-4) + var(--bottom-nav-height) + env(safe-area-inset-bottom));
+  }
+}
+
 /* Tablet + desktop: lock the shell to the viewport and let .main own its
    own scroll. Pages that opt-in (FloorPage) get a fit-to-screen layout;
    pages with long content scroll inside .main without the page chrome
@@ -45,5 +52,50 @@
 
   .main {
     padding: var(--space-6);
+  }
+}
+
+.main {
+  min-width: 0;
+}
+@media (max-width: 767px) {
+  .main {
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  }
+}
+@media (min-width: 768px) and (max-height: 600px) {
+  .shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .column {
+    height: auto;
+    min-height: 100dvh;
+  }
+  .main {
+    overflow: visible;
+  }
+}
+
+/* The floor uses the available viewport; history pages retain normal scrolling. */
+.shell[data-floor='true'] {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.shell[data-floor='true'] .column {
+  height: 100%;
+  min-height: 0;
+}
+.shell[data-floor='true'] .main {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+@media (max-width: 767px) {
+  .shell[data-floor='true'] .main {
+    padding: 8px 10px calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 8px);
   }
 }

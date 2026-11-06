@@ -1,0 +1,97 @@
+.bar {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .bar {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    /* Above page content and the sticky header; below the drawer, its scrim
+       and every sheet, which open over it. */
+    z-index: 15;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--color-paper);
+    border-top: var(--border-divider);
+  }
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.item:hover {
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  transition:
+    background-color 120ms var(--ease-out),
+    color 120ms var(--ease-out);
+}
+
+.label {
+  max-width: 100%;
+  padding-inline: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.active {
+  color: var(--color-ink);
+}
+
+/* Same ink-on-paper mark as the drawer's active link. */
+.active .icon {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+@media (max-width: 767px) {
+  .bar {
+    height: auto;
+    min-height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
+    padding: 4px max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom))
+      max(4px, env(safe-area-inset-left));
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.05);
+  }
+  .item {
+    min-height: 52px;
+    gap: 3px;
+    padding: 2px;
+  }
+  .label {
+    font-size: clamp(0.65rem, 2.8vw, 0.75rem);
+  }
+  .icon {
+    width: min(48px, 100%);
+    flex-shrink: 0;
+  }
+}

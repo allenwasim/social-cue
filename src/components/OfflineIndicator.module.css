@@ -11,3 +11,10 @@
   box-shadow: var(--shadow-md);
   z-index: 1000;
 }
+
+/* Inside the signed-in app on a phone, sit above the bottom bar, not on it. */
+@media (max-width: 767px) {
+  :global(body:has([data-bottom-nav])) .banner {
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + var(--space-3));
+  }
+}
