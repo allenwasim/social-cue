@@ -249,3 +249,22 @@
     grid-column: auto;
   }
 }
+
+.sectionLede,
+.userName,
+.gameName {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .userRow,
+  .whitelist > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rowActions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .rowActions button {
+    flex: 1 1 140px;
+  }
+}

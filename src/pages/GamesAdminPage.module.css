@@ -140,3 +140,36 @@
     grid-column: auto;
   }
 }
+
+@media (max-width: 767px) {
+  .page {
+    min-width: 0;
+  }
+  .header {
+    flex-wrap: wrap;
+  }
+}
+
+.gameName,
+.gameDesc {
+  overflow-wrap: anywhere;
+}
+.gameActions {
+  flex-wrap: wrap;
+}
+@media (max-width: 767px) {
+  .gameRow {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+  .gameThumbWrap {
+    width: 56px;
+    height: 56px;
+  }
+  .gameActions {
+    grid-column: 1 / -1;
+    justify-content: stretch;
+  }
+  .gameActions > button {
+    flex: 1;
+  }
+}

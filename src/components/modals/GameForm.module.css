@@ -191,3 +191,42 @@
   gap: var(--space-3);
   margin-top: var(--space-2);
 }
+
+.actions,
+.fieldHead,
+.fieldActions,
+.urlRow {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.field {
+  min-width: 0;
+}
+.tool,
+.makeCover {
+  min-height: 44px;
+}
+.remove {
+  width: 44px;
+  height: 44px;
+}
+.remove,
+.makeCover {
+  color: #fff;
+}
+.cover {
+  max-width: calc(100% - 56px);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .thumbs {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  }
+  .urlRow {
+    align-items: stretch;
+  }
+  .urlRow > :first-child {
+    flex-basis: 100%;
+  }
+}

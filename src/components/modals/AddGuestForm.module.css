@@ -15,3 +15,8 @@
   gap: var(--space-3);
   margin-top: var(--space-3);
 }
+
+.actions {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

@@ -56,3 +56,17 @@
   color: var(--color-ink-soft);
   font-size: var(--fs-sm);
 }
+
+.row {
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+  min-height: 52px;
+}
+.name {
+  overflow-wrap: anywhere;
+}
+.list {
+  max-height: min(380px, 45dvh);
+  overscroll-behavior: contain;
+}

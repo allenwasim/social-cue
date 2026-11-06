@@ -174,8 +174,8 @@
 }
 
 .step {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border: 1.5px solid rgba(30, 42, 56, 0.14);
   background: transparent;
   border-radius: 999px;
@@ -219,4 +219,24 @@
 
 .amountInput input {
   text-align: right;
+}
+
+@media (max-width: 480px) {
+  .panel {
+    padding: var(--space-3);
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2);
+  }
+  .name {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+  }
+  .stepper {
+    justify-self: end;
+  }
+  .addRow {
+    grid-template-columns: minmax(0, 1fr) 80px;
+  }
 }

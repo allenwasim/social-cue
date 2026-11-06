@@ -58,3 +58,19 @@
   color: var(--color-stamp-red);
   font-size: var(--fs-sm);
 }
+
+@media (max-width: 480px) {
+  .page {
+    padding: 16px;
+  }
+  .card {
+    padding: 24px 20px;
+    min-width: 0;
+  }
+  .heading {
+    font-size: 1.75rem;
+  }
+  .error {
+    overflow-wrap: anywhere;
+  }
+}

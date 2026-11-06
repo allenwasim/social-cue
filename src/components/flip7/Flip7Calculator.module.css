@@ -341,3 +341,33 @@
     gap: var(--space-5);
   }
 }
+
+@media (max-width: 767px) {
+  .countBtn,
+  .roundValue,
+  .roundDelete {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .playerHead {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .nameInput {
+    min-width: 120px;
+    min-height: 44px;
+  }
+  .totalWrap {
+    margin-left: auto;
+  }
+}
+@media (max-width: 540px) {
+  .addRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rankRow {
+    padding-inline: 8px;
+    gap: 8px;
+  }
+}

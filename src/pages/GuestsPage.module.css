@@ -132,3 +132,31 @@
   justify-content: flex-end;
   gap: var(--space-3);
 }
+
+@media (max-width: 767px) {
+  .page {
+    min-width: 0;
+  }
+  .header {
+    flex-wrap: wrap;
+  }
+}
+
+.name,
+.email {
+  overflow-wrap: anywhere;
+}
+.editActions {
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .actions {
+    justify-content: flex-start;
+  }
+  .actions > button {
+    flex: 1 1 auto;
+  }
+  .headerActions > button {
+    flex: 1 1 auto;
+  }
+}

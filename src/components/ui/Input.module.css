@@ -1,4 +1,5 @@
 .field {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -11,6 +12,7 @@
 }
 
 .inputWrap {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -68,9 +70,22 @@
 }
 
 .hasError .inputWrap {
+  min-width: 0;
   border-color: var(--color-stamp-red);
 }
 
 .hasError .inputWrap:focus-within {
   box-shadow: 0 0 0 3px rgba(199, 62, 58, 0.25);
+}
+
+.inputWrap {
+  width: 100%;
+}
+.input {
+  width: 100%;
+}
+@media (max-width: 767px) {
+  .input {
+    min-height: 44px;
+  }
 }

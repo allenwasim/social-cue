@@ -156,3 +156,23 @@
     display: none;
   }
 }
+
+@media (max-width: 899px) {
+  .brand {
+    flex-shrink: 1;
+  }
+  .brand img {
+    max-width: 100%;
+    object-fit: contain;
+  }
+  .menu {
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (max-width: 400px) {
+  .brand {
+    max-width: calc(100vw - 100px);
+  }
+}

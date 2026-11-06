@@ -47,3 +47,8 @@
   display: flex;
   justify-content: flex-end;
 }
+
+.actions {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

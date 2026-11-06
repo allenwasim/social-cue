@@ -77,3 +77,48 @@ a:hover {
   background: var(--color-stamp-yellow);
   color: var(--color-ink);
 }
+
+[hidden] {
+  display: none !important;
+}
+.ledger-category-select {
+  font: inherit;
+  color: inherit;
+  background: var(--color-paper, #fffdf7);
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  padding: 0.65rem;
+  width: 100%;
+  margin-top: 0.35rem;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-height) + 12px);
+}
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+input,
+textarea,
+select {
+  scroll-margin-block: 80px;
+}
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}

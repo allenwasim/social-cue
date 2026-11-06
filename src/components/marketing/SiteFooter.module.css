@@ -56,3 +56,16 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+
+.logo {
+  max-width: 100%;
+  object-fit: contain;
+}
+.link {
+  min-height: 44px;
+}
+@media (max-width: 480px) {
+  .links {
+    gap: 8px 20px;
+  }
+}

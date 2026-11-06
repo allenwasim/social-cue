@@ -50,3 +50,8 @@
   margin: var(--space-2) 0;
   object-fit: cover;
 }
+
+.content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

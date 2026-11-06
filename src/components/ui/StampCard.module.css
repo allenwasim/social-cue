@@ -73,3 +73,19 @@
 .accent-ink::before {
   border-color: rgba(243, 236, 220, 0.22);
 }
+
+.card,
+.inner {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .padded .inner {
+    padding: var(--space-4);
+  }
+}
+@media (hover: none) {
+  .interactive:hover {
+    transform: none;
+    box-shadow: var(--shadow-md);
+  }
+}

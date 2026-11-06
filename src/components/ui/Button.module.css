@@ -94,3 +94,23 @@
 .label {
   display: inline-block;
 }
+
+@media (pointer: coarse), (max-width: 600px) {
+  .button {
+    min-height: 44px;
+  }
+}
+
+.button {
+  max-width: 100%;
+}
+.label {
+  min-width: 0;
+}
+@media (max-width: 767px) {
+  .button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+}

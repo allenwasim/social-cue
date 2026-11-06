@@ -132,3 +132,28 @@
     rotate: -2.2deg;
   }
 }
+
+@media (max-width: 480px) {
+  .hero {
+    gap: 32px;
+    padding-block: 32px 48px;
+  }
+  .copy {
+    min-width: 0;
+  }
+  .headline {
+    font-size: clamp(2.25rem, 10vw, 3rem);
+    overflow-wrap: anywhere;
+  }
+  .eyebrow {
+    letter-spacing: 0.06em;
+    flex-wrap: wrap;
+  }
+  .ctaRow > a {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .sticker {
+    right: -6px;
+  }
+}
