@@ -42,6 +42,31 @@ This deletes the `sessions/{stationId}` doc and writes a zero-value `sessionLog`
 4. Add it to the `floorStatus` mirror payload in [`functions/src/syncFloorStatus.ts`](../functions/src/syncFloorStatus.ts).
 5. Tests, typecheck, build, deploy.
 
+## Change the venue's hours, phone number or address
+
+Edit [`src/lib/venue.ts`](../src/lib/venue.ts). The website's hours table, buttons, footer and the structured data search engines read are all generated from it. Then build and deploy hosting.
+
+## Update the guest reviews on the website
+
+Edit [`src/lib/reviews.ts`](../src/lib/reviews.ts). Copy each review word for word from the venue's Google listing; cut long ones with "…" and use the guest's first name and surname initial. The carousel adds dots and arrows for however many there are. Then build and deploy hosting.
+
+## Connect socialcue.in (GoDaddy) to the website
+
+The website has its own Hosting site, `thesocialcue` (see docs/architecture.md → Public website). Connect the domain to that site, not to `socialcueadminpanel`, or the bare domain opens the staff sign-in.
+
+1. Firebase Console → Hosting → **thesocialcue** → **Add custom domain** → `socialcue.in` → **Continue** → **Quick Setup**. Keep the records screen open; when it and these steps disagree, the screen wins.
+2. Add `www.socialcue.in` the same way, with the option to redirect it to `socialcue.in`.
+3. GoDaddy → **Domain Portfolio** → socialcue.in → **DNS**:
+   - Edit the **A** record for `@` (often shown as "Parked") to the IP Firebase shows (currently `199.36.158.100`); delete any other A records for `@`.
+   - Delete any **AAAA** records — Firebase cannot issue the certificate while they exist.
+   - **Add New Record → TXT**, name `@`, value exactly as Firebase shows (`hosting-site=…`). It must stay forever; Firebase uses it to renew the certificate.
+   - Replace GoDaddy's default `www` **CNAME** (pointing to `socialcue.in`) with a **CNAME**, name `www`, value `thesocialcue.web.app` — what Firebase's setup screen for www.socialcue.in asks for. Not an A record.
+   - Make sure domain **Forwarding** is off.
+4. Back in Firebase, **Verify**. Expect "Connected" within a few hours (up to 24), and the certificate up to 24 hours after that.
+5. Then switch the site's own addresses: `SITE_ORIGIN` in [`src/lib/seo.ts`](../src/lib/seo.ts), the URLs in [`public/robots.txt`](../public/robots.txt) and [`public/sitemap.xml`](../public/sitemap.xml), and the `og:image` fallback in [`index.html`](../index.html). Build and deploy.
+6. Add socialcue.in to Google Search Console and submit `https://socialcue.in/sitemap.xml`; update the Google Business Profile and Instagram links.
+7. Only if staff should sign in on socialcue.in: add it under Firebase **Authentication → Settings → Authorized domains**.
+
 ## Rotate the seed admin
 
 Run `pnpm tsx scripts/seedAdmin.ts <email>` with a service account key in `GOOGLE_APPLICATION_CREDENTIALS`. The script is idempotent — running it twice with the same email is a no-op.
@@ -52,7 +77,7 @@ Run `pnpm tsx scripts/seedAdmin.ts <email>` with a service account key in `GOOGL
 pnpm typecheck && pnpm lint && pnpm test && pnpm test:rules
 pnpm deploy:rules     # if firestore.rules / firestore.indexes.json changed
 firebase deploy --only functions   # if functions/ changed
-pnpm deploy:hosting   # ships dist/
+pnpm deploy:hosting   # ships dist/ to both Hosting sites
 ```
 
 ## Emergency: revoke a compromised account

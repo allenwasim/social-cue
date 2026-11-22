@@ -21,7 +21,7 @@ pnpm dev
 | Command               | What it does                                               |
 | --------------------- | ---------------------------------------------------------- |
 | `pnpm dev`            | Vite dev server                                            |
-| `pnpm build`          | Production build                                           |
+| `pnpm build`          | Production build, including the prerendered `/home`        |
 | `pnpm preview`        | Preview the production build locally                       |
 | `pnpm typecheck`      | `tsc --noEmit` on the whole project                        |
 | `pnpm lint`           | ESLint on src + tests                                      |
@@ -29,7 +29,7 @@ pnpm dev
 | `pnpm test:rules`     | Firestore rules unit tests (requires `firebase emulators`) |
 | `pnpm emulators`      | Firestore + Auth emulators                                 |
 | `pnpm deploy:rules`   | Deploy `firestore.rules` + indexes                         |
-| `pnpm deploy:hosting` | Build and deploy the web app                               |
+| `pnpm deploy:hosting` | Build and deploy both Hosting sites (staff app + website)  |
 
 ## Project layout
 
@@ -55,6 +55,7 @@ tests/           rules tests + unit tests
 - [docs/data-model.md](docs/data-model.md)
 - [docs/security-model.md](docs/security-model.md)
 - [docs/runbook.md](docs/runbook.md)
+- [docs/brand/guidelines.md](docs/brand/guidelines.md)
 
 ## Conventions
 

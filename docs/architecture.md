@@ -49,9 +49,19 @@ A single-page React app talking directly to Firestore over `onSnapshot`, with on
 - **CSS Modules + tokens.** Tailwind, styled-components, etc. are not worth their weight here. A small set of brand primitives in `components/ui/` plus per-component modules keeps the styling local and the bundle small.
 - **Split-table state lives in Firestore, not in code.** The fact that the large board is currently `split` or `full` is operational state, not config. It needs to survive deploys and be writeable by an admin without a release.
 
+## Public website
+
+`/home` is the marketing site and `/shelf` its games shelf. Together they read only the world-readable `public/floorStatus` doc (home) and the `games` collection (shelf). Both share one frame, `SitePage` (header, footer, skip link); on `/shelf` its section links point back to `/home#…`.
+
+- **One pure view.** `src/components/marketing/HomeView.tsx` renders the whole home page from props (floor status and the clock). `src/pages/HomePage.tsx` is a thin container that subscribes to Firestore and the clock and passes them in. Nothing in the view touches Firebase, `window` at render time, or the current time. Guest reviews are static data in `src/lib/reviews.ts`.
+- **Prerendered at build.** After the client build, `src/prerender/home.tsx` is built for Node and `scripts/prerender-home.ts` renders the view to `dist/home.html`: the built `index.html` with /home's own head (title, description, canonical URL, Open Graph, schema.org JSON-LD from `src/lib/seo.ts`) and the full page markup in `#root`. Crawlers, link previews and first paint get the real page without running JavaScript.
+- **Hydrated in place.** `src/main.tsx` calls `hydrateRoot` when `#root` already has markup and `createRoot` otherwise. The prerender renders the same state the browser's first render has (floor still loading, clock `null` via `useClock`), so the markup is adopted as-is. `src/prerender/home.test.tsx` fails on any hydration mismatch, and the build fails if the prerendered markup uses a CSS-module class the client stylesheet does not define.
+- **Served by a rewrite.** `firebase.json` rewrites `/home` to `/home.html` (no-cache) ahead of the SPA catch-all. Every other route still gets the empty shell.
+- **Two Hosting sites, one build.** The same `dist/` deploys to two sites in the project. `admin` (`socialcueadminpanel.web.app`) is where staff work: `/` is the staff floor. `website` (the custom domain `socialcue.in`, also reachable as `thesocialcue.web.app`) is the public address: its only difference is a temporary (302) redirect from `/` to `/home`, so a visitor typing the bare domain lands on the website rather than the staff sign-in. Staff routes are untouched on both.
+
 ## Build & deploy
 
-- Vite builds to `dist/`.
-- `firebase deploy --only hosting` ships `dist/`.
+- `pnpm build` runs `tsc`, the Vite client build to `dist/`, then `build:prerender` (SSR build of `src/prerender/home.tsx` to `dist-ssr/`, render to `dist/home.html`, delete `dist-ssr/`).
+- `firebase deploy --only hosting` ships `dist/` to both Hosting sites (targets `admin` and `website`, mapped in `.firebaserc`).
 - `firebase deploy --only firestore:rules,firestore:indexes` ships the rules + composite indexes.
 - `firebase deploy --only functions` ships the floor-status syncer.
