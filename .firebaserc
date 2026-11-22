@@ -1,5 +1,18 @@
 {
   "projects": {
     "default": "socialcueadminpanel"
-  }
+  },
+  "targets": {
+    "socialcueadminpanel": {
+      "hosting": {
+        "admin": [
+          "socialcueadminpanel"
+        ],
+        "website": [
+          "thesocialcue"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }
