@@ -18,4 +18,4 @@ Disallow: /analytics
 Disallow: /dashboard
 Disallow: /admin
 
-Sitemap: https://socialcueadminpanel.web.app/sitemap.xml
+Sitemap: https://socialcue.in/sitemap.xml

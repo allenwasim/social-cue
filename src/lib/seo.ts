@@ -8,12 +8,14 @@ import {
 } from './venue';
 
 /**
- * Where the public site is served. Absolute URLs (canonical, Open Graph,
- * structured data) are built from this, so a custom domain is a one-line
- * change here plus public/robots.txt, public/sitemap.xml and the og:image
- * fallback in index.html.
+ * Where the public site is served: the custom domain on the `website`
+ * Hosting site. Absolute URLs (canonical, Open Graph, structured data) are
+ * built from this, so every copy of the page — including /home on the staff
+ * site — names socialcue.in as the original. Change it together with
+ * public/robots.txt, public/sitemap.xml and the og:image fallback in
+ * index.html.
  */
-export const SITE_ORIGIN = 'https://socialcueadminpanel.web.app';
+export const SITE_ORIGIN = 'https://socialcue.in';
 export const HOME_PATH = '/home';
 /** The public games shelf, on its own page since the home page redesign. */
 export const SHELF_PATH = '/shelf';

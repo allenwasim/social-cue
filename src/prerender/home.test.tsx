@@ -44,9 +44,7 @@ test('every in-page link points at a section that exists', () => {
 
 test('the full document carries the home head and the rendered body', () => {
   const html = renderHomePage(SHELL);
-  expect(html).toContain(
-    '<link rel="canonical" href="https://socialcueadminpanel.web.app/home" />',
-  );
+  expect(html).toContain('<link rel="canonical" href="https://socialcue.in/home" />');
   expect(html).not.toContain('<title>Shell</title>');
   expect(html).toContain('id="hero-title"');
 });
