@@ -32,3 +32,26 @@
     calc(100% + 3px) 0;
   background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
 }
+
+/*
+ * A whole stamp: paper margin around the printed area, with the perforation
+ * cut as real holes by a mask, so the stamp sits correctly on any backdrop
+ * (arcs, colour bands, photos). `round` spacing keeps a whole number of holes
+ * on every edge. Masks clip box-shadow, so shadows go on a wrapper as
+ * filter: drop-shadow().
+ */
+.stamp {
+  --hole: var(--stamp-hole, 6px);
+  padding: calc(var(--hole) * 2.4);
+  background: var(--stamp-paper, var(--color-paper));
+  -webkit-mask:
+    radial-gradient(var(--hole), #0000 97%, #000) round calc(var(--hole) * -1.5)
+      calc(var(--hole) * -1.5) / calc(var(--hole) * 3) calc(var(--hole) * 3),
+    linear-gradient(#000 0 0) no-repeat 50% / calc(100% - var(--hole) * 3)
+      calc(100% - var(--hole) * 3);
+  mask:
+    radial-gradient(var(--hole), #0000 97%, #000) round calc(var(--hole) * -1.5)
+      calc(var(--hole) * -1.5) / calc(var(--hole) * 3) calc(var(--hole) * 3),
+    linear-gradient(#000 0 0) no-repeat 50% / calc(100% - var(--hole) * 3)
+      calc(100% - var(--hole) * 3);
+}

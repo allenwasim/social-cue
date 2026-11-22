@@ -1,0 +1,28 @@
+.burst {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--burst-size, 132px);
+  aspect-ratio: 1;
+  rotate: 8deg;
+  filter: drop-shadow(0 4px 0 var(--color-brand-maroon-deep));
+}
+
+.shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--color-brand-marigold);
+}
+
+.label {
+  position: relative;
+  max-width: 72%;
+  font-family: var(--font-marquee);
+  font-size: calc(var(--burst-size, 132px) * 0.15);
+  line-height: 1.05;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--color-brand-maroon-deep);
+}

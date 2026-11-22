@@ -1,6 +1,6 @@
 interface InstagramIconProps {
   size?: number;
-  className?: string;
+  className?: string | undefined;
 }
 
 export function InstagramIcon({ size = 20, className }: InstagramIconProps) {

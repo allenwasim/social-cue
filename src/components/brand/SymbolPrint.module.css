@@ -1,0 +1,15 @@
+.print {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  color: var(--print-ink, var(--color-paper));
+  opacity: var(--print-opacity, 0.08);
+  pointer-events: none;
+}
+
+.fadeTop {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--print-fade, 260px));
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--print-fade, 260px));
+}

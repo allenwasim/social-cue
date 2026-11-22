@@ -14,6 +14,20 @@
   --color-stamp-teal: #2a6f7f;
   --color-brand-maroon: #7d2a27;
 
+  /*
+   * Brand palette, sampled from the six stamps and the wordmark in the logo
+   * lockup (see docs/brand/guidelines.md). The public website is built from
+   * these; the staff app keeps the functional palette above.
+   */
+  --color-brand-maroon-deep: #5a1816;
+  --color-brand-cream: #f1e6cb;
+  --color-brand-teal: #0b6072;
+  --color-brand-marigold: #ee9800;
+  --color-brand-olive: #5e6d33;
+  --color-brand-rust: #bc3e03;
+  --color-brand-crimson: #9c2327;
+  --color-brand-charcoal: #302e2f;
+
   --color-success: #2e7d5b;
   --color-warning: #e07b3c;
   --color-danger: #c73e3a;
@@ -34,6 +48,15 @@
   --fs-xl: 1.75rem;
   --fs-2xl: 2.25rem;
   --fs-display: 3rem;
+
+  /* Website display sizes: fluid between a 360px phone and a 1440px desktop. */
+  --fs-site-hero: clamp(2.9rem, 1.6rem + 6.2vw, 7.25rem);
+  --fs-site-section: clamp(2.4rem, 1.5rem + 4.2vw, 4.9rem);
+  --fs-site-card: clamp(1.75rem, 1.4rem + 1.1vw, 2.3rem);
+  --fs-site-body: clamp(1.15rem, 1.04rem + 0.45vw, 1.42rem);
+  --fw-site-body: 500;
+  /* Width of the website's content column. */
+  --site-max: 1180px;
 
   --lh-tight: 1.15;
   --lh-snug: 1.3;
@@ -58,6 +81,11 @@
   --shadow-md: 0 6px 18px rgba(30, 42, 56, 0.08), 0 1px 2px rgba(30, 42, 56, 0.06);
   --shadow-lg: 0 24px 48px rgba(30, 42, 56, 0.14), 0 4px 12px rgba(30, 42, 56, 0.08);
   --shadow-inset-perf: inset 0 0 0 1px rgba(30, 42, 56, 0.08);
+  /* Printed-sticker shadow: a solid offset with no blur. Set
+     --shadow-hard-color on the element to tint it. */
+  --shadow-hard: 0 4px 0 var(--shadow-hard-color, var(--color-brand-maroon-deep));
+  --shadow-hard-lifted: 0 6px 0 var(--shadow-hard-color, var(--color-brand-maroon-deep));
+  --shadow-hard-pressed: 0 1px 0 var(--shadow-hard-color, var(--color-brand-maroon-deep));
 
   --border-card: 1px solid rgba(30, 42, 56, 0.1);
   --border-divider: 1px solid rgba(30, 42, 56, 0.08);
