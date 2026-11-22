@@ -8,7 +8,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && pnpm build:prerender",
+    "build:prerender": "vite build --ssr src/prerender/home.tsx --outDir dist-ssr --emptyOutDir && tsx scripts/prerender-home.ts",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "lint": "eslint .",

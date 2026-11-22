@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
-export default defineConfig({
+export default defineConfig(({ isSsrBuild }) => ({
   plugins: [react()],
   resolve: {
     alias: {
@@ -13,15 +13,21 @@ export default defineConfig({
     port: 5173,
     strictPort: false,
   },
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-router'],
-          firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore'],
-          xlsx: ['xlsx'],
+  build: isSsrBuild
+    ? {
+        // The SSR pass only renders /home to a string (scripts/prerender-home.ts);
+        // the client build has already emitted every asset it references.
+        copyPublicDir: false,
+      }
+    : {
+        rollupOptions: {
+          output: {
+            manualChunks: {
+              react: ['react', 'react-dom', 'react-router'],
+              firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore'],
+              xlsx: ['xlsx'],
+            },
+          },
         },
       },
-    },
-  },
-});
+}));

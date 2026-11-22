@@ -8,7 +8,16 @@ import globals from 'globals';
 
 export default tseslint.config(
   {
-    ignores: ['dist', 'build', 'coverage', 'node_modules', '.firebase', 'functions/lib', 'public'],
+    ignores: [
+      'dist',
+      'dist-ssr',
+      'build',
+      'coverage',
+      'node_modules',
+      '.firebase',
+      'functions/lib',
+      'public',
+    ],
   },
   {
     files: ['**/*.{js,mjs,cjs}'],

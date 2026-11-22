@@ -1,2 +1,21 @@
 User-agent: *
-Allow: /
+Allow: /home
+Allow: /shelf
+Allow: /games/
+Allow: /play/
+# Staff app: sign-in and admin screens are not for search.
+Disallow: /$
+Disallow: /login
+Disallow: /guests
+Disallow: /session-log
+Disallow: /stock
+Disallow: /pricing
+Disallow: /flip7
+Disallow: /games$
+Disallow: /expenses
+Disallow: /accounts
+Disallow: /analytics
+Disallow: /dashboard
+Disallow: /admin
+
+Sitemap: https://socialcueadminpanel.web.app/sitemap.xml
