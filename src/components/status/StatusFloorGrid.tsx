@@ -11,11 +11,10 @@ interface StatusFloorGridProps {
 }
 
 /**
- * The guest-facing floor plan: every station as a StatusStationCard laid out
- * on the venue's real floor geometry. Shared by /status and the website's
- * live-availability section. The grid-area layout is a fork of the staff
- * FloorPlan.module.css so the public look can drift without touching the
- * admin floor.
+ * The guest-facing floor plan on the website's live section: every station
+ * as a StatusStationCard laid out on the venue's real floor geometry. The
+ * grid-area layout is a fork of the staff FloorPlan.module.css so the public
+ * look can drift without touching the admin floor.
  */
 export function StatusFloorGrid({ status, now, className }: StatusFloorGridProps) {
   const nowMs = now.getTime();
@@ -27,17 +26,12 @@ export function StatusFloorGrid({ status, now, className }: StatusFloorGridProps
   );
   const mode = status.tableMode;
 
-  const card = (
-    stationId: string,
-    cellClass: string | undefined,
-    variant: 'auto' | 'full-board' = 'auto',
-  ) => (
+  const card = (stationId: string, cellClass: string | undefined) => (
     <StatusStationCard
       station={requireStation(stationId)}
       status={statusById.get(stationId) ?? 'available'}
       sinceMs={sinceById.get(stationId)}
       nowMs={nowMs}
-      variant={variant}
       className={cellClass}
     />
   );
@@ -51,7 +45,7 @@ export function StatusFloorGrid({ status, now, className }: StatusFloorGridProps
       )}
     >
       {mode === 'full' ? (
-        card('board-large-full', styles.b1Cell, 'full-board')
+        card('board-large-full', styles.b1Cell)
       ) : (
         <>
           {card('board-large-A', styles.b1aCell)}

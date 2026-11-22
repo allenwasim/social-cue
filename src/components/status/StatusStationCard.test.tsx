@@ -19,7 +19,8 @@ test('shows a live elapsed timer while occupied', () => {
       nowMs={nowMs}
     />,
   );
-  expect(screen.getByText(/Occupied · 1:05:30/)).toBeInTheDocument();
+  expect(screen.getByText('Occupied')).toBeInTheDocument();
+  expect(screen.getByText('1:05:30')).toBeInTheDocument();
 });
 
 test('billing status renders without a timer', () => {
@@ -27,13 +28,20 @@ test('billing status renders without a timer', () => {
   expect(screen.getByText('Billing')).toBeInTheDocument();
 });
 
-test('full-board variant renders the merged board', () => {
-  render(
+test('the merged board shows its full name', () => {
+  render(<StatusStationCard station={requireStation('board-large-full')} status="available" />);
+  expect(screen.getByText('Board 1 (full)')).toBeInTheDocument();
+});
+
+test('a table in use reads as station, status, then how long', () => {
+  const sinceMs = Date.UTC(2026, 0, 1, 20, 0, 0);
+  const { container } = render(
     <StatusStationCard
-      station={requireStation('board-large-full')}
-      status="available"
-      variant="full-board"
+      station={requireStation('pool-2')}
+      status="occupied"
+      sinceMs={sinceMs}
+      nowMs={sinceMs + 12 * 60 * 1000}
     />,
   );
-  expect(screen.getByText('Board 1 (full)')).toBeInTheDocument();
+  expect(container.textContent).toBe('Pool 2Occupiedfor 12:00');
 });

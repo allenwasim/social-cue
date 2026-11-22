@@ -1,0 +1,28 @@
+/* A size container, so the drawing can follow the shape it is given. */
+.canvas {
+  container-type: size;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.tall,
+.wide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 3px 5px rgba(48, 46, 47, 0.22));
+}
+
+@container (orientation: portrait) {
+  .wide {
+    display: none;
+  }
+}
+
+@container (orientation: landscape) {
+  .tall {
+    display: none;
+  }
+}

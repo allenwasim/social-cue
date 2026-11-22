@@ -1,0 +1,37 @@
+/*
+ * Status tags: bold words on a light tint of the status colour, with the
+ * words in a deeper shade of it (at least 4.5:1 on the tint). Green and red
+ * are the staff app's functional colours for free and in use; billing is
+ * yellow on the website.
+ */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 8px 16px 9px;
+  border: 1.5px solid color-mix(in srgb, var(--status) 55%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--status) 14%, var(--color-paper));
+  color: var(--status-text);
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 1.05rem;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.available {
+  --status: var(--status-available);
+  --status-text: color-mix(in srgb, var(--status-available) 75%, black);
+}
+
+.occupied {
+  --status: var(--status-occupied);
+  --status-text: color-mix(in srgb, var(--status-occupied) 75%, black);
+}
+
+.billing {
+  --status: var(--color-stamp-yellow);
+  --status-text: color-mix(in srgb, var(--color-stamp-yellow) 50%, black);
+}

@@ -30,20 +30,21 @@
     'service service service service service service';
 }
 
-/* Full board: 6 cols wide = 2× a normal board, same height as b2/b3/b4. */
+/* Full board: 6 cols wide = 2× a normal board, same height as b2/b3/b4.
+   Heights leave room for the drawing above each card's name plate. */
 .b1Cell {
   grid-area: b1;
-  aspect-ratio: 4 / 1.05;
+  aspect-ratio: 4 / 1.9;
 }
 
 .b1aCell {
   grid-area: b1a;
-  aspect-ratio: 2 / 1.05;
+  aspect-ratio: 2 / 1.9;
 }
 
 .b1bCell {
   grid-area: b1b;
-  aspect-ratio: 2 / 1.05;
+  aspect-ratio: 2 / 1.9;
 }
 
 .b2Cell,
@@ -52,11 +53,11 @@
 .p1Cell,
 .p2Cell,
 .p3Cell {
-  aspect-ratio: 2 / 1.05;
+  aspect-ratio: 2 / 1.9;
 }
 
 .ps4Cell {
-  aspect-ratio: 4 / 1;
+  aspect-ratio: 4 / 1.9;
 }
 
 .b2Cell {
@@ -94,14 +95,14 @@
   justify-content: center;
   text-align: center;
   padding: var(--space-3);
-  color: var(--color-ink-soft);
-  font-size: var(--fs-sm);
-  border: 1.5px dashed color-mix(in srgb, var(--color-brand-maroon) 35%, transparent);
+  color: var(--color-brand-maroon);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1.1rem;
+  border: 2px dashed color-mix(in srgb, var(--color-brand-maroon) 45%, transparent);
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-stamp-yellow) 18%, var(--color-paper));
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-weight: 600;
+  background: var(--color-paper);
+  font-weight: 800;
 }
 
 /* Tablet + desktop: a single 5-col × 3-row floor that fits inside the

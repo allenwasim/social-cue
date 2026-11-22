@@ -1,123 +1,89 @@
-.card {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  border-radius: var(--radius-md);
-  background: var(--accent, var(--color-paper-2));
-  border: var(--border-card);
-  box-shadow: var(--shadow-md);
+/* The grid cell: carries the shadow, which the stamp's mask would clip. */
+.cell {
+  min-width: 0;
+  min-height: 0;
+  filter: drop-shadow(0 6px 10px rgba(48, 46, 47, 0.16));
 }
 
-.accent-paper {
-  --accent: var(--color-paper-2);
-}
-
-.accent-red {
-  --accent: color-mix(in srgb, var(--color-stamp-red) 16%, var(--color-paper-2));
-}
-
-.accent-orange {
-  --accent: color-mix(in srgb, var(--color-carrom-orange) 18%, var(--color-paper-2));
-}
-
-.accent-purple {
-  --accent: color-mix(in srgb, var(--color-controller-purple) 18%, var(--color-paper-2));
-}
-
-.illustrationWrap {
-  position: absolute;
-  inset: 0;
+/*
+ * The whole card is one stamp. A free table stays plain paper; a table in use
+ * is tinted red and one being billed yellow, margin and picture alike, so the
+ * floor reads at a glance. A size container, so the tag and name scale with
+ * the card — the floor mixes small squares, tall pool tables and a wide
+ * private room.
+ */
+.stamp {
+  --stamp-hole: 4px;
+  --stamp-paper: var(--card-tint);
+  container-type: size;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-2);
-  background: color-mix(in srgb, var(--accent) 88%, transparent);
-  overflow: hidden;
-}
-
-.illustrationWrap > svg {
-  width: 100%;
+  flex-direction: column;
   height: 100%;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.18));
 }
 
-.svgVertical {
-  display: none;
+.available {
+  --card-tint: var(--color-paper);
 }
 
-.svgHorizontal {
-  display: block;
+/* Mostly red: reads as red rather than pink, and still 4.8:1 for the deep
+   maroon name. Red is the staff app's functional "in use" colour. */
+.occupied {
+  --card-tint: color-mix(in srgb, var(--status-occupied) 62%, var(--color-paper));
 }
 
-/* Inner dashed frame echoing the stamps in the lockup — desktop only, on
-   mobile the cards are too small for it to read. */
-.frame {
-  display: none;
+.billing {
+  --card-tint: color-mix(in srgb, var(--color-stamp-yellow) 50%, var(--color-paper));
 }
 
-@media (min-width: 1280px) {
-  .frame {
-    display: block;
-    position: absolute;
-    inset: 7px;
-    border: 1.5px dashed rgba(250, 246, 238, 0.85);
-    border-radius: calc(var(--radius-md) - 4px);
-    pointer-events: none;
-    z-index: 2;
-    filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.45));
-  }
-}
-
-/* Bottom name plate: station title in the brand maroon plus the status pill,
-   on a translucent paper strip like a stamp's denomination band. */
-.body {
-  position: absolute;
-  inset: auto 0 0 0;
-  z-index: 2;
+/* Visual order: tag, drawing, name. */
+.tagRow {
+  order: -1;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: 5px 9px;
-  background: color-mix(in srgb, var(--color-paper) 92%, transparent);
-  backdrop-filter: blur(6px);
-  border-top: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent);
+  padding: 1px 1px 7px;
 }
 
-.title {
+.panel {
+  flex: 1;
+  min-height: 0;
+  padding: 3px;
+}
+
+.name {
+  order: 1;
+  padding: 7px 1px 0;
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 0.82rem;
-  letter-spacing: 0.01em;
-  color: var(--color-brand-maroon);
+  font-weight: 800;
+  font-size: clamp(0.92rem, 8cqw, 1.15rem);
+  line-height: 1.1;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
+  color: var(--color-brand-maroon-deep);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  min-width: 0;
-  flex: 1 1 auto;
 }
 
-/* Tablet landscape + desktop: cells become portrait, so swap to the
-   vertical SVG variant for pool and PS4. */
-@media (min-width: 1024px) {
-  .svgVertical {
-    display: block;
-  }
-
-  .svgHorizontal {
-    display: none;
-  }
+/* The shared StatusBadge at card size. Two classes so this wins over the
+   badge's own size, whatever order the stylesheets load in. */
+.tagRow .tag {
+  max-width: 100%;
+  padding: 0.36em 0.8em 0.4em;
+  font-size: clamp(0.8rem, 6.8cqw, 0.98rem);
 }
 
-@media (min-width: 1280px) {
-  .title {
-    font-size: var(--fs-base);
-  }
+/* A thin rule between the word and the time, rather than a character that
+   screen readers would announce. */
+.timer {
+  margin-left: 0.1em;
+  padding-left: 0.45em;
+  border-left: 1.5px solid currentColor;
+}
 
-  .body {
-    padding: 7px 12px;
-  }
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
