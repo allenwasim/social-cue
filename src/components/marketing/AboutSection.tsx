@@ -1,56 +1,56 @@
+import clsx from 'clsx';
 import { PHOTOS } from '@/assets/photos';
-import { Photo } from './Photo';
+import { SymbolPrint } from '@/components/brand';
+import { PhotoCarousel } from './PhotoCarousel';
 import { Reveal } from './Reveal';
-import { Section } from './Section';
-import stampEdge from '@/styles/stampEdge.module.css';
+import { Section, SectionHeading } from './Section';
+import cta from './cta.module.css';
 import styles from './AboutSection.module.css';
 
-/** The venue's story: what the place is and who it's for. */
+const SLIDES = [
+  PHOTOS.loungeGathering,
+  PHOTOS.poolBalls,
+  PHOTOS.chessFocus,
+  PHOTOS.boardGameTable,
+  PHOTOS.carromWindow,
+  PHOTOS.snookerNight,
+  PHOTOS.loungeTable,
+];
+
+/** What the place is, in one line, beside a carousel of real nights at the lounge. */
 export function AboutSection() {
   return (
-    <Section
-      id="about"
-      number="01"
-      title="A lounge built for slow evenings"
-      tone="tint"
-      accent="teal"
-    >
+    <Section id="about" tone="teal" className={styles.about}>
+      <SymbolPrint fadeTop className={styles.print} />
       <div className={styles.grid}>
-        <Reveal className={styles.text}>
-          <p className={styles.para}>
-            Steps from Calicut Beach, The Social Cue is where friends, families and groups come to
-            unplug — pull a board game off the shelf, chalk a cue, or book the private lounge for a
-            movie night that runs long.
-          </p>
-          <p className={styles.para}>
-            No rush, no noise you didn&apos;t make yourselves. Just warm lights, comfortable chairs
-            and enough games that picking one becomes the first game of the night.
-          </p>
-          <ul className={styles.facts}>
-            <li className={styles.fact}>
-              <span className={styles.factValue}>4</span>
-              <span className={styles.factLabel}>board game tables</span>
-            </li>
-            <li className={styles.fact}>
-              <span className={styles.factValue}>3</span>
-              <span className={styles.factLabel}>premium pool tables</span>
-            </li>
-            <li className={styles.fact}>
-              <span className={styles.factValue}>1</span>
-              <span className={styles.factLabel}>private projector lounge</span>
-            </li>
-          </ul>
-        </Reveal>
-        <Reveal delayMs={140} className={styles.photoCol}>
-          <figure className={styles.photoFrame}>
-            <div className={stampEdge.perforated}>
-              <Photo
-                photo={PHOTOS.loungeGathering}
-                className={styles.photo}
-                sizes="(min-width: 900px) 40vw, 92vw"
-              />
-            </div>
-          </figure>
+        <div className={styles.copy}>
+          <Reveal>
+            <SectionHeading sectionId="about">
+              What is <em>The Social Cue?</em>
+            </SectionHeading>
+          </Reveal>
+          <Reveal delayMs={80}>
+            <p className={styles.body}>
+              Four board-game tables, three premium pool tables and a private projector lounge, a
+              short walk from Calicut Beach. Come for a frame, stay for the night.
+            </p>
+          </Reveal>
+          <Reveal delayMs={160} className={cta.row}>
+            <a className={clsx(cta.button, cta.marigold, cta.onColour)} href="#play">
+              Pick your game
+            </a>
+            <a className={clsx(cta.button, cta.paper, cta.onColour)} href="#visit">
+              Find us
+            </a>
+          </Reveal>
+        </div>
+
+        <Reveal delayMs={120} className={styles.media}>
+          <PhotoCarousel
+            photos={SLIDES}
+            label="Photos from the lounge"
+            ringText="The Social Cue • Kuttichira • Calicut • Good games • Great company • "
+          />
         </Reveal>
       </div>
     </Section>

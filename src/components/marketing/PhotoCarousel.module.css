@@ -1,0 +1,109 @@
+.carousel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.disc {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+/* Postmark: the venue's name set around the photo, over a single rule. */
+.ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ringLine {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  opacity: 0.55;
+}
+
+.ringText {
+  fill: currentColor;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 10.4px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.window {
+  position: absolute;
+  inset: 9.5%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-brand-charcoal) 30%, transparent);
+  box-shadow: 0 0 0 6px var(--color-brand-marigold);
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 700ms var(--ease-out);
+}
+
+.active {
+  opacity: 1;
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* 44px hit area around a 20px dot. */
+.dot {
+  position: relative;
+  width: 42px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.dot::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  translate: -50% -50%;
+  border: 2.5px solid currentColor;
+  border-radius: 50%;
+  transition:
+    background-color 200ms var(--ease-out),
+    scale 200ms var(--ease-out);
+}
+
+.dotActive::before {
+  background: var(--color-brand-marigold);
+  border-color: var(--color-brand-marigold);
+  scale: 1.3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide,
+  .dot::before {
+    transition: none;
+  }
+}

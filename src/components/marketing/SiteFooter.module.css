@@ -1,17 +1,39 @@
 .footer {
-  /* Deliberately ink-on-cream in both themes — the cream lockup asset needs
-     a dark backdrop, so the footer doesn't follow the theme tokens. */
-  --footer-bg: #1e2a38;
-  --footer-fg: #faf6ee;
-  background: var(--footer-bg);
-  color: var(--footer-fg);
-  border-top: 6px solid var(--color-brand-maroon);
+  --focus-colour: var(--color-paper);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--color-brand-teal);
+  color: var(--color-brand-cream);
+}
+
+.print {
+  --stamp-icon-bg: var(--color-brand-teal);
 }
 
 .inner {
-  max-width: 1120px;
+  max-width: var(--site-max);
   margin: 0 auto;
-  padding: var(--space-7) var(--space-4);
+  padding: clamp(64px, 8vw, 104px) var(--space-4) clamp(48px, 6vw, 72px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.logo {
+  width: auto;
+  height: clamp(130px, 15vw, 210px);
+}
+
+.columns {
+  display: grid;
+  gap: var(--space-7);
+  width: 100%;
+  margin-top: clamp(44px, 5vw, 72px);
+}
+
+.column {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -19,53 +41,123 @@
   text-align: center;
 }
 
-.logo {
-  height: 72px;
-  width: auto;
+/* Label bars, one stamp colour each. */
+.label {
+  min-width: min(100%, 260px);
+  padding: 9px 22px 10px;
+  font-family: var(--font-marquee);
+  font-weight: 400;
+  font-size: 1.75rem;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--color-paper);
 }
 
-.address {
-  color: color-mix(in srgb, var(--footer-fg) 75%, transparent);
-  font-size: var(--fs-sm);
+.marigold {
+  background: var(--color-brand-marigold);
+  color: var(--color-brand-maroon-deep);
 }
 
-.links {
+.crimson {
+  background: var(--color-brand-crimson);
+}
+
+.rust {
+  background: var(--color-brand-rust);
+}
+
+.list {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-5);
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--footer-fg);
+  gap: 8px;
+  min-height: 46px;
+  color: var(--color-paper);
   font-weight: 600;
-  font-size: var(--fs-sm);
+  font-size: 1.2rem;
 }
 
 .link:hover {
-  color: var(--color-stamp-yellow);
-  text-decoration: none;
+  color: var(--color-brand-marigold);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.address {
+  max-width: 26ch;
+  font-style: normal;
+  font-size: 1.05rem;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--color-brand-cream);
+}
+
+.sunrise {
+  position: relative;
+}
+
+.arcs {
+  position: relative;
+  left: 50%;
+  width: max(720px, 130vw);
+  aspect-ratio: 4.4 / 1;
+  translate: -50% 0;
+}
+
+.dome {
+  --focus-colour: var(--color-brand-maroon-deep);
+  position: absolute;
+  left: 50%;
+  bottom: clamp(18px, 3vw, 40px);
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: min(90vw, 520px);
+  text-align: center;
+}
+
+.social {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--color-brand-maroon-deep);
+  border-radius: 50%;
+  background: var(--color-brand-marigold);
+  color: var(--color-brand-maroon-deep);
+  box-shadow: var(--shadow-hard);
+}
+
+.social:hover {
+  translate: 0 -2px;
+  box-shadow: var(--shadow-hard-lifted);
 }
 
 .smallPrint {
-  color: color-mix(in srgb, var(--footer-fg) 45%, transparent);
-  font-size: var(--fs-xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--color-brand-maroon-deep);
 }
 
-.logo {
-  max-width: 100%;
-  object-fit: contain;
+@media (min-width: 760px) {
+  .columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
-.link {
-  min-height: 44px;
-}
-@media (max-width: 480px) {
-  .links {
-    gap: 8px 20px;
+
+@media (max-width: 759px) {
+  .arcs {
+    aspect-ratio: 3 / 1;
   }
 }

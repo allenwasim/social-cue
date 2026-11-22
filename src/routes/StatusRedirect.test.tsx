@@ -13,6 +13,7 @@ function renderAt(url: string) {
       <Routes>
         <Route path="/status" element={<StatusRedirect />} />
         <Route path="/home" element={<Probe />} />
+        <Route path="/shelf" element={<Probe />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -23,7 +24,7 @@ test('/status lands on the live-floor section', () => {
   expect(screen.getByText('/home#live')).toBeInTheDocument();
 });
 
-test('/status?tab=games lands on the games shelf', () => {
+test('/status?tab=games lands on the games shelf page', () => {
   renderAt('/status?tab=games');
-  expect(screen.getByText('/home#games')).toBeInTheDocument();
+  expect(screen.getByText('/shelf')).toBeInTheDocument();
 });

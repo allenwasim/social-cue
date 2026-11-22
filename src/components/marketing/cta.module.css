@@ -1,59 +1,113 @@
-/* Call-to-action links shared by the hero, live-floor and visit sections. */
-.primary,
-.ghost {
+/*
+ * Website buttons: pills printed with a solid offset shadow, like stickers.
+ * They lift on hover and press flat on click. Text on marigold is the deep
+ * wordmark maroon — regular maroon is under 4.5:1 there.
+ */
+.button {
+  --shadow-hard-color: var(--color-brand-maroon-deep);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 10px 22px;
+  gap: 10px;
+  min-height: 58px;
+  padding: 13px 30px 15px;
+  border: 2.5px solid var(--shadow-hard-color);
   border-radius: var(--radius-pill);
-  font-weight: 700;
-  font-size: var(--fs-base);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 1.25rem;
+  line-height: 1.1;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  box-shadow: var(--shadow-hard);
   cursor: pointer;
   transition:
-    background 180ms var(--ease-out),
-    transform 180ms var(--ease-out),
-    box-shadow 180ms var(--ease-out);
+    translate 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    background-color 160ms var(--ease-out);
 }
 
-.primary {
+.button:hover {
+  translate: 0 -2px;
+  box-shadow: var(--shadow-hard-lifted);
+  text-decoration: none;
+}
+
+.button:active {
+  translate: 0 3px;
+  box-shadow: var(--shadow-hard-pressed);
+}
+
+.marigold,
+.marigold:hover {
+  background: var(--color-brand-marigold);
+  color: var(--color-brand-maroon-deep);
+}
+
+.marigold:hover {
+  background: color-mix(in srgb, var(--color-brand-marigold) 90%, white);
+}
+
+.maroon,
+.maroon:hover {
   background: var(--color-brand-maroon);
   color: var(--color-paper);
-  box-shadow: var(--shadow-sm);
 }
 
-.primary:hover {
-  background: color-mix(in srgb, var(--color-brand-maroon) 86%, black);
-  color: var(--color-paper);
-  text-decoration: none;
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-md);
+.maroon:hover {
+  background: color-mix(in srgb, var(--color-brand-maroon) 88%, white);
 }
 
-.primary:active {
-  transform: translateY(0);
+.paper,
+.paper:hover {
+  background: var(--color-paper);
+  color: var(--color-brand-maroon-deep);
 }
 
-.ghost {
-  border: 1.5px solid color-mix(in srgb, var(--color-brand-maroon) 45%, transparent);
-  color: var(--color-brand-maroon);
-  background: transparent;
+.paper:hover {
+  background: var(--color-brand-cream);
 }
 
-.ghost:hover {
-  background: color-mix(in srgb, var(--color-brand-maroon) 8%, transparent);
-  color: var(--color-brand-maroon);
-  text-decoration: none;
+/* On teal and crimson bands the outline and shadow go charcoal so they still
+   read against the dark colour. */
+.onColour {
+  --shadow-hard-color: var(--color-brand-charcoal);
+}
+
+.icon {
+  flex: 0 0 auto;
+}
+
+/* A row of buttons. Phones stack them full width, like the hero on
+   holeymoley.com.au. */
+.row,
+.rowCentered {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.rowCentered {
+  justify-content: center;
+}
+
+@media (max-width: 599px) {
+  .row,
+  .rowCentered {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .primary,
-  .ghost {
+  .button {
     transition: none;
   }
 
-  .primary:hover {
-    transform: none;
+  .button:hover,
+  .button:active {
+    translate: none;
   }
 }

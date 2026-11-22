@@ -12,8 +12,9 @@
 
 .pills {
   display: flex;
-  gap: var(--space-3);
+  gap: var(--space-4);
   flex-wrap: wrap;
+  padding-bottom: var(--space-2);
 }
 
 /* The desktop floor grid sizes itself from --floor-height (same trick as
@@ -25,21 +26,27 @@
 }
 
 .quietNote {
-  color: var(--color-ink-soft);
-  font-size: var(--fs-md);
+  color: var(--color-ink);
+  font-size: calc(var(--fs-site-body) * 1.04);
+  font-weight: 600;
 }
 
 .closedPanel {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-5);
+  max-width: 560px;
+  padding: var(--space-5) var(--space-6);
   background: var(--color-paper);
-  border: 1.5px dashed color-mix(in srgb, var(--color-brand-maroon) 30%, transparent);
-  border-radius: var(--radius-md);
+  border: 2px solid var(--color-brand-maroon-deep);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-hard);
 }
 
 .closedHeading {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: clamp(1.7rem, 1.4rem + 1vw, 2.2rem);
   color: var(--color-brand-maroon);
-  font-size: var(--fs-lg);
 }

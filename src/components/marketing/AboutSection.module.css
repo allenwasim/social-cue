@@ -1,80 +1,54 @@
+/* Extra top room: the hero photo overhangs into this band. Isolated so the
+   symbol print can sit between the band colour and the content. */
+.about {
+  --section-padding-top: calc(var(--hero-overhang) + clamp(56px, 3rem + 3vw, 104px));
+  isolation: isolate;
+}
+
+/* Fades in below the rainbow, which has no print of its own. */
+.print {
+  --stamp-icon-bg: var(--color-brand-teal);
+  --print-fade: calc(var(--hero-overhang) + 160px);
+}
+
 .grid {
   display: grid;
-  gap: var(--space-6);
+  gap: clamp(40px, 6vw, 72px);
   align-items: center;
 }
 
-.text {
+.copy {
+  --heading-gap: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-6);
 }
 
-.para {
-  color: var(--color-ink-soft);
-  font-size: var(--fs-md);
-  max-width: 58ch;
-}
-
-.facts {
-  list-style: none;
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-5);
-}
-
-.fact {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.factValue {
-  font-family: var(--font-marquee);
-  font-size: var(--fs-2xl);
-  line-height: 1;
-  color: var(--color-brand-maroon);
-}
-
-.factLabel {
-  color: var(--color-ink-soft);
-  font-size: var(--fs-sm);
+.body {
+  max-width: 30ch;
+  font-size: calc(var(--fs-site-body) * 1.12);
   font-weight: 600;
+  line-height: 1.45;
+  color: var(--color-brand-cream);
+  text-wrap: pretty;
 }
 
-.photoCol {
-  min-width: 0;
+.media {
+  width: min(100%, 520px);
+  justify-self: center;
+  color: var(--color-brand-cream);
 }
 
-.photoFrame {
-  margin: 0 var(--space-3);
-  padding: 10px;
-  background: var(--color-paper);
-  border: var(--border-card);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-md);
-  rotate: 1.4deg;
-  /* Perforation dots must match the tinted section backdrop. */
-  --perf-bg: var(--color-paper-2);
-}
-
-.photo {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 520px;
-  object-fit: cover;
-  border-radius: 2px;
-}
-
-@media (min-width: 900px) {
+/* Desktop: the disc bleeds off the right edge, the way a postmark runs off a
+   stamp. */
+@media (min-width: 960px) {
   .grid {
-    grid-template-columns: 1.1fr 0.9fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
-  .photoFrame {
-    margin: 0;
+  .media {
+    width: min(640px, 47vw);
+    justify-self: end;
+    margin-right: calc((100vw - min(100vw, var(--site-max))) / -2 - 7vw);
   }
 }

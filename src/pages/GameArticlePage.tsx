@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router';
 import { Logo } from '@/components/brand';
 import { GameTutorial } from '@/components/status/GameTutorial';
 import { useGames } from '@/hooks/useGames';
+import { SHELF_PATH } from '@/lib/seo';
 import styles from './GameArticlePage.module.css';
 
 export function GameArticlePage() {
@@ -12,8 +13,8 @@ export function GameArticlePage() {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <Link to="/home#games" className={styles.back}>
-          ‹ Back to games
+        <Link to={SHELF_PATH} className={styles.back}>
+          ‹ Back to the shelf
         </Link>
         <Logo size={36} />
       </header>

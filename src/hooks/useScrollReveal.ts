@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { prefersReducedMotion } from '@/lib/motion';
 
 /**
  * One observer serves every revealed element; entries are one-shot, so the
@@ -25,11 +26,7 @@ function observe(el: Element, onReveal: () => void): void {
 }
 
 function skipAnimation(): boolean {
-  return (
-    typeof IntersectionObserver === 'undefined' ||
-    (typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  );
+  return typeof IntersectionObserver === 'undefined' || prefersReducedMotion();
 }
 
 export interface ScrollReveal<T extends HTMLElement> {

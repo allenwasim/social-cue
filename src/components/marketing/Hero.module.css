@@ -1,159 +1,147 @@
-.wash {
-  background:
-    radial-gradient(
-      at 12% 0%,
-      color-mix(in srgb, var(--color-stamp-yellow) 16%, transparent),
-      transparent 46%
-    ),
-    radial-gradient(
-      at 95% 90%,
-      color-mix(in srgb, var(--color-stamp-teal) 10%, transparent),
-      transparent 50%
-    );
-}
-
 .hero {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: var(--space-7) var(--space-4) var(--space-8);
-  display: grid;
-  gap: var(--space-7);
-  align-items: center;
+  position: relative;
+  padding-top: clamp(104px, 7rem + 2vw, 150px);
+  text-align: center;
 }
 
+/* Above the photo frame (z 2): the buttons overlap the stamp's top edge. */
 .copy {
+  position: relative;
+  z-index: 3;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-}
-
-.eyebrow {
-  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  color: var(--color-ink-soft);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  gap: clamp(20px, 3vw, 32px);
+  padding: 0 var(--space-4);
 }
 
-.eyebrow::before {
-  content: '';
-  width: 28px;
-  height: 2px;
-  background: var(--color-stamp-red);
-}
-
-/* The marquee face carries its own 3D inline effect — colour and scale only. */
-.headline {
-  font-family: var(--font-marquee);
+.title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 1.6vw, 18px);
   font-weight: 400;
-  font-size: clamp(2.9rem, 8.5vw, 5.4rem);
-  line-height: 0.98;
-  letter-spacing: 0.015em;
+}
+
+.kicker {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: clamp(1.25rem, 1rem + 1.1vw, 2rem);
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--color-brand-rust);
+  text-wrap: balance;
+}
+
+.headline {
+  max-width: 16ch;
+  font-family: var(--font-marquee);
+  font-size: var(--fs-site-hero);
+  line-height: 0.94;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
   color: var(--color-brand-maroon);
+  text-wrap: balance;
 }
 
-.lede {
-  color: var(--color-ink-soft);
-  font-size: var(--fs-md);
-  max-width: 56ch;
+.headline em {
+  display: block;
+  font-style: normal;
+  color: var(--color-brand-teal);
 }
 
-.ctaRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-top: var(--space-2);
+/* Phones stack the two buttons full width; this keeps them from stretching
+   across a large phone or a narrow tablet. */
+.actions {
+  max-width: 440px;
 }
 
-.openLine {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--color-ink-soft);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+@media (min-width: 600px) {
+  .actions {
+    max-width: none;
+  }
 }
 
-.openDot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--color-felt-green);
-}
-
-.photoCol {
-  min-width: 0;
-}
-
-/* Hero photo mounted like a stamp on an album page: cream mat, perforated
-   edge, a slight tilt, the six-stamp mark stuck over one corner. */
-.photoFrame {
+/*
+ * The stage holds the photo and the arcs behind it. Its bottom edge is the
+ * hero's bottom edge, where the About band begins: the arcs end there, so
+ * their teal dome runs straight into the band, and the photo overhangs into
+ * it. flow-root keeps the photo's negative bottom margin inside the stage —
+ * without it the margin collapses through the hero, the hero box runs on
+ * under the About band, and the band's flat top edge cuts the rainbow off.
+ * The negative top margin tucks the stage under the buttons so they sit on
+ * the stamp's top edge.
+ */
+.stage {
   position: relative;
-  margin: 0 var(--space-3);
-  padding: 10px;
-  background: var(--color-paper-2);
-  border: var(--border-card);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-lg);
-  rotate: -1.6deg;
+  display: flow-root;
+  margin-top: -25px;
+  padding: 0 var(--space-4);
+}
+
+/* Sized from the stage, not the viewport: the sunrise always crests just
+   behind the photo's top edge and widens out past both sides. */
+.arcs {
+  position: absolute;
+  top: clamp(36px, 5vw, 80px);
+  bottom: 0;
+  left: 50%;
+  z-index: 0;
+  width: max(860px, 132vw);
+  translate: -50% 0;
+}
+
+.frame {
+  position: relative;
+  z-index: 2;
+  width: min(980px, 100%);
+  margin: 0 auto calc(var(--hero-overhang) * -1);
+  rotate: -1.2deg;
+  filter: drop-shadow(0 18px 28px rgba(48, 46, 47, 0.28));
+}
+
+.stamp {
+  --stamp-hole: clamp(4px, 0.55vw, 7px);
 }
 
 .photo {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 2px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: 50% 40%;
 }
 
 .sticker {
+  --burst-size: clamp(112px, 12vw, 172px);
   position: absolute;
-  right: -18px;
-  bottom: -26px;
-  width: clamp(88px, 12vw, 132px);
-  height: auto;
-  rotate: 5deg;
-  filter: drop-shadow(0 6px 14px rgba(30, 42, 56, 0.28));
+  top: calc(var(--burst-size) * -0.34);
+  right: calc(var(--burst-size) * -0.18);
+  z-index: 3;
 }
 
-@media (min-width: 900px) {
-  .hero {
-    grid-template-columns: 1.05fr 0.95fr;
-    padding-top: var(--space-8);
-    min-height: min(78dvh, 760px);
-  }
-
-  .photoFrame {
-    margin: 0;
-    rotate: -2.2deg;
+@media (min-width: 720px) {
+  .photo {
+    aspect-ratio: 16 / 9;
   }
 }
 
-@media (max-width: 480px) {
-  .hero {
-    gap: 32px;
-    padding-block: 32px 48px;
+@media (max-width: 719px) {
+  .stage {
+    padding: 0 6vw;
   }
-  .copy {
-    min-width: 0;
+
+  .arcs {
+    width: 210vw;
   }
-  .headline {
-    font-size: clamp(2.25rem, 10vw, 3rem);
-    overflow-wrap: anywhere;
-  }
-  .eyebrow {
-    letter-spacing: 0.06em;
-    flex-wrap: wrap;
-  }
-  .ctaRow > a {
-    flex: 1 1 auto;
-    justify-content: center;
-  }
+
+  /* The buttons stack on phones and cover the top corner, so the sticker
+     moves to the bottom one. */
   .sticker {
-    right: -6px;
+    top: auto;
+    right: 2px;
+    bottom: calc(var(--burst-size) * -0.3);
   }
 }

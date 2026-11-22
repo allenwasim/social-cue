@@ -1,0 +1,53 @@
+.page {
+  /* How far the hero photo hangs down into the About band (Hero + About). */
+  --hero-overhang: clamp(64px, 9vw, 150px);
+  min-height: 100dvh;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  /* Bleeding discs, arcs and tilted stamps poke past the edges. */
+  overflow-x: clip;
+}
+
+/*
+ * One focus style for the whole site. The global ring is drawn with
+ * box-shadow, which the sticker buttons' printed shadow replaces, so the site
+ * uses an outline instead; dark surfaces set --focus-colour to paper.
+ */
+.page :focus-visible {
+  outline: 3px solid var(--focus-colour, var(--color-brand-maroon-deep));
+  outline-offset: 3px;
+}
+
+.skipLink {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 200;
+  padding: 10px 18px;
+  border-radius: var(--radius-pill);
+  background: var(--color-paper);
+  color: var(--color-brand-maroon-deep);
+  font-weight: 700;
+  translate: 0 -200%;
+}
+
+.skipLink:focus-visible {
+  translate: 0 0;
+}
+
+/*
+ * Anchor jumps land just below the floating header. Set here once: the
+ * app-wide scroll-padding in global.css is sized for the staff header and
+ * would otherwise stack with per-section margins.
+ */
+:global(html):has(.page) {
+  scroll-padding-top: 96px;
+}
+
+/* Smooth anchor scrolling, only while the website is mounted and only for
+   visitors who are fine with motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html):has(.page) {
+    scroll-behavior: smooth;
+  }
+}

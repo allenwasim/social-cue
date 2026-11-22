@@ -1,41 +1,39 @@
-import { StampPill } from '@/components/ui';
+import { StatusBadge } from '@/components/status/StatusBadge';
 import { StatusFloorGrid } from '@/components/status/StatusFloorGrid';
-import { WorldCupBanner } from '@/components/status/WorldCupBanner';
 import { summarizeStations } from '@/lib/floorSummary';
 import { venueHoursFor } from '@/lib/venue';
 import type { FloorStatus } from '@/lib/schemas';
 import { Reveal } from './Reveal';
-import { Section } from './Section';
+import { Section, SectionHeading } from './Section';
 import styles from './LiveFloorSection.module.css';
 
 interface LiveFloorSectionProps {
   status: FloorStatus | null;
   loading: boolean;
   error: string | null;
-  now: Date;
+  /** Null until the page has mounted; the board waits for it. */
+  now: Date | null;
 }
 
 /** The live floor plan, straight from the venue — old /status links land here. */
 export function LiveFloorSection({ status, loading, error, now }: LiveFloorSectionProps) {
   return (
-    <Section
-      id="live"
-      number="03"
-      title="On the floor right now"
-      accent="green"
-      lede="Live from the lounge — every table, updated as it happens."
-      tone="tint"
-    >
-      <Reveal delayMs={120}>{renderBody({ status, loading, error, now })}</Reveal>
-      <Reveal delayMs={200}>
-        <WorldCupBanner />
+    <Section id="live" tone="tint" accent="olive">
+      <Reveal>
+        <SectionHeading
+          sectionId="live"
+          lede="Every table, live from the lounge. Check before you head over."
+        >
+          On the floor <em>right now</em>
+        </SectionHeading>
       </Reveal>
+      <Reveal delayMs={120}>{renderBody({ status, loading, error, now })}</Reveal>
     </Section>
   );
 }
 
 function renderBody({ status, loading, error, now }: LiveFloorSectionProps) {
-  if (loading) {
+  if (loading || !now) {
     return <p className={styles.quietNote}>Checking the floor…</p>;
   }
   if (error || !status) {
@@ -49,7 +47,7 @@ function renderBody({ status, loading, error, now }: LiveFloorSectionProps) {
     const hours = venueHoursFor(now);
     return (
       <div className={styles.closedPanel}>
-        <h3 className={styles.closedHeading}>We&apos;re closed right now.</h3>
+        <h3 className={styles.closedHeading}>We’re closed right now.</h3>
         <p className={styles.quietNote}>Doors open today at {hours.open} — see you tonight.</p>
       </div>
     );
@@ -59,9 +57,11 @@ function renderBody({ status, loading, error, now }: LiveFloorSectionProps) {
   return (
     <div className={styles.board}>
       <div className={styles.pills}>
-        <StampPill tone="available">{summary.available} available</StampPill>
-        <StampPill tone="occupied">{summary.occupied} occupied</StampPill>
-        <StampPill tone="billing">{summary.billing} billing</StampPill>
+        <StatusBadge status="available">{summary.available} available</StatusBadge>
+        <StatusBadge status="occupied">{summary.occupied} occupied</StatusBadge>
+        {summary.billing > 0 ? (
+          <StatusBadge status="billing">{summary.billing} billing</StatusBadge>
+        ) : null}
       </div>
       <StatusFloorGrid status={status} now={now} className={styles.floorArea} />
     </div>

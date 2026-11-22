@@ -1,96 +1,96 @@
 .section {
-  padding: var(--space-8) var(--space-4);
-  /* Anchor jumps land below the sticky nav. */
-  scroll-margin-top: 88px;
-}
-
-.tint {
-  background: var(--color-paper-2);
+  --section-bg: var(--color-paper);
+  --section-ink: var(--color-brand-maroon);
+  --section-text: var(--color-ink);
+  --section-accent: var(--color-brand-rust);
+  position: relative;
+  padding: var(--section-padding-top, clamp(72px, 4rem + 4vw, 128px)) var(--space-4)
+    clamp(72px, 4rem + 4vw, 128px);
+  background: var(--section-bg);
+  color: var(--section-text);
+  font-size: var(--fs-site-body);
+  font-weight: var(--fw-site-body);
 }
 
 .inner {
-  max-width: 1120px;
+  max-width: var(--site-max);
   margin: 0 auto;
 }
 
-.heading {
-  position: relative;
-  margin-bottom: var(--space-6);
-  padding-top: var(--space-5);
+.tone-paper {
+  --section-bg: var(--color-paper);
 }
 
-/* Each section borrows one stamp colour from the lockup for its numeral
-   and title rule; maroon is the fallback. */
-.section {
-  --section-accent: var(--color-brand-maroon);
+.tone-tint {
+  --section-bg: var(--color-paper-2);
+}
+
+.tone-teal {
+  --section-bg: var(--color-brand-teal);
+  --focus-colour: var(--color-paper);
+  --section-ink: var(--color-paper);
+  --section-text: var(--color-brand-cream);
+  --section-accent: var(--color-brand-marigold);
+}
+
+.tone-crimson {
+  --section-bg: var(--color-brand-crimson);
+  --focus-colour: var(--color-paper);
+  --section-ink: var(--color-paper);
+  --section-text: var(--color-brand-cream);
+  --section-accent: var(--color-brand-marigold);
+}
+
+.accent-rust {
+  --section-accent: var(--color-brand-rust);
+}
+
+.accent-olive {
+  --section-accent: var(--color-brand-olive);
 }
 
 .accent-teal {
-  --section-accent: var(--color-stamp-teal);
+  --section-accent: var(--color-brand-teal);
 }
 
-.accent-yellow {
-  --section-accent: color-mix(in srgb, var(--color-stamp-yellow) 75%, var(--color-carrom-orange));
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-bottom: var(--heading-gap, clamp(32px, 4vw, 56px));
 }
 
-.accent-green {
-  --section-accent: var(--color-felt-green);
-}
-
-.accent-orange {
-  --section-accent: var(--color-carrom-orange);
-}
-
-.accent-red {
-  --section-accent: var(--color-stamp-red);
-}
-
-.accent-purple {
-  --section-accent: var(--color-controller-purple);
-}
-
-/* Oversized chapter numeral in the marquee face, ghosted behind the title. */
-.number {
-  position: absolute;
-  top: -0.18em;
-  left: -0.04em;
-  z-index: 0;
-  font-family: var(--font-marquee);
-  font-size: clamp(3.2rem, 9vw, 5.6rem);
-  line-height: 1;
-  color: color-mix(in srgb, var(--section-accent) 22%, transparent);
-  user-select: none;
-  pointer-events: none;
+.center {
+  align-items: center;
+  text-align: center;
 }
 
 .title {
-  position: relative;
-  z-index: 1;
-  font-size: clamp(1.7rem, 4vw, 2.4rem);
-  color: var(--color-ink);
+  font-family: var(--font-marquee);
+  font-weight: 400;
+  font-size: var(--fs-site-section);
+  line-height: 0.98;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--section-ink);
+  text-wrap: balance;
 }
 
-.title::after {
-  content: '';
-  display: block;
-  width: 44px;
-  height: 3px;
-  margin-top: 10px;
-  border-radius: 2px;
-  background: var(--section-accent);
+.title em {
+  font-style: normal;
+  color: var(--section-accent);
 }
 
 .lede {
-  position: relative;
-  z-index: 1;
-  margin-top: var(--space-3);
-  max-width: 62ch;
-  color: var(--color-ink-soft);
-  font-size: var(--fs-md);
+  max-width: 44ch;
+  font-size: calc(var(--fs-site-body) * 1.06);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--section-text);
+  text-wrap: pretty;
 }
 
-@media (min-width: 900px) {
-  .section {
-    padding: calc(var(--space-8) + var(--space-5)) var(--space-6);
-  }
+.center .lede {
+  margin-inline: auto;
+  text-wrap: balance;
 }

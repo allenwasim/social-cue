@@ -20,7 +20,9 @@ import { GamesAdminPage } from '@/pages/GamesAdminPage';
 import { StatusRedirect } from '@/routes/StatusRedirect';
 import { PublicFlip7Page } from '@/pages/PublicFlip7Page';
 import { GameArticlePage } from '@/pages/GameArticlePage';
+import { GamesShelfPage } from '@/pages/GamesShelfPage';
 import { NotFound } from '@/pages/NotFound';
+import { SHELF_PATH } from '@/lib/seo';
 
 export function App() {
   return (
@@ -32,6 +34,7 @@ export function App() {
           <Route path="/status" element={<StatusRedirect />} />
           <Route path="/play/flip7" element={<PublicFlip7Page />} />
           <Route path="/games/:gameId" element={<GameArticlePage />} />
+          <Route path={SHELF_PATH} element={<GamesShelfPage />} />
 
           <Route element={<RequireAuth />}>
             <Route element={<PageLayout />}>

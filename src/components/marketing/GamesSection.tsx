@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { buildShelf, hasCalculator, plainSnippet } from '@/lib/gamesShelf';
 import type { Game } from '@/lib/schemas';
 import { Reveal } from './Reveal';
-import { Section } from './Section';
+import { Section, SectionHeading } from './Section';
 import styles from './GamesSection.module.css';
 
 interface GamesSectionProps {
@@ -12,12 +12,12 @@ interface GamesSectionProps {
 }
 
 /* Card accent bars cycle through the six stamps in the lockup. */
-const ACCENTS = ['teal', 'yellow', 'olive', 'orange', 'red', 'charcoal'] as const;
+const ACCENTS = ['teal', 'marigold', 'olive', 'rust', 'crimson', 'charcoal'] as const;
 
 /**
- * The whole games shelf, searchable — this replaced the old /status games
- * tab, so shared game links land here. Data comes from the public `games`
- * collection plus the built-in Flip 7 scorer.
+ * The whole games shelf, searchable: the body of the /shelf page, where the
+ * old /status games tab and the QR codes on the tables now land. Data comes
+ * from the public `games` collection plus the built-in Flip 7 scorer.
  */
 export function GamesSection({ games }: GamesSectionProps) {
   const [query, setQuery] = useState('');
@@ -26,14 +26,16 @@ export function GamesSection({ games }: GamesSectionProps) {
   const filtered = q ? shelf.filter((g) => g.name.toLowerCase().includes(q)) : shelf;
 
   return (
-    <Section
-      id="games"
-      number="05"
-      title="The games shelf"
-      lede="Tap a game for the house rules — or ask the staff for a walkthrough."
-      tone="tint"
-      accent="red"
-    >
+    <Section id="games" tone="tint" accent="teal">
+      <Reveal>
+        <SectionHeading
+          sectionId="games"
+          level={1}
+          lede="Tap a game for the house rules — or ask the staff for a walkthrough."
+        >
+          The games <em>shelf</em>
+        </SectionHeading>
+      </Reveal>
       <Reveal>
         <input
           type="search"
@@ -45,9 +47,9 @@ export function GamesSection({ games }: GamesSectionProps) {
         />
       </Reveal>
       {filtered.length === 0 ? <p className={styles.noResults}>No games match “{query}”.</p> : null}
-      <div className={styles.grid}>
+      <ul className={styles.grid}>
         {filtered.map((game, i) => (
-          <Reveal key={game.id} delayMs={Math.min(i, 7) * 60}>
+          <Reveal as="li" key={game.id} delayMs={Math.min(i, 7) * 60} className={styles.item}>
             <Link
               className={clsx(styles.card, styles[`accent-${ACCENTS[i % ACCENTS.length]}`])}
               to={hasCalculator(game) ? '/play/flip7' : `/games/${game.id}`}
@@ -78,7 +80,7 @@ export function GamesSection({ games }: GamesSectionProps) {
             </Link>
           </Reveal>
         ))}
-      </div>
+      </ul>
     </Section>
   );
 }

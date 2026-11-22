@@ -1,107 +1,315 @@
-.bar {
+/*
+ * The header has no bar of its own on desktop: it is a transparent sticky
+ * strip whose pieces float over the page. The strip ignores pointer events
+ * so the gaps between the pieces never block a click underneath.
+ */
+.header {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: color-mix(in srgb, var(--color-paper) 88%, transparent);
-  backdrop-filter: blur(10px);
-  border-bottom: 1.5px dashed color-mix(in srgb, var(--color-brand-maroon) 22%, transparent);
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
 }
 
-.inner {
-  max-width: 1120px;
-  margin: 0 auto;
+.bar {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: 6px var(--space-4);
 }
 
-.brand {
-  display: inline-flex;
-  align-items: center;
+.bar > *,
+.menu {
+  pointer-events: auto;
+}
+
+.tab {
+  display: block;
   flex: 0 0 auto;
-  min-width: 0;
+  background: var(--color-brand-maroon);
 }
 
-.links {
+.tabLogo {
+  display: block;
+  width: auto;
+}
+
+.pill {
   display: none;
-  gap: var(--space-5);
-}
-
-.link {
-  color: var(--color-ink-soft);
-  font-weight: 600;
-  font-size: var(--fs-sm);
-  letter-spacing: 0.02em;
-  padding: 10px 0;
-}
-
-.link:hover {
-  color: var(--color-brand-maroon);
-  text-decoration: none;
 }
 
 .actions {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex: 0 0 auto;
+  align-items: stretch;
 }
 
+/* The live board's sticker button; styled here rather than shared with the
+   page buttons because the phone bar reshapes it. */
 .cta {
-  padding: 8px 18px;
-  min-height: 40px;
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-}
-
-.liveDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-stamp-yellow);
-}
-
-.menuButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  gap: 10px;
+  background: var(--color-brand-marigold);
+  color: var(--color-brand-maroon-deep);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.cta:hover {
+  text-decoration: none;
+  background: color-mix(in srgb, var(--color-brand-marigold) 90%, white);
+}
+
+.liveDot {
   flex: 0 0 auto;
-  border: 1.5px solid color-mix(in srgb, var(--color-brand-maroon) 40%, transparent);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-brand-maroon);
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--color-brand-crimson);
+  box-shadow: 0 0 0 2.5px var(--color-paper);
+}
+
+.menuButton {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: var(--color-brand-marigold);
+  color: var(--color-brand-maroon-deep);
   cursor: pointer;
 }
 
-.menuButton:hover {
-  background: color-mix(in srgb, var(--color-brand-maroon) 8%, transparent);
+/* Phones and tablets: logo, live button and menu join into one pill bar,
+   like a row of stickers. */
+@media (max-width: 1079px) {
+  .bar {
+    align-items: stretch;
+    margin: 12px 12px 0;
+    border: 2.5px solid var(--color-brand-maroon-deep);
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+    background: var(--color-brand-marigold);
+    box-shadow: 0 4px 0 var(--color-brand-maroon-deep);
+    gap: 0;
+  }
+
+  .tab {
+    display: grid;
+    place-items: center;
+    padding: 8px 18px 8px 22px;
+  }
+
+  .tabLogo {
+    height: 42px;
+  }
+
+  .actions {
+    flex: 1;
+  }
+
+  .cta {
+    flex: 1;
+    min-height: 60px;
+    padding: 0 12px;
+    border-left: 2.5px solid var(--color-brand-maroon-deep);
+    font-size: 1.15rem;
+  }
+
+  .menuButton {
+    width: 62px;
+    border-left: 2.5px solid var(--color-brand-maroon-deep);
+  }
+
+  .menuButton:active {
+    background: color-mix(in srgb, var(--color-brand-marigold) 85%, black);
+  }
 }
 
-/* Phone menu: the section links as a paper sheet under the bar. */
+@media (max-width: 379px) {
+  .tab {
+    padding-inline: 14px 12px;
+  }
+
+  .tabLogo {
+    height: 36px;
+  }
+
+  .cta {
+    font-size: 1rem;
+    gap: 8px;
+  }
+}
+
+/* Desktop: hanging logo tab, cream pill of sections, sticker button. */
+@media (min-width: 1080px) {
+  .tab {
+    padding: 14px 28px 16px 22px;
+    border-bottom-right-radius: 34px;
+    box-shadow: 0 4px 0 var(--color-brand-maroon-deep);
+  }
+
+  .tabLogo {
+    height: 76px;
+  }
+
+  /* Tabs fill the pill edge to edge; clipping to the rounded ends means the
+     first and last tab highlight follows the pill's own shape. */
+  .pill {
+    display: flex;
+    align-items: stretch;
+    margin-top: 20px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--color-brand-cream) 94%, transparent);
+    border: 2px solid color-mix(in srgb, var(--color-brand-maroon) 22%, transparent);
+    border-radius: var(--radius-pill);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 22px rgba(48, 46, 47, 0.12);
+  }
+
+  .pillLink {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 18px 26px;
+    color: var(--color-brand-maroon-deep);
+    font-weight: 700;
+    font-size: 1.12rem;
+    white-space: nowrap;
+    transition:
+      background-color 160ms var(--ease-out),
+      color 160ms var(--ease-out);
+  }
+
+  .pillLink:first-child {
+    padding-left: 32px;
+  }
+
+  .pillLink:last-child {
+    padding-right: 32px;
+  }
+
+  .pillLink + .pillLink::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 28%;
+    bottom: 28%;
+    width: 1.5px;
+    background: color-mix(in srgb, var(--color-brand-maroon) 24%, transparent);
+  }
+
+  /* The whole tab lights up, and the dividers either side of it step aside. */
+  .pillLink:hover,
+  .pillLink[aria-current='page'] {
+    background: var(--color-brand-maroon);
+    color: var(--color-paper);
+    text-decoration: none;
+  }
+
+  .pillLink:hover::before,
+  .pillLink:hover + .pillLink::before,
+  .pillLink[aria-current='page']::before,
+  .pillLink[aria-current='page'] + .pillLink::before {
+    opacity: 0;
+  }
+
+  /* Keyboard focus draws inside the tab, where the pill's clipping can't cut
+     it off. Three classes deep so it outranks the site-wide focus outline. */
+  .pill .pillLink:focus-visible {
+    background: var(--color-brand-maroon);
+    color: var(--color-paper);
+    outline: 3px solid var(--color-brand-marigold);
+    outline-offset: -6px;
+  }
+
+  .actions {
+    margin: 18px clamp(14px, 2vw, 32px) 0 0;
+  }
+
+  .cta {
+    min-height: 62px;
+    padding: 0 30px 2px;
+    border: 2.5px solid var(--color-brand-maroon-deep);
+    border-radius: var(--radius-pill);
+    font-size: 1.3rem;
+    box-shadow: 0 5px 0 var(--color-brand-maroon-deep);
+    transition:
+      translate 160ms var(--ease-out),
+      box-shadow 160ms var(--ease-out);
+  }
+
+  .cta:hover {
+    translate: 0 -2px;
+    box-shadow: 0 7px 0 var(--color-brand-maroon-deep);
+  }
+
+  .cta:active {
+    translate: 0 3px;
+    box-shadow: 0 2px 0 var(--color-brand-maroon-deep);
+  }
+
+  .menuButton,
+  .menu {
+    display: none;
+  }
+}
+
+/* Menu: a cream card dropped under the bar. */
 .menu {
+  position: absolute;
+  top: 88px;
+  left: var(--space-3);
+  right: var(--space-3);
   display: flex;
   flex-direction: column;
-  padding: var(--space-2) var(--space-4) var(--space-4);
-  border-top: var(--border-divider);
+  padding: var(--space-3) var(--space-5) var(--space-5);
+  background: var(--color-paper);
+  border: 2.5px solid var(--color-brand-maroon-deep);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 6px 0 var(--color-brand-maroon-deep);
+  max-height: calc(100dvh - 104px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .menuLink {
-  padding: 13px 4px;
-  color: var(--color-ink);
-  font-weight: 600;
-  border-bottom: var(--border-divider);
+  padding: 13px 2px;
+  border-bottom: 2px dashed color-mix(in srgb, var(--color-brand-maroon) 22%, transparent);
+  color: var(--color-brand-maroon-deep);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 1.5rem;
 }
 
-.menuLink:last-child {
-  border-bottom: none;
+.menuLink:hover,
+.menuLink[aria-current='page'] {
+  color: var(--color-brand-rust);
+  text-decoration: none;
 }
 
-.menuLink:hover {
-  color: var(--color-brand-maroon);
+.menuCall {
+  display: grid;
+  place-items: center;
+  min-height: 58px;
+  margin-top: var(--space-5);
+  border: 2.5px solid var(--color-brand-maroon-deep);
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-maroon);
+  color: var(--color-paper);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 1.2rem;
+  box-shadow: 0 4px 0 var(--color-brand-maroon-deep);
+}
+
+.menuCall:hover {
+  color: var(--color-paper);
   text-decoration: none;
 }
 
@@ -117,7 +325,7 @@
     }
 
     50% {
-      opacity: 0.35;
+      opacity: 0.3;
     }
   }
 
@@ -128,51 +336,12 @@
   @keyframes menuIn {
     from {
       opacity: 0;
-      translate: 0 -6px;
+      translate: 0 -8px;
     }
 
     to {
       opacity: 1;
       translate: 0 0;
     }
-  }
-}
-
-/* The CTA yields to the menu button on the narrowest screens — the live
-   board stays reachable from the menu's own link. */
-@media (max-width: 559px) {
-  .cta {
-    display: none;
-  }
-}
-
-@media (min-width: 900px) {
-  .links {
-    display: flex;
-  }
-
-  .menuButton,
-  .menu {
-    display: none;
-  }
-}
-
-@media (max-width: 899px) {
-  .brand {
-    flex-shrink: 1;
-  }
-  .brand img {
-    max-width: 100%;
-    object-fit: contain;
-  }
-  .menu {
-    max-height: calc(100dvh - 80px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-}
-@media (max-width: 400px) {
-  .brand {
-    max-width: calc(100vw - 100px);
   }
 }

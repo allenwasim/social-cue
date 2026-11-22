@@ -1,48 +1,96 @@
 import { useState } from 'react';
-import clsx from 'clsx';
-import { Logo } from '@/components/brand';
-import cta from './cta.module.css';
+import { Link, useLocation } from 'react-router';
+import { SHELF_PATH } from '@/lib/seo';
+import { VENUE_CONTACT_DISPLAY, VENUE_CONTACT_TEL } from '@/lib/venue';
 import styles from './SiteNav.module.css';
 
-const LINKS = [
-  { href: '#about', label: 'The lounge' },
-  { href: '#offerings', label: 'What we offer' },
-  { href: '#live', label: 'Live availability' },
-  { href: '#gallery', label: 'Gallery' },
-  { href: '#games', label: 'Games' },
-  { href: '#visit', label: 'Visit' },
+/** '' when the header sits on /home itself, '/home' on every other public page. */
+export type SiteLinkBase = '' | '/home';
+
+type NavLink = { label: string } & ({ hash: string } | { to: string });
+
+/** The desktop pill. The live board has its own button, so it is not repeated here. */
+const PILL_LINKS: NavLink[] = [
+  { hash: '#about', label: 'The lounge' },
+  { hash: '#play', label: 'Play' },
+  { hash: '#lounge', label: 'Private lounge' },
+  { to: SHELF_PATH, label: 'Games' },
+  { hash: '#visit', label: 'Visit' },
 ];
 
+const MENU_LINKS: NavLink[] = [
+  { hash: '#about', label: 'The lounge' },
+  { hash: '#play', label: 'Play' },
+  { hash: '#live', label: 'Live tables' },
+  { hash: '#lounge', label: 'Private lounge' },
+  { hash: '#reviews', label: 'Reviews' },
+  { to: SHELF_PATH, label: 'Games' },
+  { hash: '#visit', label: 'Visit' },
+];
+
+interface SiteNavProps {
+  linkBase?: SiteLinkBase;
+}
+
 /**
- * Sticky site header: brand lockup, section anchors (inline on desktop,
- * behind a menu button on phones), live-availability CTA.
+ * Floating site header. Desktop: the logo hangs from the top-left as a maroon
+ * tab, sections ride in a cream pill, and the live board gets the sticker
+ * button. Phones: logo, live button and menu join into one pill bar.
  */
-export function SiteNav() {
+export function SiteNav({ linkBase = '' }: SiteNavProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
   const closeMenu = () => setMenuOpen(false);
 
+  const renderLink = (link: NavLink, className: string | undefined) =>
+    'to' in link ? (
+      <Link
+        key={link.label}
+        className={className}
+        to={link.to}
+        aria-current={pathname === link.to ? 'page' : undefined}
+        onClick={closeMenu}
+      >
+        {link.label}
+      </Link>
+    ) : (
+      <a
+        key={link.label}
+        className={className}
+        href={`${linkBase}${link.hash}`}
+        onClick={closeMenu}
+      >
+        {link.label}
+      </a>
+    );
+
   return (
-    <header className={styles.bar}>
-      <div className={styles.inner}>
+    <header className={styles.header}>
+      <div className={styles.bar}>
         <a
-          href="#top"
-          className={styles.brand}
+          href={`${linkBase}#top`}
+          className={styles.tab}
           aria-label="The Social Cue — back to top"
           onClick={closeMenu}
         >
-          <Logo variant="lockup" size={64} />
+          <img
+            className={styles.tabLogo}
+            src="/logo-stacked-dark.png"
+            alt=""
+            width={800}
+            height={348}
+            decoding="async"
+          />
         </a>
-        <nav className={styles.links} aria-label="Sections">
-          {LINKS.filter((link) => link.href !== '#live').map((link) => (
-            <a key={link.href} className={styles.link} href={link.href}>
-              {link.label}
-            </a>
-          ))}
+
+        <nav className={styles.pill} aria-label="Sections">
+          {PILL_LINKS.map((link) => renderLink(link, styles.pillLink))}
         </nav>
+
         <div className={styles.actions}>
-          <a className={clsx(cta.primary, styles.cta)} href="#live" onClick={closeMenu}>
+          <a className={styles.cta} href={`${linkBase}#live`} onClick={closeMenu}>
             <span className={styles.liveDot} aria-hidden="true" />
-            Live availability
+            Live tables
           </a>
           <button
             type="button"
@@ -53,12 +101,12 @@ export function SiteNav() {
             onClick={() => setMenuOpen((open) => !open)}
           >
             <svg
-              width="22"
-              height="22"
+              width="26"
+              height="26"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="2.6"
               strokeLinecap="round"
               aria-hidden="true"
             >
@@ -67,13 +115,13 @@ export function SiteNav() {
           </button>
         </div>
       </div>
+
       {menuOpen ? (
         <nav id="site-menu" className={styles.menu} aria-label="Sections">
-          {LINKS.map((link) => (
-            <a key={link.href} className={styles.menuLink} href={link.href} onClick={closeMenu}>
-              {link.label}
-            </a>
-          ))}
+          {MENU_LINKS.map((link) => renderLink(link, styles.menuLink))}
+          <a className={styles.menuCall} href={VENUE_CONTACT_TEL}>
+            Call {VENUE_CONTACT_DISPLAY}
+          </a>
         </nav>
       ) : null}
     </header>

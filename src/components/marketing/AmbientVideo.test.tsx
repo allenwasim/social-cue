@@ -10,12 +10,41 @@ const clip: VenueClip = {
   alt: 'Ambience clip',
 };
 
+type ObserverCallback = (entries: Partial<IntersectionObserverEntry>[]) => void;
+
+let observerCallback: ObserverCallback | null = null;
+const play = vi.fn(() => Promise.resolve());
+const pause = vi.fn();
+
+beforeEach(() => {
+  observerCallback = null;
+  play.mockClear();
+  pause.mockClear();
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(play);
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(pause);
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: ObserverCallback) {
+        observerCallback = callback;
+      }
+      observe = vi.fn();
+      disconnect = vi.fn();
+    },
+  );
+});
+
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-test('renders a muted looping video by default', () => {
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query }));
+function stubMotionPreference(reduce: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduce, media: query }));
+}
+
+test('renders a muted looping video that shows its poster until it plays', () => {
+  stubMotionPreference(false);
   const { container } = render(<AmbientVideo clip={clip} />);
   const video = container.querySelector('video');
   expect(video).not.toBeNull();
@@ -23,13 +52,22 @@ test('renders a muted looping video by default', () => {
   expect(video).toHaveAttribute('poster', '/poster.webp');
   expect(video).toHaveAttribute('loop');
   expect(video).toHaveAttribute('playsinline');
+  expect(video).not.toHaveAttribute('autoplay');
+  expect(video?.muted).toBe(true);
 });
 
-test('renders the poster image when the visitor prefers reduced motion', () => {
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query }));
-  const { container } = render(<AmbientVideo clip={clip} />);
-  expect(container.querySelector('video')).toBeNull();
-  const img = container.querySelector('img');
-  expect(img).toHaveAttribute('src', '/poster.webp');
-  expect(img).toHaveAttribute('alt', 'Ambience clip');
+test('plays while on screen and pauses when scrolled away', () => {
+  stubMotionPreference(false);
+  render(<AmbientVideo clip={clip} />);
+  observerCallback?.([{ isIntersecting: true }]);
+  expect(play).toHaveBeenCalledTimes(1);
+  observerCallback?.([{ isIntersecting: false }]);
+  expect(pause).toHaveBeenCalledTimes(1);
+});
+
+test('never plays for visitors who prefer reduced motion', () => {
+  stubMotionPreference(true);
+  render(<AmbientVideo clip={clip} />);
+  expect(observerCallback).toBeNull();
+  expect(play).not.toHaveBeenCalled();
 });

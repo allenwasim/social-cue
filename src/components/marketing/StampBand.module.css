@@ -1,0 +1,334 @@
+/*
+ * Clip, not hidden: overflow: hidden would make the band its own scroll
+ * container, and the scroll-driven animations below would then track the
+ * band (which never scrolls) instead of the page — leaving them frozen.
+ */
+.band {
+  --focus-colour: var(--color-paper);
+  overflow: clip;
+  background: var(--color-brand-crimson);
+  color: var(--color-paper);
+}
+
+/* The giant line runs off both edges; the emblem sits on top of it. */
+.marquee {
+  --line-size: clamp(5rem, 18.5vw, 19.5rem);
+  /* Trailing space after every line and star. Equal spacing makes each copy
+     the same width, so the drift loops without a visible jump. */
+  --line-gap: calc(var(--line-size) * 0.16);
+  --drift-duration: 40s;
+  position: relative;
+  padding-block: clamp(26px, 3.4vw, 52px);
+  padding-inline-start: 3vw;
+}
+
+.lineTrack,
+.lineEcho {
+  display: flex;
+  align-items: center;
+}
+
+.lineTrack {
+  width: max-content;
+}
+
+.bigType {
+  flex: 0 0 auto;
+  margin-right: var(--line-gap);
+  font-family: var(--font-marquee);
+  font-weight: 400;
+  font-size: var(--line-size);
+  line-height: 0.86;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-paper);
+}
+
+.lineStar {
+  flex: 0 0 auto;
+  width: calc(var(--line-size) * 0.4);
+  height: calc(var(--line-size) * 0.4);
+  margin-right: var(--line-gap);
+  color: var(--color-brand-marigold);
+}
+
+/* Position and printed shadow live on the wrapper, which never turns. */
+.emblem {
+  position: absolute;
+  top: 50%;
+  right: clamp(-18px, 3vw - 30px, 56px);
+  z-index: 1;
+  display: block;
+  width: clamp(96px, 21vw, 320px);
+  translate: 0 -50%;
+  filter: drop-shadow(0 6px 0 var(--color-brand-maroon-deep));
+}
+
+.ballSpin {
+  display: block;
+  width: 100%;
+  height: auto;
+  rotate: -16deg;
+}
+
+@media (min-width: 900px) {
+  .marquee {
+    --drift-duration: 80s;
+  }
+}
+
+.ball {
+  fill: var(--color-brand-marigold);
+}
+
+.face {
+  fill: var(--color-paper);
+}
+
+.eight {
+  fill: var(--color-brand-maroon-deep);
+  font-family: var(--font-marquee);
+  font-size: 66px;
+}
+
+.shine {
+  fill: none;
+  stroke: var(--color-paper);
+  stroke-width: 11;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+/* Inverted ticker strip: paper with crimson type. */
+.ticker {
+  padding: 16px 0 18px;
+  overflow: hidden;
+  background: var(--color-paper);
+}
+
+.track {
+  display: flex;
+  width: max-content;
+}
+
+.run {
+  flex: 0 0 auto;
+  padding-right: 0.5em;
+  font-family: var(--font-marquee);
+  font-size: clamp(1.7rem, 1.2rem + 1.7vw, 2.8rem);
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-brand-crimson);
+}
+
+/* The printed rule underneath keeps the teal board-games strip from running
+   into the teal footer. */
+.strips {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 14px solid var(--color-brand-maroon-deep);
+}
+
+.strip {
+  --stamp-icon-bg: var(--strip-bg);
+  position: relative;
+  overflow: hidden;
+  background: var(--strip-bg);
+}
+
+.teal {
+  --strip-bg: var(--color-brand-teal);
+}
+
+.marigold {
+  --strip-bg: var(--color-brand-marigold);
+}
+
+.olive {
+  --strip-bg: var(--color-brand-olive);
+}
+
+.rust {
+  --strip-bg: var(--color-brand-rust);
+}
+
+.crimson {
+  --strip-bg: var(--color-brand-crimson);
+}
+
+.charcoal {
+  --strip-bg: var(--color-brand-charcoal);
+}
+
+/* Phones: full-width rows, icon beside the label. */
+.stripLink {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-height: 104px;
+  padding: var(--space-4);
+  color: var(--color-paper);
+}
+
+/* Marigold is too light for paper text; its strip prints in deep maroon. */
+.marigold .stripLink {
+  color: var(--color-brand-maroon-deep);
+}
+
+.stripLink:hover {
+  text-decoration: none;
+}
+
+.stripIcon,
+.stripLabel {
+  transition: opacity 260ms var(--ease-out);
+}
+
+.stripIcon {
+  flex: 0 0 auto;
+  width: 52px;
+  height: 52px;
+}
+
+.stripLabel {
+  font-family: var(--font-marquee);
+  font-size: clamp(1.8rem, 1.5rem + 1vw, 2.2rem);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* Desktop: tall strips, label running down the strip like a book spine. */
+@media (min-width: 900px) {
+  .strips {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .stripLink {
+    flex-direction: column;
+    gap: var(--space-6);
+    min-height: clamp(480px, 82vh, 780px);
+    padding-block: var(--space-8);
+  }
+
+  .stripIcon {
+    width: 72px;
+    height: 72px;
+  }
+
+  .stripLabel {
+    writing-mode: vertical-rl;
+    font-size: clamp(2.4rem, 1.2rem + 2vw, 3.6rem);
+  }
+}
+
+/* Pointer devices: hovering a strip swaps the colour for a photo of the game. */
+@media (hover: hover) and (min-width: 900px) {
+  .strip::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--strip-photo) center / cover no-repeat;
+    opacity: 0;
+    scale: 1.08;
+    transition:
+      opacity 320ms var(--ease-out),
+      scale 700ms var(--ease-out);
+  }
+
+  .strip:hover::before,
+  .strip:focus-within::before {
+    opacity: 1;
+    scale: 1;
+  }
+
+  .strip:hover .stripIcon,
+  .strip:hover .stripLabel,
+  .strip:focus-within .stripIcon,
+  .strip:focus-within .stripLabel {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .track {
+    animation: ticker 42s linear infinite;
+  }
+
+  /* On their own, the line drifts left (one loop = half the run, i.e. two
+     copies) and the 8-ball rolls. Both use transform, so the scroll-driven
+     translate/rotate below adds on top instead of replacing them. */
+  .lineTrack {
+    animation: drift var(--drift-duration) linear infinite;
+  }
+
+  .ballSpin {
+    animation: roll 14s linear infinite;
+  }
+
+  @keyframes ticker {
+    to {
+      translate: -50% 0;
+    }
+  }
+
+  @keyframes drift {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @keyframes roll {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* Scrolling past pushes the line further and turns the ball more.
+     Browsers without scroll-driven animations keep just the drift and roll. */
+  @supports (animation-timeline: view()) {
+    .lineTrack {
+      animation:
+        drift var(--drift-duration) linear infinite,
+        slide linear both;
+      animation-timeline: auto, view();
+    }
+
+    .ballSpin {
+      animation:
+        roll 14s linear infinite,
+        spin linear both;
+      animation-timeline: auto, view();
+    }
+
+    @keyframes slide {
+      to {
+        translate: -40vw 0;
+      }
+    }
+
+    @keyframes spin {
+      from {
+        rotate: -160deg;
+      }
+
+      to {
+        rotate: 200deg;
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stripIcon,
+  .stripLabel,
+  .strip::before {
+    transition: none;
+  }
+}

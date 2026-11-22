@@ -1,58 +1,37 @@
-import { useEffect, useState } from 'react';
-import { useLocation } from 'react-router';
-import {
-  AboutSection,
-  GallerySection,
-  GamesSection,
-  Hero,
-  LiveFloorSection,
-  OfferingsSection,
-  SiteFooter,
-  SiteNav,
-  VisitSection,
-} from '@/components/marketing';
+import { useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { HomeView } from '@/components/marketing';
+import { useClock } from '@/hooks/useClock';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
-import { useGames } from '@/hooks/useGames';
 import { usePublicFloorStatus } from '@/hooks/usePublicFloorStatus';
-import styles from './HomePage.module.css';
+import { HOME_META, SHELF_PATH } from '@/lib/seo';
 
 /**
- * The public website. Reads only world-readable data (`public/floorStatus`
- * and `games`) — it must render fully for anonymous visitors and never
- * touch anything behind auth.
+ * The public home page. Reads only the world-readable `public/floorStatus`
+ * doc — it must render fully for anonymous visitors and never touch anything
+ * behind auth. All markup lives in HomeView so the build can prerender it;
+ * this component only supplies live data.
  */
 export function HomePage() {
-  useDocumentTitle('The Social Cue — Recreational Lounge, Kozhikode');
+  useDocumentTitle(HOME_META.title);
   const { status, loading, error } = usePublicFloorStatus();
-  const { games } = useGames();
-  const [now, setNow] = useState(() => new Date());
+  const now = useClock();
   const { hash } = useLocation();
+  const navigate = useNavigate();
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  // Old /status and /status?tab=games links redirect here with a #live or
-  // #games hash — jump straight to that section once the page is mounted.
+  // Old /status links redirect here with a #live hash, and pages that link
+  // into a section arrive with one — jump to it once the page is mounted.
+  // The games shelf used to be the #games section; bookmarks of it move on
+  // to its own page. Both run after hydration, so the prerendered markup is
+  // adopted first.
   useEffect(() => {
     if (!hash) return;
+    if (hash === '#games') {
+      void navigate(SHELF_PATH, { replace: true });
+      return;
+    }
     document.querySelector(hash)?.scrollIntoView({ block: 'start' });
-  }, [hash]);
+  }, [hash, navigate]);
 
-  return (
-    <div id="top" className={styles.page}>
-      <SiteNav />
-      <main>
-        <Hero now={now} />
-        <AboutSection />
-        <OfferingsSection />
-        <LiveFloorSection status={status} loading={loading} error={error} now={now} />
-        <GallerySection />
-        <GamesSection games={games} />
-        <VisitSection />
-      </main>
-      <SiteFooter />
-    </div>
-  );
+  return <HomeView status={status} loading={loading} error={error} now={now} />;
 }

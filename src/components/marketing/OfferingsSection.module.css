@@ -1,42 +1,39 @@
-.grid {
-  display: grid;
-  gap: var(--space-5);
+.carousel {
+  --slide-width: min(84%, 380px);
+}
+
+/* Stamps are paper objects: a slight alternating tilt, a shadow that follows
+   the perforated outline. */
+.cell {
+  display: flex;
+  filter: drop-shadow(0 10px 18px rgba(48, 46, 47, 0.18));
+}
+
+.cell > * {
+  flex: 1;
+}
+
+:nth-child(odd) > .cell {
+  rotate: -0.8deg;
+}
+
+:nth-child(even) > .cell {
+  rotate: 0.9deg;
 }
 
 .card {
-  height: 100%;
+  --stamp-hole: 6px;
   display: flex;
   flex-direction: column;
-  padding: 10px;
-  background: var(--color-paper-2);
-  border: var(--border-card);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-md);
-  transition:
-    transform 220ms var(--ease-out),
-    box-shadow 220ms var(--ease-out);
 }
 
-.card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-lg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card,
-  .card:hover {
-    transition: none;
-    transform: none;
-  }
-}
-
-.photoWrap {
+.media {
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  border-radius: 2px;
+  background: var(--color-paper-2);
 }
 
-.photo {
+.mediaFill {
   display: block;
   width: 100%;
   height: 100%;
@@ -47,37 +44,38 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4) var(--space-3) var(--space-3);
-  border-top: 4px solid var(--panel-accent, var(--color-stamp-yellow));
-  margin-top: 10px;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-5) var(--space-6);
+  color: var(--color-paper);
 }
 
-.accent-yellow {
-  --panel-accent: var(--color-stamp-yellow);
+.tone-teal {
+  background: var(--color-brand-teal);
 }
 
-.accent-green {
-  --panel-accent: var(--color-felt-green);
+.tone-olive {
+  background: var(--color-brand-olive);
 }
 
-.accent-red {
-  --panel-accent: var(--color-stamp-red);
+.tone-rust {
+  background: var(--color-brand-rust);
 }
 
-.cardTitle {
-  font-size: var(--fs-lg);
-  color: var(--color-brand-maroon);
+.title {
+  font-family: var(--font-marquee);
+  font-weight: 400;
+  font-size: var(--fs-site-card);
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--color-paper);
 }
 
-.cardCopy {
-  color: var(--color-ink-soft);
-  font-size: var(--fs-sm);
-  line-height: var(--lh-base);
-}
-
-@media (min-width: 900px) {
-  .grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
+/* Paper, not cream: cream on rust falls just under 4.5:1. */
+.copy {
+  flex: 1;
+  font-size: calc(var(--fs-site-body) * 1.02);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-paper);
 }

@@ -1,0 +1,4 @@
+/* No hero on this page, so the first section clears the floating header itself. */
+.shelf {
+  --section-padding-top: calc(clamp(72px, 4rem + 4vw, 128px) + 72px);
+}

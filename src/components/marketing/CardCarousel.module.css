@@ -1,0 +1,139 @@
+/*
+ * Consumers size the cards with --slide-width (default: one card plus a
+ * peek of the next) and may change --slide-gap.
+ */
+.carousel {
+  --slide-gap: clamp(16px, 2vw, 28px);
+  /* From the screen edge to the content column, so the track can bleed to
+     the screen edges while its first card lines up with the content. */
+  --track-inset: max(var(--space-4), (100vw - var(--site-max)) / 2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* Bleeds to the screen edges so the next card visibly peeks in. */
+.track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--slide-width, 84%);
+  gap: var(--slide-gap);
+  margin-inline: calc(var(--track-inset) * -1);
+  padding: 10px var(--track-inset) 18px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--track-inset);
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.slide {
+  display: flex;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.slide > * {
+  flex: 1;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.arrow {
+  --shadow-hard-color: var(--color-brand-maroon-deep);
+  display: inline-grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border: 2px solid var(--color-brand-maroon-deep);
+  border-radius: 50%;
+  background: var(--color-brand-maroon);
+  color: var(--color-paper);
+  box-shadow: var(--shadow-hard);
+  cursor: pointer;
+  transition:
+    translate 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
+}
+
+.arrow:hover {
+  translate: 0 -2px;
+  box-shadow: var(--shadow-hard-lifted);
+}
+
+.arrow:active {
+  translate: 0 3px;
+  box-shadow: var(--shadow-hard-pressed);
+}
+
+.dots {
+  display: flex;
+}
+
+/* 44px hit area around an 18px dot. */
+.dot {
+  position: relative;
+  width: 40px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-brand-maroon-deep);
+  cursor: pointer;
+}
+
+.dot::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  translate: -50% -50%;
+  border: 2.5px solid currentColor;
+  border-radius: 50%;
+  transition:
+    background-color 200ms var(--ease-out),
+    scale 200ms var(--ease-out);
+}
+
+.dotActive::before {
+  background: var(--color-brand-marigold);
+  border-color: var(--color-brand-marigold);
+  scale: 1.35;
+}
+
+/* Wide screens: every card in one row, nothing to scroll. */
+@media (min-width: 960px) {
+  .phonesOnly .track {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(var(--card-count), minmax(0, 1fr));
+    margin-inline: 0;
+    padding-inline: 0;
+    overflow: visible;
+  }
+
+  .phonesOnly .controls {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrow,
+  .dot::before {
+    transition: none;
+  }
+
+  .arrow:hover,
+  .arrow:active {
+    translate: none;
+  }
+}
