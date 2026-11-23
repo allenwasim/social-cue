@@ -13,28 +13,27 @@
 /* The giant line runs off both edges; the emblem sits on top of it. */
 .marquee {
   --line-size: clamp(5rem, 18.5vw, 19.5rem);
-  /* Trailing space after every line and star. Equal spacing makes each copy
-     the same width, so the drift loops without a visible jump. */
+  /* The space either side of each star. Copies sit edge to edge and are all
+     the same width, so the highlight never breaks and the drift loops
+     without a visible jump. */
   --line-gap: calc(var(--line-size) * 0.16);
   --drift-duration: 40s;
   position: relative;
   padding-block: clamp(26px, 3.4vw, 52px);
-  padding-inline-start: 3vw;
 }
 
-.lineTrack,
-.lineEcho {
+/* Starts a little past the left edge rather than inset from it: the line
+   runs off both edges even standing still (reduced motion), and no crimson
+   shows at the left when the drift loops back. */
+.lineTrack {
   display: flex;
   align-items: center;
-}
-
-.lineTrack {
   width: max-content;
+  margin-inline-start: calc(var(--line-size) * -0.4);
 }
 
 .bigType {
   flex: 0 0 auto;
-  margin-right: var(--line-gap);
   font-family: var(--font-marquee);
   font-weight: 400;
   font-size: var(--line-size);
@@ -42,15 +41,35 @@
   letter-spacing: 0;
   text-transform: uppercase;
   white-space: nowrap;
-  color: var(--color-paper);
+  color: var(--color-ink);
 }
 
+/*
+ * The global ::selection colours, printed on for good: ink letters on a
+ * stamp-yellow block, the lettering's stripes showing the yellow through.
+ * Inline, so the block is as tall as the type rather than the tight line box
+ * (just as a real selection is), leaving a thin crimson rim above and below.
+ * Copy after copy, star included, it reads as one unbroken strip.
+ */
+.highlight {
+  background: var(--color-stamp-yellow);
+  /* Copies meet at fractional pixels, where two anti-aliased edges would let
+     a hairline of crimson through. Each copy's yellow runs 1px on under the
+     next to close it; the matching negative margin keeps every copy's width,
+     and so the drift loop, unchanged. (A box-shadow can't do this: it is
+     clipped at the same anti-aliased edge.) */
+  padding-inline-end: 1px;
+  margin-inline-end: -1px;
+}
+
+/* Selected along with the words, so it takes their ink. Centred on the
+   type: Mexcellent's centre sits 0.317em above the baseline, and the star
+   is 0.4em tall, so its foot goes 0.117em up. */
 .lineStar {
-  flex: 0 0 auto;
-  width: calc(var(--line-size) * 0.4);
-  height: calc(var(--line-size) * 0.4);
-  margin-right: var(--line-gap);
-  color: var(--color-brand-marigold);
+  width: 0.4em;
+  height: 0.4em;
+  margin-inline: var(--line-gap);
+  vertical-align: 0.117em;
 }
 
 /* Position and printed shadow live on the wrapper, which never turns. */
@@ -70,6 +89,20 @@
   width: 100%;
   height: auto;
   rotate: -16deg;
+}
+
+/* Phones: a taller line with a thinner crimson rim. The highlight reaches
+   0.135em past the line box, so the padding leaves 8px of crimson beyond it,
+   and the 8-ball keeps to the highlight's height, as it does on desktop. */
+@media (max-width: 767px) {
+  .marquee {
+    --line-size: min(28vw, 9rem);
+    padding-block: calc(var(--line-size) * 0.135 + 8px);
+  }
+
+  .emblem {
+    width: calc(var(--line-size) * 1.13);
+  }
 }
 
 @media (min-width: 900px) {

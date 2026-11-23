@@ -71,6 +71,20 @@ const LINE = 'Six ways to play';
 const LINE_ECHOES = [1, 2, 3];
 
 /**
+ * The line and its star in the site's text-selection colours, as if someone
+ * had just dragged across them. The star is aria-hidden, so the heading still
+ * reads "Six ways to play".
+ */
+function HighlightedLine() {
+  return (
+    <span className={styles.highlight}>
+      {LINE}
+      <StarIcon className={styles.lineStar} />
+    </span>
+  );
+}
+
+/**
  * A giant 8-ball in brand colours — the band's rolling emblem. The wrapper
  * holds the position and the printed shadow so the shadow stays put while
  * the ball turns.
@@ -96,10 +110,6 @@ function EightBall() {
   );
 }
 
-function Star() {
-  return <StarIcon className={styles.lineStar} />;
-}
-
 function StripContent({ stamp }: { stamp: BandStamp }) {
   return (
     <>
@@ -121,13 +131,11 @@ export function StampBand() {
       <div className={styles.marquee}>
         <div className={styles.lineTrack}>
           <h2 id="six-ways-title" className={styles.bigType}>
-            {LINE}
+            <HighlightedLine />
           </h2>
-          <Star />
           {LINE_ECHOES.map((echo) => (
-            <span key={echo} className={styles.lineEcho} aria-hidden="true">
-              <span className={styles.bigType}>{LINE}</span>
-              <Star />
+            <span key={echo} className={styles.bigType} aria-hidden="true">
+              <HighlightedLine />
             </span>
           ))}
         </div>

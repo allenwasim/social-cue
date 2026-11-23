@@ -82,6 +82,7 @@ Measured ratios. Normal text needs 4.5:1; large display text (24 px+, or 19 px+ 
 | Maroon on marigold              | 4.1             | **Large only** (use maroon deep)        |
 | Maroon deep on marigold         | 5.8             | Any size: the rule for marigold buttons |
 | Marigold on paper               | 2.1             | **Never as text.** Fills only.          |
+| Ink on stamp yellow             | 8.7             | Any size: text selection, the band line |
 
 **Status colours** are functional. Green `#2E7D5B` means free and red `#C73E3A` means in use, the same as in the staff app. On the website, a bill being settled is yellow `#E8C547` (the staff app uses orange). Use them only where they mean status (on the website, the live floor), never as decoration, and always with the word (Available, Occupied, Billing), so the floor still reads for visitors who can't tell red from green. Tags set the word in bold on a light tint of its colour, in a deeper shade of the same colour (at least 4.5:1).
 
@@ -100,6 +101,7 @@ Three typefaces, each with a job.
 - Capitals only (the font has no lowercase).
 - 24 px / 24 pt minimum. Below that the stripes clog. It is never used for body copy, buttons, form fields or anything over two lines in a row.
 - **Two-tone headlines** are the signature: the lead words in maroon (or paper on a band), the key phrase in the section's stamp colour. "PICK YOUR **GAME!**", "WHAT IS **THE SOCIAL CUE?**". One highlight per headline.
+- **The highlighter** belongs to the closing band alone: its giant "SIX WAYS TO PLAY" is printed in the site's text-selection colours, ink letters on a stamp-yellow block, as if someone had just dragged across it. The block is as tall as the type, with a thin crimson rim above and below, and runs unbroken from copy to copy; each star is selected with the words, in their ink.
 - Never fake bold or italic, add outlines or shadows, or change letter spacing. The 3D effect is built in.
 
 **Fraunces italic 800** is the friendly '70s italic for kickers ("Board games, pool & a private lounge in Calicut"), button labels and taglines. **Fraunces roman 800** handles addresses and card names.
