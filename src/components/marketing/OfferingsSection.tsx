@@ -63,7 +63,7 @@ function OfferingAction({ action }: { action: Offering['action'] }) {
 /** The games people come for, each printed as its own stamp. */
 export function OfferingsSection() {
   return (
-    <Section id="play" accent="rust">
+    <Section id="play" accent="rust" print>
       <Reveal>
         <SectionHeading
           sectionId="play"

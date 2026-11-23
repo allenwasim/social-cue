@@ -18,23 +18,25 @@ const PLACEMENTS: readonly { kind: StampKind; x: number; y: number; rotate: numb
 const ICON_SIZE = 44;
 
 interface SymbolPrintProps {
+  /** Paper ink for the coloured bands; maroon for white sections. */
+  ink?: 'paper' | 'maroon';
   /** Fade the print in from the top edge, where the section meets the one above. */
   fadeTop?: boolean;
   className?: string | undefined;
 }
 
 /**
- * A faint wallpaper of the logo's symbols for a coloured band. It fills its
- * nearest positioned ancestor and sits behind the content at z-index -1, so
- * that ancestor needs `isolation: isolate`. Ink colour and strength come from
- * --print-ink and --print-opacity; set --stamp-icon-bg to the band colour so
- * overlapping card outlines stay clean.
+ * A faint wallpaper of the logo's symbols. It fills its nearest positioned
+ * ancestor and sits behind the content at z-index -1, so that ancestor needs
+ * `isolation: isolate`. Set --stamp-icon-bg to the surface colour so
+ * overlapping card outlines stay clean. Phones draw the tiles smaller, so a
+ * narrow screen still shows a full spread of symbols.
  */
-export function SymbolPrint({ fadeTop = false, className }: SymbolPrintProps) {
+export function SymbolPrint({ ink = 'paper', fadeTop = false, className }: SymbolPrintProps) {
   const patternId = `symbol-print-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   return (
     <svg
-      className={clsx(styles.print, fadeTop && styles.fadeTop, className)}
+      className={clsx(styles.print, styles[ink], fadeTop && styles.fadeTop, className)}
       aria-hidden="true"
       focusable="false"
     >
@@ -55,7 +57,10 @@ export function SymbolPrint({ fadeTop = false, className }: SymbolPrintProps) {
           ))}
         </pattern>
       </defs>
-      <rect width="100%" height="100%" fill={`url(#${patternId})`} />
+      {/* Oversized so it still covers the box when phones draw the tiles smaller; the svg clips it. */}
+      <g className={styles.tiles}>
+        <rect width="200%" height="200%" fill={`url(#${patternId})`} />
+      </g>
     </svg>
   );
 }

@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { PHOTOS } from '@/assets/photos';
-import { Arcs, Starburst } from '@/components/brand';
+import { Arcs, Starburst, SymbolPrint } from '@/components/brand';
 import { Photo } from './Photo';
 import cta from './cta.module.css';
 import stampEdge from '@/styles/stampEdge.module.css';
@@ -15,6 +15,7 @@ import styles from './Hero.module.css';
 export function Hero() {
   return (
     <section className={styles.hero} aria-labelledby="hero-title">
+      <SymbolPrint ink="maroon" />
       <div className={styles.copy}>
         <h1 id="hero-title" className={styles.title}>
           <span className={styles.kicker}>Board games, pool &amp; a private lounge in Calicut</span>

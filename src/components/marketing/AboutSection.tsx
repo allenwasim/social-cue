@@ -1,6 +1,5 @@
 import clsx from 'clsx';
 import { PHOTOS } from '@/assets/photos';
-import { SymbolPrint } from '@/components/brand';
 import { PhotoCarousel } from './PhotoCarousel';
 import { Reveal } from './Reveal';
 import { Section, SectionHeading } from './Section';
@@ -20,8 +19,7 @@ const SLIDES = [
 /** What the place is, in one line, beside a carousel of real nights at the lounge. */
 export function AboutSection() {
   return (
-    <Section id="about" tone="teal" className={styles.about}>
-      <SymbolPrint fadeTop className={styles.print} />
+    <Section id="about" tone="teal" print="fade-top" className={styles.about}>
       <div className={styles.grid}>
         <div className={styles.copy}>
           <Reveal>

@@ -1,13 +1,7 @@
-/* Extra top room: the hero photo overhangs into this band. Isolated so the
-   symbol print can sit between the band colour and the content. */
+/* Extra top room: the hero photo overhangs into this band, and the symbol
+   print fades in below it. */
 .about {
   --section-padding-top: calc(var(--hero-overhang) + clamp(56px, 3rem + 3vw, 104px));
-  isolation: isolate;
-}
-
-/* Fades in below the rainbow, which has no print of its own. */
-.print {
-  --stamp-icon-bg: var(--color-brand-teal);
   --print-fade: calc(var(--hero-overhang) + 160px);
 }
 

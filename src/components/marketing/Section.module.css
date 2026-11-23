@@ -17,6 +17,12 @@
   margin: 0 auto;
 }
 
+/* The symbol print sits between the section colour and its content. */
+.printed {
+  --stamp-icon-bg: var(--section-bg);
+  isolation: isolate;
+}
+
 .tone-paper {
   --section-bg: var(--color-paper);
 }

@@ -1,5 +1,13 @@
+/*
+ * Its own stacking context, so the symbol print sits between the paper and
+ * the content; raised above the About band, so the photo and sticker that
+ * overhang into it stay on top.
+ */
 .hero {
+  --stamp-icon-bg: var(--color-paper);
   position: relative;
+  z-index: 1;
+  isolation: isolate;
   padding-top: clamp(104px, 7rem + 2vw, 150px);
   text-align: center;
 }

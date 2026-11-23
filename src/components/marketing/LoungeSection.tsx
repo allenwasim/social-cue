@@ -16,7 +16,7 @@ import styles from './LoungeSection.module.css';
 /** The private projector room — the one thing guests book ahead for. */
 export function LoungeSection() {
   return (
-    <Section id="lounge" accent="teal">
+    <Section id="lounge" accent="teal" print>
       <div className={styles.grid}>
         <Reveal className={styles.media}>
           <div className={styles.disc}>

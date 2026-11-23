@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import clsx from 'clsx';
+import { SymbolPrint } from '@/components/brand';
 import styles from './Section.module.css';
 
 /** Surface colour of a website section. */
@@ -18,12 +19,26 @@ interface SectionProps {
   id: string;
   tone?: SectionTone;
   accent?: SectionAccent;
+  /**
+   * A faint print of the logo's symbols behind the content — maroon on
+   * paper, paper on the teal and crimson bands. 'fade-top' fades it in from
+   * the top edge, for a band that starts under something without a print.
+   */
+  print?: boolean | 'fade-top';
   className?: string | undefined;
   children: ReactNode;
 }
 
 /** Shared shell for every website section: anchor, surface colour, accent, rhythm. */
-export function Section({ id, tone = 'paper', accent, className, children }: SectionProps) {
+export function Section({
+  id,
+  tone = 'paper',
+  accent,
+  print = false,
+  className,
+  children,
+}: SectionProps) {
+  const onColour = tone === 'teal' || tone === 'crimson';
   return (
     <section
       id={id}
@@ -32,9 +47,13 @@ export function Section({ id, tone = 'paper', accent, className, children }: Sec
         styles.section,
         styles[`tone-${tone}`],
         accent && styles[`accent-${accent}`],
+        print && styles.printed,
         className,
       )}
     >
+      {print ? (
+        <SymbolPrint ink={onColour ? 'paper' : 'maroon'} fadeTop={print === 'fade-top'} />
+      ) : null}
       <div className={styles.inner}>{children}</div>
     </section>
   );

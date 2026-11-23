@@ -118,7 +118,7 @@ These six devices, used with restraint, are what make a page feel like The Socia
 4. **The sticker.** A marigold 18-point starburst carrying one short fact in maroon-deep Mexcellent ("OPEN DAILY TILL 1 AM", a date, a price). One per view, rotated about 8°, slapped on a corner.
 5. **Sticker buttons and cards.** Pills and cards with a 2 px maroon-deep outline and a solid offset shadow with no blur, like a printed sticker. Labels on stamp-colour bars (Mexcellent on a solid bar) work the same way in footers and on posters.
 
-6. **The symbol print.** A faint wallpaper of the six stamp icons (about 8% paper on teal) that turns a flat teal band into printed stock (`SymbolPrint`). Only on the teal bands, never behind photos or long text, and faded in where it meets a section without it.
+6. **The symbol print.** A faint wallpaper of the six stamp icons that makes a surface read as printed stock (`SymbolPrint`, or `print` on a website section): paper ink at 11% on the teal bands, maroon ink at 10% on the white sections (the hero, "Pick your game!", the private lounge, "Find us"). Keep it off the live floor and the reviews, so status and quotes stay clean, and never put it behind long text. Fade it in where it meets a section without it. Phones draw it at 70% size with a little more ink, so a narrow screen shows as dense a print as a wide one.
 
 **The six stamp icons** (dice, cards, 8-ball, carrom board, controller symbols, projector) are line drawings in paper on their stamp's colour (`StampIcon`). Use them to label the six ways to play, never as generic decoration (the symbol print is the one exception).
 

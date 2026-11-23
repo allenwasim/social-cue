@@ -18,7 +18,7 @@ import styles from './VisitSection.module.css';
 /** Address, opening hours and every way to reach the lounge. */
 export function VisitSection() {
   return (
-    <Section id="visit" accent="olive">
+    <Section id="visit" accent="olive" print>
       <div className={styles.grid}>
         <div className={styles.details}>
           <Reveal>
