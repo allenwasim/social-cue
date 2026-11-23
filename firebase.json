@@ -18,11 +18,19 @@
       "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
       "rewrites": [
         { "source": "/home", "destination": "/home.html" },
+        { "source": "/shelf", "destination": "/site.html" },
+        { "source": "/status", "destination": "/site.html" },
+        { "source": "/play/flip7", "destination": "/site.html" },
+        { "regex": "^/games/[^/]+/?$", "destination": "/site.html" },
         { "source": "**", "destination": "/index.html" }
       ],
       "headers": [
         {
           "source": "/index.html",
+          "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0" }]
+        },
+        {
+          "source": "/site.html",
           "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0" }]
         },
         {
@@ -50,11 +58,16 @@
       "redirects": [{ "source": "/", "destination": "/home", "type": 302 }],
       "rewrites": [
         { "source": "/home", "destination": "/home.html" },
-        { "source": "**", "destination": "/index.html" }
+        { "source": "/login", "destination": "/index.html" },
+        { "source": "**", "destination": "/site.html" }
       ],
       "headers": [
         {
           "source": "/index.html",
+          "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0" }]
+        },
+        {
+          "source": "/site.html",
           "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0" }]
         },
         {

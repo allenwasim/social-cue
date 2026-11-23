@@ -1,4 +1,8 @@
-import { HOME_META, HOME_URL, serializeJsonLd, venueStructuredData } from './seo';
+import indexHtml from '/index.html?raw';
+import { HOME_META, HOME_URL, STAFF_META, serializeJsonLd, venueStructuredData } from './seo';
+
+/** The images `pnpm share-cards` has rendered, as root-relative paths. */
+const RENDERED_SHARE_IMAGES = Object.keys(import.meta.glob('/public/share/*.jpg'));
 
 type Node = Record<string, unknown>;
 
@@ -55,4 +59,14 @@ test('serialized JSON-LD cannot close its script tag', () => {
   const json = serializeJsonLd({ name: '</script><script>alert(1)</script>' });
   expect(json).not.toContain('</script>');
   expect(JSON.parse(json)).toEqual({ name: '</script><script>alert(1)</script>' });
+});
+
+test('every link-preview image the site names has been rendered', () => {
+  for (const image of [HOME_META.image, STAFF_META.image]) {
+    expect(RENDERED_SHARE_IMAGES).toContain(`/public${new URL(image).pathname}`);
+  }
+});
+
+test('the plain page shell previews with the same card as /home', () => {
+  expect(indexHtml).toContain(`<meta property="og:image" content="${HOME_META.image}" />`);
 });

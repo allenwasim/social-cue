@@ -1,0 +1,205 @@
+/* Every card is exactly one Open Graph image: 1200 × 630. */
+.card {
+  position: relative;
+  isolation: isolate;
+  width: 1200px;
+  height: 630px;
+  overflow: hidden;
+}
+
+/* ---- socialcue.in ---- */
+
+.website {
+  --stamp-icon-bg: var(--color-paper);
+  background: var(--color-paper);
+}
+
+/* The header's logo tab, hanging from the top-left corner. */
+.tab {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 22px 36px 24px 32px;
+  background: var(--color-brand-teal);
+  border-bottom-right-radius: 44px;
+  box-shadow: 0 5px 0 var(--color-brand-maroon-deep);
+}
+
+.tabLogo {
+  display: block;
+  width: auto;
+  height: 128px;
+}
+
+.copy {
+  position: absolute;
+  top: 262px;
+  left: 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 580px;
+}
+
+.kicker {
+  max-width: 470px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 30px;
+  line-height: 1.2;
+  color: var(--color-brand-rust);
+}
+
+.headline {
+  font-family: var(--font-marquee);
+  font-size: 70px;
+  line-height: 0.94;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--color-brand-maroon);
+}
+
+.headline em {
+  display: block;
+  font-style: normal;
+  color: var(--color-brand-teal);
+}
+
+.address {
+  margin-top: 8px;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  color: var(--color-brand-maroon-deep);
+}
+
+/* The sunrise, centred under the photo and rising out of the bottom edge;
+   its paper dome keeps the rings a frame rather than a block of colour. */
+.arcs {
+  position: absolute;
+  bottom: 0;
+  left: 570px;
+  z-index: 0;
+  width: 680px;
+  height: 400px;
+}
+
+.frame {
+  position: absolute;
+  top: 108px;
+  left: 652px;
+  z-index: 1;
+  width: 500px;
+  margin: 0;
+  rotate: -2deg;
+  filter: drop-shadow(0 16px 24px rgba(48, 46, 47, 0.28));
+}
+
+.stamp {
+  --stamp-hole: 7px;
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+
+.sticker {
+  --burst-size: 168px;
+  position: absolute;
+  top: -58px;
+  right: -46px;
+  z-index: 2;
+}
+
+/* ---- Staff panel ---- */
+
+.staff {
+  --stamp-icon-bg: var(--color-brand-charcoal);
+  background: var(--color-brand-charcoal);
+}
+
+.staffCopy {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 64px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 18px;
+  width: 470px;
+}
+
+.staffLogo {
+  display: block;
+  width: 280px;
+  height: auto;
+  margin-bottom: 18px;
+}
+
+.staffHeadline {
+  font-family: var(--font-marquee);
+  font-size: 104px;
+  line-height: 0.9;
+  text-transform: uppercase;
+  color: var(--color-paper);
+}
+
+.staffHeadline em {
+  display: block;
+  font-style: normal;
+  color: var(--color-brand-marigold);
+}
+
+.staffLine {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 25px;
+  line-height: 1.35;
+  color: var(--color-brand-cream);
+}
+
+.staffSignIn {
+  padding: 10px 18px 11px;
+  border: 2px solid color-mix(in srgb, var(--color-brand-cream) 45%, transparent);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--color-brand-cream);
+}
+
+.floorFrame {
+  position: absolute;
+  top: 118px;
+  left: 560px;
+  margin: 0;
+  rotate: 1.6deg;
+  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.45));
+}
+
+.floorStamp {
+  --stamp-hole: 7px;
+  --stamp-paper: var(--color-paper-2);
+}
+
+/* The floor is laid out at 960 × 600 and scaled into the card; this box
+   takes the scaled size, so the stamp wraps it exactly. */
+.floorScale {
+  width: calc(960px * var(--floor-scale));
+  height: calc(600px * var(--floor-scale));
+}
+
+.floor {
+  --floor-height: 600px;
+  width: 960px;
+  transform: scale(var(--floor-scale));
+  transform-origin: 0 0;
+}

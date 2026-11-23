@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && pnpm build:prerender",
-    "build:prerender": "vite build --ssr src/prerender/home.tsx --outDir dist-ssr --emptyOutDir && tsx scripts/prerender-home.ts",
+    "build:prerender": "vite build --ssr src/prerender/entry.ts --outDir dist-ssr --emptyOutDir && tsx scripts/prerender.ts",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "lint": "eslint .",
@@ -20,6 +20,7 @@
     "test:rules": "firebase emulators:exec --only firestore 'vitest run -c vitest.rules.config.ts'",
     "emulators": "firebase emulators:start --only firestore,auth",
     "seed:admin": "tsx scripts/seedAdmin.ts",
+    "share-cards": "tsx scripts/render-share-cards.ts",
     "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes",
     "deploy:hosting": "pnpm build && firebase deploy --only hosting",
     "prepare": "husky"

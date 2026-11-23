@@ -4,9 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!--
-      Everything between the shell-head markers is the generic head every SPA
-      route gets. The build replaces it for /home with page-specific tags
-      (canonical URL, structured data); see src/prerender/home.tsx.
+      Everything between the shell-head markers is the website's generic head.
+      The build keeps it as dist/site.html and swaps it out for /home
+      (dist/home.html: canonical URL, structured data) and for the staff
+      panel (dist/index.html: staff title and preview, noindex); see
+      scripts/prerender.ts.
     -->
     <!--shell-head:start-->
     <title>The Social Cue — Board Games, Pool &amp; Private Lounge in Calicut</title>
@@ -21,9 +23,13 @@
       property="og:description"
       content="Board games, premium pool tables and a private projector lounge near Calicut Beach. Open every day till 1 am."
     />
-    <meta property="og:image" content="https://socialcue.in/og-cover.jpg" />
+    <meta property="og:image" content="https://socialcue.in/share/website.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content='The Social Cue logo and "Good games. Great company." beside a photo of friends mid-game, pool tables behind them'
+    />
     <meta name="twitter:card" content="summary_large_image" />
     <!--shell-head:end-->
 

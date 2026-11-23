@@ -169,6 +169,8 @@ Write the way the staff talk: short, warm, concrete.
 
 **Event poster.** Same recipe, plus the sunrise across the bottom third with the details on the paper dome. Write the hours and the address in full: Bavootty Haji Rd, Kuttichira, Kozhikode.
 
+**Link preview (1200 × 630).** What a shared link shows, so it must read at chat size, about 400 px wide. The website card is the hero in miniature: the teal logo tab in the top-left corner, the kicker and the two-tone headline on the left, the game-night photo as a tilted stamp rising out of the sunrise with the "Open daily till 1 am" starburst, and `socialcue.in` underneath. The staff card is deliberately different, so it is never mistaken for the public one: charcoal with the paper symbol print, the cream logo, "STAFF PANEL" in paper and marigold, and the drawn floor as a paper stamp. Both are made in `src/share-cards/`; see the runbook.
+
 **Menu and signage.** Paper or cream stock, maroon Fraunces for item names, Inter for descriptions, stamp-colour label bars for categories.
 
 ## 10. Where things live

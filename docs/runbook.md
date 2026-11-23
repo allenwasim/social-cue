@@ -50,6 +50,14 @@ Edit [`src/lib/venue.ts`](../src/lib/venue.ts). The website's hours table, butto
 
 Edit [`src/lib/reviews.ts`](../src/lib/reviews.ts). Copy each review word for word from the venue's Google listing; cut long ones with "…" and use the guest's first name and surname initial. The carousel adds dots and arrows for however many there are. Then build and deploy hosting.
 
+## Update the link-preview images
+
+What a shared link shows (WhatsApp, Instagram, iMessage, Facebook and the rest) comes from two 1200 × 630 cards: `public/share/website.jpg` for socialcue.in and `public/share/staff.jpg` for the staff panel. They are drawn from the site's own components in `src/share-cards/`, so a change to the logo, colours, hero photo or floor drawings carries over.
+
+1. Edit the cards in `src/share-cards/ShareCards.tsx` and `ShareCards.module.css`. To look at them while you work, run `pnpm dev` and open `/src/share-cards/index.html`.
+2. `pnpm share-cards` renders both JPEGs (needs Google Chrome; set `CHROME_PATH` if it lives somewhere unusual). Commit them, then build and deploy.
+3. Chat apps cache previews for days. To refresh a link early, paste it into the Facebook Sharing Debugger (also used by WhatsApp and Instagram) and press **Scrape Again**.
+
 ## Connect socialcue.in (GoDaddy) to the website
 
 The website has its own Hosting site, `thesocialcue` (see docs/architecture.md → Public website). Connect the domain to that site, not to `socialcueadminpanel`, or the bare domain opens the staff sign-in.

@@ -1,4 +1,11 @@
-import { HOME_META, HOME_URL, serializeJsonLd, venueStructuredData } from '@/lib/seo';
+import {
+  HOME_META,
+  HOME_URL,
+  SHARE_IMAGE_SIZE,
+  STAFF_META,
+  serializeJsonLd,
+  venueStructuredData,
+} from '@/lib/seo';
 import { VENUE_NAME } from '@/lib/venue';
 
 /** Escapes text for use inside HTML text or a double-quoted attribute. */
@@ -14,6 +21,32 @@ function meta(attribute: 'name' | 'property', key: string, content: string): str
   return `<meta ${attribute}="${key}" content="${escapeHtml(content)}" />`;
 }
 
+interface SocialCard {
+  title: string;
+  description: string;
+  image: string;
+  imageAlt: string;
+}
+
+/** Open Graph and Twitter tags: what a shared link previews as. */
+function socialCardTags(card: SocialCard): string[] {
+  return [
+    meta('property', 'og:type', 'website'),
+    meta('property', 'og:site_name', VENUE_NAME),
+    meta('property', 'og:title', card.title),
+    meta('property', 'og:description', card.description),
+    meta('property', 'og:image', card.image),
+    meta('property', 'og:image:width', String(SHARE_IMAGE_SIZE.width)),
+    meta('property', 'og:image:height', String(SHARE_IMAGE_SIZE.height)),
+    meta('property', 'og:image:alt', card.imageAlt),
+    meta('name', 'twitter:card', 'summary_large_image'),
+    meta('name', 'twitter:title', card.title),
+    meta('name', 'twitter:description', card.description),
+    meta('name', 'twitter:image', card.image),
+    meta('name', 'twitter:image:alt', card.imageAlt),
+  ];
+}
+
 /**
  * Head tags for /home: title and description, canonical URL, social cards,
  * the venue's structured data, and a preload for the marquee font that sets
@@ -25,22 +58,24 @@ export function buildHomeHead(): string {
     meta('name', 'description', HOME_META.description),
     meta('name', 'robots', 'index, follow, max-image-preview:large'),
     `<link rel="canonical" href="${escapeHtml(HOME_URL)}" />`,
-    meta('property', 'og:type', 'website'),
-    meta('property', 'og:site_name', VENUE_NAME),
     meta('property', 'og:locale', HOME_META.locale),
-    meta('property', 'og:title', HOME_META.title),
-    meta('property', 'og:description', HOME_META.description),
     meta('property', 'og:url', HOME_URL),
-    meta('property', 'og:image', HOME_META.image),
-    meta('property', 'og:image:width', String(HOME_META.imageWidth)),
-    meta('property', 'og:image:height', String(HOME_META.imageHeight)),
-    meta('property', 'og:image:alt', HOME_META.imageAlt),
-    meta('name', 'twitter:card', 'summary_large_image'),
-    meta('name', 'twitter:title', HOME_META.title),
-    meta('name', 'twitter:description', HOME_META.description),
-    meta('name', 'twitter:image', HOME_META.image),
-    meta('name', 'twitter:image:alt', HOME_META.imageAlt),
+    ...socialCardTags(HOME_META),
     '<link rel="preload" href="/fonts/mexcellent-3d.woff" as="font" type="font/woff" crossorigin />',
     `<script type="application/ld+json">${serializeJsonLd(venueStructuredData())}</script>`,
+  ].join('\n    ');
+}
+
+/**
+ * Head tags for the staff panel's pages: their own title and link preview,
+ * and kept out of search results. No canonical URL, since one shell serves
+ * every staff route.
+ */
+export function buildStaffHead(): string {
+  return [
+    `<title>${escapeHtml(STAFF_META.title)}</title>`,
+    meta('name', 'description', STAFF_META.description),
+    meta('name', 'robots', 'noindex'),
+    ...socialCardTags(STAFF_META),
   ].join('\n    ');
 }

@@ -15,7 +15,7 @@ export default defineConfig(({ isSsrBuild }) => ({
   },
   build: isSsrBuild
     ? {
-        // The SSR pass only renders /home to a string (scripts/prerender-home.ts);
+        // The SSR pass only renders the build-time pages to strings (scripts/prerender.ts);
         // the client build has already emitted every asset it references.
         copyPublicDir: false,
       }

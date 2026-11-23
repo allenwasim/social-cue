@@ -5,8 +5,6 @@ import { HOME_PATH } from '@/lib/seo';
 import { buildHomeHead } from './head';
 import { injectIntoShell } from './shell';
 
-export { findUnstyledClasses } from './shell';
-
 /**
  * /home exactly as the browser's first render produces it — floor status
  * still loading, no clock — so hydrateRoot can adopt it as-is.

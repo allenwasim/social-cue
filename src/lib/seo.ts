@@ -21,16 +21,35 @@ export const HOME_PATH = '/home';
 export const SHELF_PATH = '/shelf';
 export const HOME_URL = `${SITE_ORIGIN}${HOME_PATH}`;
 
+/**
+ * Link-preview images are drawn in src/share-cards and rendered into
+ * public/share by `pnpm share-cards`; every one is 1200 × 630.
+ */
+export const SHARE_IMAGE_SIZE = { width: 1200, height: 630 } as const;
+
 export const HOME_META = {
   title: 'The Social Cue — Board Games & Pool Lounge in Calicut',
   description:
     'Board games, pool tables and a private projector lounge near Calicut Beach. Check which tables are free right now and find us in Kuttichira, Kozhikode.',
-  image: `${SITE_ORIGIN}/og-cover.jpg`,
+  image: `${SITE_ORIGIN}/share/website.jpg`,
   imageAlt:
-    'Friends playing a card game at The Social Cue, with the pool tables in play behind them',
-  imageWidth: 1200,
-  imageHeight: 630,
+    'The Social Cue logo and "Good games. Great company." beside a photo of friends mid-game, pool tables behind them',
   locale: 'en_IN',
+} as const;
+
+/**
+ * Where the staff panel is served: its own Hosting site, which also sends
+ * the staff pages' link-preview image.
+ */
+export const STAFF_ORIGIN = 'https://socialcueadminpanel.web.app';
+
+/** The staff panel's link preview; its pages stay out of search results. */
+export const STAFF_META = {
+  title: 'The Social Cue — Staff panel',
+  description:
+    'The floor, sessions, billing and stock for the Social Cue team. Sign in with your staff Google account.',
+  image: `${STAFF_ORIGIN}/share/staff.jpg`,
+  imageAlt: 'The Social Cue staff panel, with a drawing of the floor and which tables are in use',
 } as const;
 
 const AMENITIES = ['Board games', 'Pool tables', 'Carrom', 'Private projector lounge'];

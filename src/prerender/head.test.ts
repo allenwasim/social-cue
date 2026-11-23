@@ -1,5 +1,5 @@
-import { HOME_META, HOME_URL } from '@/lib/seo';
-import { buildHomeHead, escapeHtml } from './head';
+import { HOME_META, HOME_URL, STAFF_META } from '@/lib/seo';
+import { buildHomeHead, buildStaffHead, escapeHtml } from './head';
 
 function parseHead(html: string): Document {
   return new DOMParser().parseFromString(`<head>${html}</head>`, 'text/html');
@@ -40,4 +40,15 @@ test('preloads the marquee font the hero headline is set in', () => {
   const preload = parseHead(buildHomeHead()).querySelector('link[rel="preload"][as="font"]');
   expect(preload?.getAttribute('href')).toBe('/fonts/mexcellent-3d.woff');
   expect(preload?.hasAttribute('crossorigin')).toBe(true);
+});
+
+test('the staff head names the panel, shows the staff card and stays out of search', () => {
+  const doc = parseHead(buildStaffHead());
+  const og = (property: string) =>
+    doc.querySelector(`meta[property="${property}"]`)?.getAttribute('content');
+  expect(doc.title).toBe(STAFF_META.title);
+  expect(og('og:image')).toBe(STAFF_META.image);
+  expect(og('og:image:alt')).toBe(STAFF_META.imageAlt);
+  expect(doc.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
+  expect(doc.querySelector('link[rel="canonical"]')).toBeNull();
 });
