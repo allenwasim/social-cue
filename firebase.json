@@ -30,6 +30,10 @@
       ],
       "headers": [
         {
+          "regex": "^[^.]*$",
+          "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0" }]
+        },
+        {
           "source": "/index.html",
           "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0" }]
         },
@@ -67,6 +71,10 @@
         { "source": "**", "destination": "/site.html" }
       ],
       "headers": [
+        {
+          "regex": "^[^.]*$",
+          "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0" }]
+        },
         {
           "source": "/index.html",
           "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0" }]
