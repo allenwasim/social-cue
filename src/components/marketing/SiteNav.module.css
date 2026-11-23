@@ -24,10 +24,12 @@
   pointer-events: auto;
 }
 
+/* Teal, not maroon: on maroon the crimson and rust stamps sink into the
+   plate, and the page's maroon headline and buttons already carry the top. */
 .tab {
   display: block;
   flex: 0 0 auto;
-  background: var(--color-brand-maroon);
+  background: var(--color-brand-teal);
 }
 
 .tabLogo {

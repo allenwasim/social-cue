@@ -31,7 +31,8 @@ The website (`/home`) is the reference build. When a rule here and the site disa
 
 - **Clear space:** keep at least the height of one stamp empty on every side.
 - **Minimum size:** 120 px wide on screen (stacked: 44 px tall), 30 mm wide in print. Below that, use the six-stamp mark.
-- **On photos:** never place the logo directly on a busy photo. Put it on a paper or maroon plate. The website's maroon **logo tab** (top-left corner, rounded bottom-right) is the standard plate.
+- **On photos:** never place the logo directly on a busy photo. Put it on a paper or teal plate. The website's teal **logo tab** (top-left corner, rounded bottom-right) is the standard plate, matching the teal footer.
+- **Plates:** teal or paper, not maroon. On maroon, the crimson and rust stamps sink into the background.
 
 **Don't:** recolour or reorder the stamps · rotate or tilt the logo (tilting is for photos and cards, not the logo) · stretch it · add glows, gradients or outlines · put the clear (maroon) logo on a dark background · rebuild the wordmark in a font.
 
@@ -45,7 +46,7 @@ Every colour comes from the logo. The hex values below were sampled from the art
 | ----------- | --------- | --------------------------- | --------------------------------------------------------------------- |
 | Paper       | `#FAF6EE` | `--color-paper`             | The page. Most surfaces are paper.                                    |
 | Cream       | `#F1E6CB` | `--color-brand-cream`       | The stamps' inline stripe; text on teal; secondary surfaces           |
-| Maroon      | `#7D2A27` | `--color-brand-maroon`      | Brand ink: headlines, primary dark buttons, logo tab                  |
+| Maroon      | `#7D2A27` | `--color-brand-maroon`      | Brand ink: headlines, primary dark buttons                            |
 | Maroon deep | `#5A1816` | `--color-brand-maroon-deep` | The wordmark's own shade: outlines, printed shadows, text on marigold |
 | Ink         | `#1E2A38` | `--color-ink`               | Body text (use `--color-ink-soft` `#4A5667` for long copy)            |
 
