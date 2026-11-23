@@ -41,7 +41,16 @@
  * would otherwise stack with per-section margins.
  */
 :global(html):has(.page) {
-  scroll-padding-top: 96px;
+  /* How far the floating header reaches down the screen: the phone pill bar,
+     or the desktop logo tab. Full-screen sections size themselves from it. */
+  --header-clearance: 88px;
+  scroll-padding-top: var(--header-clearance);
+}
+
+@media (min-width: 1080px) {
+  :global(html):has(.page) {
+    --header-clearance: 112px;
+  }
 }
 
 /* Smooth anchor scrolling, only while the website is mounted and only for

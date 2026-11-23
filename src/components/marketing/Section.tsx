@@ -25,6 +25,12 @@ interface SectionProps {
    * the top edge, for a band that starts under something without a print.
    */
   print?: boolean | 'fade-top';
+  /**
+   * Fill the screen below the floating header exactly, with the last child
+   * taking whatever height the heading leaves — for content that should be
+   * seen whole without scrolling.
+   */
+  fill?: boolean;
   className?: string | undefined;
   children: ReactNode;
 }
@@ -35,6 +41,7 @@ export function Section({
   tone = 'paper',
   accent,
   print = false,
+  fill = false,
   className,
   children,
 }: SectionProps) {
@@ -48,6 +55,7 @@ export function Section({
         styles[`tone-${tone}`],
         accent && styles[`accent-${accent}`],
         print && styles.printed,
+        fill && styles.fill,
         className,
       )}
     >

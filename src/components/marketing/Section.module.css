@@ -5,7 +5,7 @@
   --section-accent: var(--color-brand-rust);
   position: relative;
   padding: var(--section-padding-top, clamp(72px, 4rem + 4vw, 128px)) var(--space-4)
-    clamp(72px, 4rem + 4vw, 128px);
+    var(--section-padding-bottom, clamp(72px, 4rem + 4vw, 128px));
   background: var(--section-bg);
   color: var(--section-text);
   font-size: var(--fs-site-body);
@@ -15,6 +15,38 @@
 .inner {
   max-width: var(--site-max);
   margin: 0 auto;
+}
+
+/*
+ * A section that exactly fills the screen below the floating header: the
+ * heading takes what it needs and the last child gets the rest. Sized from
+ * the small viewport, so it still fits while a phone's browser bars show.
+ * Very short windows (a phone on its side) scroll rather than crush the
+ * content; phones may go shorter than tablets because their content scales
+ * itself down whole instead of stretching.
+ */
+.fill {
+  --fill-min-height: 360px;
+  --section-padding-top: clamp(14px, 2.5svh, 28px);
+  --section-padding-bottom: clamp(14px, 2.5svh, 28px);
+  --heading-gap: clamp(10px, 1.8svh, 20px);
+  display: flex;
+  flex-direction: column;
+  height: max(100svh - var(--header-clearance, 96px), var(--fill-min-height));
+}
+
+.fill > .inner {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+@media (min-width: 768px) {
+  .fill {
+    --fill-min-height: 520px;
+  }
 }
 
 /* The symbol print sits between the section colour and its content. */

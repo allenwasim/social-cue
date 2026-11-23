@@ -48,6 +48,8 @@
   padding: 3px;
 }
 
+/* Wraps, so a long name takes a second line on a narrow card rather than
+   being cut. */
 .name {
   order: 1;
   padding: 7px 1px 0;
@@ -58,15 +60,15 @@
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--color-brand-maroon-deep);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* The shared StatusBadge at card size. Two classes so this wins over the
-   badge's own size, whatever order the stylesheets load in. */
+   badge's own size, whatever order the stylesheets load in. Wrapping is the
+   safety net: a tag that cannot fit breaks rather than being cut off. */
 .tagRow .tag {
   max-width: 100%;
+  flex-wrap: wrap;
+  row-gap: 0.3em;
   padding: 0.36em 0.8em 0.4em;
   font-size: clamp(0.8rem, 6.8cqw, 0.98rem);
 }
@@ -77,6 +79,21 @@
   margin-left: 0.1em;
   padding-left: 0.45em;
   border-left: 1.5px solid currentColor;
+}
+
+/* Narrow cards (a tablet's five columns, the smallest phones): the time sits
+   on its own line under the word, so the rule between them goes. */
+@container (max-width: 155px) {
+  .tagRow .tag {
+    border-radius: var(--radius-md);
+  }
+
+  .timer {
+    flex-basis: 100%;
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
 }
 
 .visuallyHidden {

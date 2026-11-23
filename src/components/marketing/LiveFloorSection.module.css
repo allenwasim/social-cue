@@ -1,9 +1,17 @@
-/* Grid, not flex — the floor plan carries `flex: 1` with a zero basis for
-   its /status host, which would collapse it inside a flex column here. */
+/* While the board shows, the section fills the screen below the header: the
+   counts take what they need and the floor plan gets the rest. Grid, not
+   flex — the floor plan carries `flex: 1` with a zero basis, which would
+   collapse it inside a flex column here. */
+.body {
+  min-height: 0;
+}
+
 .board {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: var(--space-4);
   justify-items: start;
+  height: 100%;
 }
 
 .board > * {
@@ -17,11 +25,28 @@
   padding-bottom: var(--space-2);
 }
 
-/* The desktop floor grid sizes itself from --floor-height (same trick as
-   /status, just shorter so the section stays in proportion). */
+/* Phones keep the floor plan exactly as drawn and shrink it whole — same
+   shapes, same places — until it fits the space left. useFitScale measures
+   the plan at its natural size and supplies the scale. */
+@media (max-width: 767px) {
+  .floorFit {
+    transform: scale(var(--fit-scale, 1));
+    transform-origin: top center;
+  }
+}
+
+/* Tablet and desktop: the floor plan stretches to the space instead. */
 @media (min-width: 768px) {
+  .board {
+    gap: clamp(10px, 1.8vh, 18px);
+  }
+
+  .floorFit {
+    height: 100%;
+  }
+
   .floorArea {
-    --floor-height: min(64vh, 680px);
+    --floor-height: 100%;
   }
 }
 

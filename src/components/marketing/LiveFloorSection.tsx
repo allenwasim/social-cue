@@ -1,5 +1,7 @@
+import type { CSSProperties } from 'react';
 import { StatusBadge } from '@/components/status/StatusBadge';
 import { StatusFloorGrid } from '@/components/status/StatusFloorGrid';
+import { useFitScale } from '@/hooks/useFitScale';
 import { summarizeStations } from '@/lib/floorSummary';
 import { venueHoursFor } from '@/lib/venue';
 import type { FloorStatus } from '@/lib/schemas';
@@ -15,19 +17,23 @@ interface LiveFloorSectionProps {
   now: Date | null;
 }
 
-/** The live floor plan, straight from the venue — old /status links land here. */
+/**
+ * The live floor plan, straight from the venue — old /status links land here.
+ * While the board is showing, the section fills the screen below the header
+ * so every table can be seen at once.
+ */
 export function LiveFloorSection({ status, loading, error, now }: LiveFloorSectionProps) {
+  const showsBoard = !loading && now !== null && !error && status?.shopOpen === true;
   return (
-    <Section id="live" tone="tint" accent="olive">
+    <Section id="live" tone="tint" accent="olive" fill={showsBoard}>
       <Reveal>
-        <SectionHeading
-          sectionId="live"
-          lede="Every table, live from the lounge. Check before you head over."
-        >
+        <SectionHeading sectionId="live">
           On the floor <em>right now</em>
         </SectionHeading>
       </Reveal>
-      <Reveal delayMs={120}>{renderBody({ status, loading, error, now })}</Reveal>
+      <Reveal delayMs={120} className={styles.body}>
+        {renderBody({ status, loading, error, now })}
+      </Reveal>
     </Section>
   );
 }
@@ -52,7 +58,15 @@ function renderBody({ status, loading, error, now }: LiveFloorSectionProps) {
       </div>
     );
   }
+  return <LiveBoard status={status} now={now} />;
+}
 
+/**
+ * The counts and the floor plan. Tablets and desktops stretch the plan to
+ * the space left; phones shrink their plan whole to fit it.
+ */
+function LiveBoard({ status, now }: { status: FloorStatus; now: Date }) {
+  const fit = useFitScale();
   const summary = summarizeStations(status);
   return (
     <div className={styles.board}>
@@ -63,7 +77,15 @@ function renderBody({ status, loading, error, now }: LiveFloorSectionProps) {
           <StatusBadge status="billing">{summary.billing} billing</StatusBadge>
         ) : null}
       </div>
-      <StatusFloorGrid status={status} now={now} className={styles.floorArea} />
+      <div ref={fit.boxRef}>
+        <div
+          ref={fit.contentRef}
+          className={styles.floorFit}
+          style={{ '--fit-scale': fit.scale } as CSSProperties}
+        >
+          <StatusFloorGrid status={status} now={now} className={styles.floorArea} />
+        </div>
+      </div>
     </div>
   );
 }
