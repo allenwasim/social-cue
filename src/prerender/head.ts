@@ -68,8 +68,10 @@ export function buildHomeHead(): string {
 
 /**
  * Head tags for the staff panel's pages: their own title and link preview,
- * and kept out of search results. No canonical URL, since one shell serves
- * every staff route.
+ * kept out of search results, and installable as an app. Only these pages
+ * link the web app manifest; each Hosting site answers /manifest.webmanifest
+ * with its own copy (firebase.json), which differ only in where the app
+ * opens. No canonical URL, since one shell serves every staff route.
  */
 export function buildStaffHead(): string {
   return [
@@ -77,5 +79,10 @@ export function buildStaffHead(): string {
     meta('name', 'description', STAFF_META.description),
     meta('name', 'robots', 'noindex'),
     ...socialCardTags(STAFF_META),
+    '<link rel="manifest" href="/manifest.webmanifest" />',
+    meta('name', 'mobile-web-app-capable', 'yes'),
+    meta('name', 'apple-mobile-web-app-capable', 'yes'),
+    meta('name', 'apple-mobile-web-app-status-bar-style', 'default'),
+    meta('name', 'apple-mobile-web-app-title', 'Social Cue'),
   ].join('\n    ');
 }

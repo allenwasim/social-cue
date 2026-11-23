@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router';
 import { BottomNav } from './BottomNav';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
+import { InstallAppPrompt } from '@/components/InstallAppPrompt';
 import { SessionModal } from '@/components/modals';
 import { useAuthContext } from '@/auth/useAuthContext';
 import { usePublicFloorStatusSync } from '@/hooks/usePublicFloorStatusSync';
@@ -46,6 +47,7 @@ export function PageLayout() {
         </main>
       </div>
       <BottomNav onMore={() => setSidebarOpen(true)} moreOpen={drawerOpen} />
+      <InstallAppPrompt />
       {auth.status.state === 'authed' && auth.status.user.role !== 'shareholder' ? (
         <SessionModal />
       ) : null}

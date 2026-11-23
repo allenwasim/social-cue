@@ -52,3 +52,10 @@ test('the staff head names the panel, shows the staff card and stays out of sear
   expect(doc.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
   expect(doc.querySelector('link[rel="canonical"]')).toBeNull();
 });
+
+test('only the staff head makes the page installable as an app', () => {
+  const manifest = (head: string) =>
+    parseHead(head).querySelector('link[rel="manifest"]')?.getAttribute('href');
+  expect(manifest(buildStaffHead())).toBe('/manifest.webmanifest');
+  expect(manifest(buildHomeHead())).toBeUndefined();
+});

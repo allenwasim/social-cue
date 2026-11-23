@@ -17,6 +17,10 @@
       "public": "dist",
       "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
       "rewrites": [
+        {
+          "source": "/manifest.webmanifest",
+          "destination": "/manifests/socialcueadminpanel.webmanifest"
+        },
         { "source": "/home", "destination": "/home.html" },
         { "source": "/shelf", "destination": "/site.html" },
         { "source": "/status", "destination": "/site.html" },
@@ -57,6 +61,7 @@
       "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
       "redirects": [{ "source": "/", "destination": "/home", "type": 302 }],
       "rewrites": [
+        { "source": "/manifest.webmanifest", "destination": "/manifests/socialcue.in.webmanifest" },
         { "source": "/home", "destination": "/home.html" },
         { "source": "/login", "destination": "/index.html" },
         { "source": "**", "destination": "/site.html" }

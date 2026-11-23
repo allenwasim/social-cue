@@ -3,6 +3,7 @@ import { Navigate } from 'react-router';
 import { useAuthContext } from '@/auth/useAuthContext';
 import { Button } from '@/components/ui';
 import { Logo } from '@/components/brand';
+import { InstallAppPrompt } from '@/components/InstallAppPrompt';
 import styles from './LoginPage.module.css';
 
 export function LoginPage() {
@@ -12,6 +13,12 @@ export function LoginPage() {
 
   if (auth.status.state === 'authed') {
     return <Navigate to="/" replace />;
+  }
+  // Until the saved session has been checked, show the page without the
+  // card: a signed-in visitor (the installed app starts here on socialcue.in)
+  // goes straight on to the floor without "Sign in" flashing past.
+  if (auth.status.state === 'loading') {
+    return <main className={styles.page} aria-busy="true" />;
   }
 
   async function handleSignIn() {
@@ -32,12 +39,7 @@ export function LoginPage() {
         <Logo variant="stacked" size={150} className={styles.logo} />
         <h1 className={styles.heading}>Welcome back.</h1>
         <p className={styles.subheading}>Sign in to manage the floor.</p>
-        <Button
-          size="lg"
-          fullWidth
-          onClick={handleSignIn}
-          disabled={busy || auth.status.state === 'loading'}
-        >
+        <Button size="lg" fullWidth onClick={handleSignIn} disabled={busy}>
           {busy ? 'Opening Google…' : 'Continue with Google'}
         </Button>
         {auth.status.state === 'unauthorized' ? (
@@ -51,6 +53,7 @@ export function LoginPage() {
           </p>
         ) : null}
       </div>
+      <InstallAppPrompt />
     </main>
   );
 }

@@ -15,8 +15,13 @@
   padding: var(--space-4);
 }
 
-/* Phones: leave room so the last of the page can scroll clear of the bottom bar. */
+/* Phones: leave room so the last of the page can scroll clear of the bottom
+   bar, and tell floating cards (the install prompt) how tall it is. */
 @media (max-width: 767px) {
+  .shell {
+    --floating-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
+  }
+
   .main {
     padding-bottom: calc(var(--space-4) + var(--bottom-nav-height) + env(safe-area-inset-bottom));
   }

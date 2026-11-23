@@ -3,7 +3,12 @@ import { createRoot, hydrateRoot } from 'react-dom/client';
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { captureInstallPrompt } from './lib/installPrompt';
 import './styles/global.css';
+
+// Before anything renders: the browser may announce the app is installable
+// as soon as the page loads.
+captureInstallPrompt();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element not found');

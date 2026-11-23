@@ -1,0 +1,72 @@
+/*
+ * A card floating in the bottom corner: above page content and the phone's
+ * bottom nav, below the drawer, sheets and dialogs. Pages with a bottom nav
+ * set --floating-bottom to its height so the card clears it.
+ */
+.prompt {
+  position: fixed;
+  right: max(var(--space-4), env(safe-area-inset-right));
+  bottom: calc(var(--floating-bottom, env(safe-area-inset-bottom)) + var(--space-4));
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: min(380px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-4);
+  background: var(--color-paper);
+  border: var(--border-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.icon {
+  flex: 0 0 auto;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px rgba(30, 42, 56, 0.1);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.2;
+  color: var(--color-ink);
+}
+
+.body {
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--color-ink-soft);
+}
+
+.glyph {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  margin: 0 0.2em 0 0.1em;
+  vertical-align: -0.2em;
+  color: var(--color-ink);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+/* Phones: full width, sitting just above the bottom nav. */
+@media (max-width: 767px) {
+  .prompt {
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: calc(var(--floating-bottom, env(safe-area-inset-bottom)) + var(--space-3));
+    width: auto;
+  }
+}
