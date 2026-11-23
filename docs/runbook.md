@@ -65,7 +65,9 @@ The website has its own Hosting site, `thesocialcue` (see docs/architecture.md �
 4. Back in Firebase, **Verify**. Expect "Connected" within a few hours (up to 24), and the certificate up to 24 hours after that.
 5. Then switch the site's own addresses: `SITE_ORIGIN` in [`src/lib/seo.ts`](../src/lib/seo.ts), the URLs in [`public/robots.txt`](../public/robots.txt) and [`public/sitemap.xml`](../public/sitemap.xml), and the `og:image` fallback in [`index.html`](../index.html). Build and deploy.
 6. Add socialcue.in to Google Search Console and submit `https://socialcue.in/sitemap.xml`; update the Google Business Profile and Instagram links.
-7. Only if staff should sign in on socialcue.in: add it under Firebase **Authentication → Settings → Authorized domains**.
+7. Only if staff should sign in on socialcue.in: add it under Firebase **Authentication → Settings → Authorized domains**. Without it, "Continue with Google" fails there with `auth/unauthorized-domain`. Done on Nov 23, 2026; `www.socialcue.in` needs no entry because it redirects to `socialcue.in`.
+
+   Staff sign in at `socialcue.in/login` and land on the floor. On this domain `/` belongs to the website (Hosting redirects it to `/home`), so reloading the floor page opens the home page; `socialcue.in/login` leads straight back to the floor for a signed-in account. Every other staff page reloads in place. For a staff address with no such catch, give the admin site its own subdomain (for example `admin.socialcue.in` on `socialcueadminpanel`) and authorize that instead.
 
 ## Rotate the seed admin
 
