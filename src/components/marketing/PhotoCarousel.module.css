@@ -101,6 +101,25 @@
   scale: 1.3;
 }
 
+/* The postmark turns once a minute, and holds still with the slideshow
+   while someone is looking at it. */
+@media (prefers-reduced-motion: no-preference) {
+  .ring {
+    animation: turn 60s linear infinite;
+  }
+
+  .carousel:hover .ring,
+  .carousel:focus-within .ring {
+    animation-play-state: paused;
+  }
+
+  @keyframes turn {
+    to {
+      rotate: 360deg;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .slide,
   .dot::before {

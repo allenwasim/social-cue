@@ -156,7 +156,7 @@ Write the way the staff talk: short, warm, concrete.
 - One reveal: content fades and lifts 22 px over 560 ms the first time it scrolls into view. The hero never waits for it.
 - Stickers lift 2 px on hover and press flat on click.
 - One living pixel: the pulsing dot on the "Live tables" button. No second one.
-- The closing band is always moving: its giant headline drifts sideways and the 8-ball rolls on their own, both pick up speed as the band scrolls past, and the ticker runs underneath. Nothing else on the page moves on its own except the photo carousel.
+- The closing band is always moving: its giant headline drifts sideways and the 8-ball rolls on their own, both pick up speed as the band scrolls past, and the ticker runs underneath. Nothing else on the page moves on its own except the photo carousel, whose postmark ring turns once a minute and holds still while someone is looking at the photos.
 - Visitors who ask for reduced motion get none of it: no reveals, no sliding or spinning, no ticker, no autoplaying carousel or clips.
 
 ## 9. Applying the brand

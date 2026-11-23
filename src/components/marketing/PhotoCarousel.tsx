@@ -17,10 +17,10 @@ interface PhotoCarouselProps {
 }
 
 /**
- * Venue photos in a round frame ringed like a postmark. It advances on its
- * own only for visitors fine with motion, holds while hovered or focused, and
- * stops for good once someone picks a photo. Photos load as they come up
- * rather than all at once.
+ * Venue photos in a round frame ringed like a postmark that slowly turns. It
+ * advances on its own only for visitors fine with motion, holds (ring and
+ * all) while hovered or focused, and stops for good once someone picks a
+ * photo. Photos load as they come up rather than all at once.
  */
 export function PhotoCarousel({ photos, label, ringText, className }: PhotoCarouselProps) {
   const count = photos.length;
