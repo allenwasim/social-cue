@@ -104,7 +104,7 @@
   }
 
   .tabLogo {
-    height: 42px;
+    height: 50px;
   }
 
   .actions {
@@ -113,7 +113,7 @@
 
   .cta {
     flex: 1;
-    min-height: 60px;
+    min-height: 66px;
     padding: 0 12px;
     border-left: 2.5px solid var(--color-brand-maroon-deep);
     font-size: 1.15rem;
@@ -135,12 +135,28 @@
   }
 
   .tabLogo {
-    height: 36px;
+    height: 44px;
   }
 
   .cta {
     font-size: 1rem;
     gap: 8px;
+  }
+}
+
+/* The narrowest phones: just enough smaller that the menu button stays
+   inside the pill. */
+@media (max-width: 359px) {
+  .tab {
+    padding-inline: 10px 8px;
+  }
+
+  .tabLogo {
+    height: 38px;
+  }
+
+  .menuButton {
+    width: 52px;
   }
 }
 
@@ -153,7 +169,7 @@
   }
 
   .tabLogo {
-    height: 76px;
+    height: 92px;
   }
 
   /* Tabs fill the pill edge to edge; clipping to the rounded ends means the
