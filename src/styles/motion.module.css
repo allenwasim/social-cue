@@ -1,20 +1,72 @@
 /*
- * Scroll-reveal transitions, used with the useScrollReveal hook. The hidden
- * state only exists when the visitor is fine with motion — otherwise content
- * renders in place with no animation at all.
+ * The website's two entrances, played once each, the first time their block
+ * scrolls into view (useScrollReveal). Each belongs to one section and acts
+ * out what that section shows; every other heading, line and button is
+ * simply there. The hidden states only exist when the visitor is fine with
+ * motion, so everyone else gets the content in place with no animation.
  */
 @media (prefers-reduced-motion: no-preference) {
-  .reveal {
+  /* Stamps pressed onto the page, one after another: each comes down from
+     just above the paper, lands with a slight squash and settles at its own
+     tilt. Items set --press-order (0, 1, 2…) and may set --press-turn. */
+  .press .pressItem {
     opacity: 0;
-    translate: 0 22px;
-    transition:
-      opacity 560ms var(--ease-out),
-      translate 560ms var(--ease-out);
-    transition-delay: var(--reveal-delay, 0ms);
   }
 
-  .revealed {
+  .press.revealed .pressItem {
     opacity: 1;
-    translate: 0 0;
+    animation: stamp-press 720ms backwards;
+    animation-delay: calc(var(--press-order, 0) * 140ms);
+  }
+
+  /* A porthole that opens like a projector lens: the picture appears from
+     the centre, then its painted rings one by one. The clip goes on the
+     content, never on the watched block: IntersectionObserver counts an
+     element's own clip-path, so a closed iris would never be seen. */
+  .iris > * {
+    clip-path: circle(0% at 50% 50%);
+  }
+
+  .iris.revealed > * {
+    clip-path: none;
+    animation: iris-open 1100ms var(--ease-out) backwards;
+  }
+}
+
+@keyframes stamp-press {
+  0% {
+    opacity: 0;
+    scale: 1.1;
+    transform: rotate(var(--press-turn, -4deg));
+    /* Gathers speed on the way down… */
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.3);
+  }
+
+  40% {
+    opacity: 1;
+  }
+
+  62% {
+    scale: 0.975;
+    transform: rotate(0deg);
+    /* …and settles after landing. */
+    animation-timing-function: var(--ease-out);
+  }
+
+  100% {
+    opacity: 1;
+    scale: 1;
+    transform: none;
+  }
+}
+
+@keyframes iris-open {
+  from {
+    clip-path: circle(0% at 50% 50%);
+  }
+
+  /* Past the outermost ring, so dropping the clip at the end changes nothing. */
+  to {
+    clip-path: circle(75% at 50% 50%);
   }
 }

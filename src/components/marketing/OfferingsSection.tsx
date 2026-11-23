@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
 import clsx from 'clsx';
 import { PHOTOS, type VenuePhoto } from '@/assets/photos';
@@ -9,6 +10,7 @@ import { Photo } from './Photo';
 import { Reveal } from './Reveal';
 import { Section, SectionHeading } from './Section';
 import cta from './cta.module.css';
+import motion from '@/styles/motion.module.css';
 import stampEdge from '@/styles/stampEdge.module.css';
 import styles from './OfferingsSection.module.css';
 
@@ -60,23 +62,25 @@ function OfferingAction({ action }: { action: Offering['action'] }) {
   );
 }
 
-/** The games people come for, each printed as its own stamp. */
+/** The games people come for, each a stamp pressed onto the page in turn. */
 export function OfferingsSection() {
   return (
     <Section id="play" accent="rust" print>
-      <Reveal>
-        <SectionHeading
-          sectionId="play"
-          align="center"
-          lede="Three ways to spend an evening — or one long night across all three."
-        >
-          Pick your <em>game!</em>
-        </SectionHeading>
-      </Reveal>
-      <Reveal delayMs={100}>
+      <SectionHeading
+        sectionId="play"
+        align="center"
+        lede="Three ways to spend an evening — or one long night across all three."
+      >
+        Pick your <em>game!</em>
+      </SectionHeading>
+      <Reveal effect="press">
         <CardCarousel label="Ways to play" swipe="phones" className={styles.carousel}>
-          {OFFERINGS.map((offering) => (
-            <article key={offering.title} className={styles.cell}>
+          {OFFERINGS.map((offering, order) => (
+            <article
+              key={offering.title}
+              className={clsx(styles.cell, motion.pressItem)}
+              style={{ '--press-order': order } as CSSProperties}
+            >
               <div className={clsx(stampEdge.stamp, styles.card)}>
                 <div className={styles.media}>
                   {offering.media.kind === 'video' ? (

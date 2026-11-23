@@ -153,7 +153,8 @@ Write the way the staff talk: short, warm, concrete.
 
 ## 8. Motion (web)
 
-- One reveal: content fades and lifts 22 px over 560 ms the first time it scrolls into view. The hero never waits for it.
+- No stock reveals. Headings, lines, buttons and whole sections are simply there; a fade-and-lift on every block reads as a template.
+- Two entrances, each owned by one section and acting out what it shows, each played once the first time it scrolls into view. The game stamps are pressed onto the page one after another: each comes down from just above the paper, lands with a slight squash and settles at its tilt. The lounge porthole opens like a projector lens, picture first, then its rings. A third section does not borrow either of them, and the hero never waits for anything.
 - Stickers lift 2 px on hover and press flat on click.
 - One living pixel: the pulsing dot on the "Live tables" button. No second one.
 - The closing band is always moving: its giant headline drifts sideways and the 8-ball rolls on their own, both pick up speed as the band scrolls past, and the ticker runs underneath. Nothing else on the page moves on its own except the photo carousel, whose postmark ring turns once a minute and holds still while someone is looking at the photos.

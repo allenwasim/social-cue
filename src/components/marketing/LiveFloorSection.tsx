@@ -5,7 +5,6 @@ import { useFitScale } from '@/hooks/useFitScale';
 import { summarizeStations } from '@/lib/floorSummary';
 import { venueHoursFor } from '@/lib/venue';
 import type { FloorStatus } from '@/lib/schemas';
-import { Reveal } from './Reveal';
 import { Section, SectionHeading } from './Section';
 import styles from './LiveFloorSection.module.css';
 
@@ -26,14 +25,10 @@ export function LiveFloorSection({ status, loading, error, now }: LiveFloorSecti
   const showsBoard = !loading && now !== null && !error && status?.shopOpen === true;
   return (
     <Section id="live" tone="tint" accent="olive" fill={showsBoard}>
-      <Reveal>
-        <SectionHeading sectionId="live">
-          On the floor <em>right now</em>
-        </SectionHeading>
-      </Reveal>
-      <Reveal delayMs={120} className={styles.body}>
-        {renderBody({ status, loading, error, now })}
-      </Reveal>
+      <SectionHeading sectionId="live">
+        On the floor <em>right now</em>
+      </SectionHeading>
+      <div className={styles.body}>{renderBody({ status, loading, error, now })}</div>
     </Section>
   );
 }

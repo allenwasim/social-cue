@@ -1,28 +1,29 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import { useScrollReveal } from '@/hooks/useScrollReveal';
 import motion from '@/styles/motion.module.css';
 
+/**
+ * The website's two entrances (see motion.module.css), each kept for one
+ * section so they never become a pattern:
+ * - `press`: descendants carrying `motion.pressItem` are pressed onto the
+ *   page like stamps, in --press-order.
+ * - `iris`: the block's content opens like a projector lens.
+ */
+export type RevealEffect = 'press' | 'iris';
+
 interface RevealProps {
+  effect: RevealEffect;
   children: ReactNode;
   className?: string | undefined;
-  /** Staggers this block behind its siblings (transition-delay). */
-  delayMs?: number;
-  /** Render as a list item when the revealed block is one entry of a list. */
-  as?: 'div' | 'li';
 }
 
-/** Fades and lifts its content in the first time it scrolls into view. */
-export function Reveal({ children, className, delayMs, as: Tag = 'div' }: RevealProps) {
-  const { ref, revealed } = useScrollReveal<HTMLElement>();
-  const style = delayMs ? ({ '--reveal-delay': `${delayMs}ms` } as CSSProperties) : undefined;
+/** Plays its entrance once, the first time the block scrolls into view. */
+export function Reveal({ effect, children, className }: RevealProps) {
+  const { ref, revealed } = useScrollReveal<HTMLDivElement>();
   return (
-    <Tag
-      ref={ref}
-      className={clsx(motion.reveal, revealed && motion.revealed, className)}
-      style={style}
-    >
+    <div ref={ref} className={clsx(motion[effect], revealed && motion.revealed, className)}>
       {children}
-    </Tag>
+    </div>
   );
 }

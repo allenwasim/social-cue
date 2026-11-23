@@ -3,7 +3,6 @@ import { Link } from 'react-router';
 import clsx from 'clsx';
 import { buildShelf, hasCalculator, plainSnippet } from '@/lib/gamesShelf';
 import type { Game } from '@/lib/schemas';
-import { Reveal } from './Reveal';
 import { Section, SectionHeading } from './Section';
 import styles from './GamesSection.module.css';
 
@@ -27,29 +26,25 @@ export function GamesSection({ games }: GamesSectionProps) {
 
   return (
     <Section id="games" tone="tint" accent="teal">
-      <Reveal>
-        <SectionHeading
-          sectionId="games"
-          level={1}
-          lede="Tap a game for the house rules — or ask the staff for a walkthrough."
-        >
-          The games <em>shelf</em>
-        </SectionHeading>
-      </Reveal>
-      <Reveal>
-        <input
-          type="search"
-          className={styles.search}
-          placeholder="Search games…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label="Search games"
-        />
-      </Reveal>
+      <SectionHeading
+        sectionId="games"
+        level={1}
+        lede="Tap a game for the house rules — or ask the staff for a walkthrough."
+      >
+        The games <em>shelf</em>
+      </SectionHeading>
+      <input
+        type="search"
+        className={styles.search}
+        placeholder="Search games…"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        aria-label="Search games"
+      />
       {filtered.length === 0 ? <p className={styles.noResults}>No games match “{query}”.</p> : null}
       <ul className={styles.grid}>
         {filtered.map((game, i) => (
-          <Reveal as="li" key={game.id} delayMs={Math.min(i, 7) * 60} className={styles.item}>
+          <li key={game.id} className={styles.item}>
             <Link
               className={clsx(styles.card, styles[`accent-${ACCENTS[i % ACCENTS.length]}`])}
               to={hasCalculator(game) ? '/play/flip7' : `/games/${game.id}`}
@@ -78,7 +73,7 @@ export function GamesSection({ games }: GamesSectionProps) {
                 </span>
               </span>
             </Link>
-          </Reveal>
+          </li>
         ))}
       </ul>
     </Section>

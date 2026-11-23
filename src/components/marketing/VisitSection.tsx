@@ -9,7 +9,6 @@ import {
   VENUE_INSTAGRAM_URL,
   VENUE_MAPS_URL,
 } from '@/lib/venue';
-import { Reveal } from './Reveal';
 import { Section, SectionHeading } from './Section';
 import cta from './cta.module.css';
 import stampEdge from '@/styles/stampEdge.module.css';
@@ -21,15 +20,11 @@ export function VisitSection() {
     <Section id="visit" accent="olive" print>
       <div className={styles.grid}>
         <div className={styles.details}>
-          <Reveal>
-            <SectionHeading sectionId="visit">
-              Find us by <em>the beach</em>
-            </SectionHeading>
-          </Reveal>
-          <Reveal delayMs={80}>
-            <address className={styles.address}>{VENUE_ADDRESS}</address>
-          </Reveal>
-          <Reveal delayMs={140} className={cta.row}>
+          <SectionHeading sectionId="visit">
+            Find us by <em>the beach</em>
+          </SectionHeading>
+          <address className={styles.address}>{VENUE_ADDRESS}</address>
+          <div className={cta.row}>
             <a
               className={clsx(cta.button, cta.marigold)}
               href={VENUE_MAPS_URL}
@@ -49,10 +44,10 @@ export function VisitSection() {
             >
               <InstagramIcon size={20} className={cta.icon} />@{VENUE_INSTAGRAM_HANDLE}
             </a>
-          </Reveal>
+          </div>
         </div>
 
-        <Reveal delayMs={160} className={styles.hoursCell}>
+        <div className={styles.hoursCell}>
           <div className={clsx(stampEdge.stamp, styles.hoursStamp)}>
             <div className={styles.hoursCard}>
               <h3 className={styles.hoursTitle}>Opening hours</h3>
@@ -68,7 +63,7 @@ export function VisitSection() {
               </dl>
             </div>
           </div>
-        </Reveal>
+        </div>
       </div>
     </Section>
   );

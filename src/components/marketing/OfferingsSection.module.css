@@ -19,6 +19,8 @@
 
 :nth-child(even) > .cell {
   rotate: 0.9deg;
+  /* Pressed on with the opposite swing to its neighbours. */
+  --press-turn: 4deg;
 }
 
 .card {

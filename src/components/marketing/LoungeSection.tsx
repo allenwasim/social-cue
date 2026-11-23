@@ -13,30 +13,29 @@ import { Section, SectionHeading } from './Section';
 import cta from './cta.module.css';
 import styles from './LoungeSection.module.css';
 
-/** The private projector room — the one thing guests book ahead for. */
+/**
+ * The private projector room — the one thing guests book ahead for. Its
+ * porthole opens like a projector lens the first time it comes into view.
+ */
 export function LoungeSection() {
   return (
     <Section id="lounge" accent="teal" print>
       <div className={styles.grid}>
-        <Reveal className={styles.media}>
+        <Reveal effect="iris" className={styles.media}>
           <div className={styles.disc}>
             <AmbientVideo clip={CLIPS.privateLounge} className={styles.video} />
           </div>
         </Reveal>
 
         <div className={styles.copy}>
-          <Reveal>
-            <SectionHeading sectionId="lounge">
-              More than just <em>a game night</em>
-            </SectionHeading>
-          </Reveal>
-          <Reveal delayMs={80}>
-            <p className={styles.body}>
-              Book your own room with a big projector screen and a console — for movie nights, match
-              screenings, birthdays and parties.
-            </p>
-          </Reveal>
-          <Reveal delayMs={160} className={cta.row}>
+          <SectionHeading sectionId="lounge">
+            More than just <em>a game night</em>
+          </SectionHeading>
+          <p className={styles.body}>
+            Book your own room with a big projector screen and a console — for movie nights, match
+            screenings, birthdays and parties.
+          </p>
+          <div className={cta.row}>
             <a className={clsx(cta.button, cta.marigold)} href={VENUE_CONTACT_TEL}>
               Call {VENUE_CONTACT_DISPLAY}
             </a>
@@ -50,7 +49,7 @@ export function LoungeSection() {
               <InstagramIcon size={20} className={cta.icon} />
               Message us
             </a>
-          </Reveal>
+          </div>
         </div>
       </div>
     </Section>
