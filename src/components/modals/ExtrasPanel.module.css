@@ -59,7 +59,7 @@
   min-height: 40px;
   padding: 6px 12px;
   background: var(--color-paper);
-  border: 1.5px solid rgba(30, 42, 56, 0.12);
+  border: 1.5px solid rgb(var(--color-ink-rgb) / 0.12);
   border-radius: var(--radius-pill);
   cursor: pointer;
   font: inherit;
@@ -115,7 +115,7 @@
   width: 100%;
   padding: var(--space-2) var(--space-3);
   background: var(--color-paper);
-  border: 1.5px solid rgba(30, 42, 56, 0.12);
+  border: 1.5px solid rgb(var(--color-ink-rgb) / 0.12);
   border-radius: var(--radius-md);
   cursor: pointer;
   font: inherit;
@@ -176,7 +176,7 @@
 .step {
   width: 44px;
   height: 44px;
-  border: 1.5px solid rgba(30, 42, 56, 0.14);
+  border: 1.5px solid rgb(var(--color-ink-rgb) / 0.14);
   background: transparent;
   border-radius: 999px;
   cursor: pointer;

@@ -37,7 +37,7 @@
 
 .loadOlder {
   background: transparent;
-  border: 1px solid rgba(30, 42, 56, 0.18);
+  border: 1px solid rgb(var(--color-ink-rgb) / 0.18);
   border-radius: var(--radius-pill);
   padding: 6px 14px;
   cursor: pointer;

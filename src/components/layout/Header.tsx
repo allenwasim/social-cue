@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { useAuthContext } from '@/auth/useAuthContext';
 import { Logo } from '@/components/brand';
 import { Button } from '@/components/ui';
+import { IconMoon, IconSun } from './navIcons';
 import { useUIStore } from '@/store/useUIStore';
 import styles from './Header.module.css';
 
@@ -67,7 +68,7 @@ export function Header({ onMenuClick, menuOpen = false }: HeaderProps) {
           aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
           onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
         >
-          {theme === 'light' ? '☾' : '☀'}
+          {theme === 'light' ? <IconMoon /> : <IconSun />}
         </button>
         {auth.status.state === 'authed' ? (
           <div className={styles.user}>

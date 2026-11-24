@@ -70,8 +70,8 @@
 
 /* Same ink-on-paper mark as the drawer's active link. */
 .active .icon {
-  background: var(--color-ink);
-  color: var(--color-paper);
+  background: var(--color-strong);
+  color: var(--color-on-strong);
 }
 
 @media (max-width: 767px) {

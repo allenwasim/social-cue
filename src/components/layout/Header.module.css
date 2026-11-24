@@ -64,7 +64,7 @@
   width: 36px;
   height: 36px;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(30, 42, 56, 0.12);
+  border: 1px solid rgb(var(--color-ink-rgb) / 0.12);
   background: var(--color-paper);
   cursor: pointer;
   color: var(--color-ink);

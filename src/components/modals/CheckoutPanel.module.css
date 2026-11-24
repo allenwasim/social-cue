@@ -109,7 +109,7 @@
   gap: var(--space-1);
   padding: var(--space-4);
   background: var(--color-paper);
-  border: 1.5px solid rgba(30, 42, 56, 0.12);
+  border: 1.5px solid rgb(var(--color-ink-rgb) / 0.12);
   border-radius: var(--radius-md);
   cursor: pointer;
   font-weight: 600;
@@ -121,7 +121,7 @@
 }
 
 .payOption:hover {
-  border-color: rgba(30, 42, 56, 0.3);
+  border-color: rgb(var(--color-ink-rgb) / 0.3);
 }
 
 .payOptionActive {
@@ -156,7 +156,7 @@
 }
 
 .addSnacks {
-  border: 1.5px dashed rgba(30, 42, 56, 0.16);
+  border: 1.5px dashed rgb(var(--color-ink-rgb) / 0.16);
   border-radius: var(--radius-md);
   padding: var(--space-3);
 }

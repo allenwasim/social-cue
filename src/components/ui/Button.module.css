@@ -45,23 +45,30 @@
 }
 
 .primary {
-  background: var(--color-ink);
-  color: var(--color-paper);
+  background: var(--color-action);
+  color: var(--color-on-action);
 }
 
 .primary:not(:disabled):hover {
-  background: var(--color-ink-soft);
+  background: var(--color-action-hover);
+}
+
+/* A primary button that is a pressed toggle shows a selection, not an action. */
+.primary[aria-pressed='true'],
+.primary[aria-pressed='true']:not(:disabled):hover {
+  background: var(--color-strong);
+  color: var(--color-on-strong);
 }
 
 .secondary {
   background: var(--color-paper-2);
   color: var(--color-ink);
-  border-color: rgba(30, 42, 56, 0.1);
+  border-color: rgb(var(--color-ink-rgb) / 0.1);
 }
 
 .secondary:not(:disabled):hover {
   background: var(--color-paper);
-  border-color: rgba(30, 42, 56, 0.18);
+  border-color: rgb(var(--color-ink-rgb) / 0.18);
 }
 
 .ghost {

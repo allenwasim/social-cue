@@ -36,8 +36,8 @@
 }
 
 .chipActive {
-  background: var(--color-ink);
-  color: var(--color-paper);
+  background: var(--color-strong);
+  color: var(--color-on-strong);
 }
 
 .summary {
@@ -71,14 +71,14 @@
   font-size: var(--fs-sm);
   padding: 6px 10px;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(30, 42, 56, 0.18);
+  border: 1px solid rgb(var(--color-ink-rgb) / 0.18);
   background: var(--color-paper);
   color: var(--color-ink);
 }
 
 .field input:focus {
   outline: none;
-  border-color: var(--color-controller-purple);
+  border-color: var(--color-accent);
   box-shadow: var(--focus-ring);
 }
 

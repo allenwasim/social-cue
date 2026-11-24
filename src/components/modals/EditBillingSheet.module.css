@@ -28,7 +28,7 @@
 .payOption {
   padding: 8px 16px;
   min-height: 40px;
-  border: 1.5px solid rgba(30, 42, 56, 0.14);
+  border: 1.5px solid rgb(var(--color-ink-rgb) / 0.14);
   border-radius: var(--radius-pill);
   background: var(--color-paper);
   color: var(--color-ink-soft);
@@ -38,9 +38,9 @@
 }
 
 .payOptionActive {
-  background: var(--color-ink);
-  border-color: var(--color-ink);
-  color: var(--color-paper);
+  background: var(--color-strong);
+  border-color: var(--color-strong);
+  color: var(--color-on-strong);
 }
 
 .mixedRow {
@@ -71,7 +71,7 @@
   align-items: flex-start;
   gap: var(--space-3);
   padding-top: var(--space-4);
-  border-top: 1px solid rgba(30, 42, 56, 0.08);
+  border-top: 1px solid rgb(var(--color-ink-rgb) / 0.08);
 }
 
 .payOption {

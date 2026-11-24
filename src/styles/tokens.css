@@ -93,6 +93,28 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
+  /*
+   * Staff app roles. Components paint with these instead of the raw palette
+   * so each theme can fill them differently: the light theme uses ink for
+   * all of them, the dark theme uses stamp colours.
+   */
+  /* Ink as an RGB triplet, for hairlines at an alpha: rgb(var(--color-ink-rgb) / 0.12). */
+  --color-ink-rgb: 30 42 56;
+  --color-scrim-rgb: 30 42 56;
+  /* The dashed perforation inside every card. */
+  --color-stamp-rim: rgb(var(--color-ink-rgb) / 0.18);
+  /* What is selected: the current page, the active chip, the headline stat. */
+  --color-strong: var(--color-ink);
+  --color-on-strong: var(--color-paper);
+  /* The primary button. */
+  --color-action: var(--color-ink);
+  --color-action-hover: var(--color-ink-soft);
+  --color-on-action: var(--color-paper);
+  /* Links and focused fields. */
+  --color-accent: var(--color-controller-purple);
+  /* Neutral information tags (payment method and the like). */
+  --color-info: var(--color-controller-purple);
+
   --header-height: 64px;
   /* Phone bottom bar, excluding the device's safe-area inset. */
   --bottom-nav-height: 60px;
@@ -102,20 +124,46 @@
   --focus-ring: 0 0 0 3px rgba(124, 91, 196, 0.35);
 }
 
+/*
+ * The staff app's dark theme, built from the logo: surfaces are the projector
+ * stamp's charcoal, text is the cream the wordmark turns on dark plates, the
+ * current selection is the teal plate and the primary action is a marigold
+ * sticker with maroon-deep lettering, as on the website.
+ */
 [data-theme='dark'] {
-  --color-paper: #1f1a14;
-  --color-paper-2: #2a241c;
-  --color-ink: #f3ecdc;
-  --color-ink-soft: #c8c0ad;
-  --color-muted: #8a8576;
-  --color-stamp-red: #d96763;
+  color-scheme: dark;
+
+  --color-paper: #1f1d1e;
+  --color-paper-2: var(--color-brand-charcoal);
+  --color-ink: var(--color-brand-cream);
+  --color-ink-rgb: 241 230 203;
+  --color-ink-soft: #bdb4a0;
+  --color-muted: #a0988a;
+  --color-scrim-rgb: 10 9 9;
+  /* Light lines on dark read stronger than dark on light, so the rim drops back. */
+  --color-stamp-rim: rgb(var(--color-ink-rgb) / 0.08);
+
+  /* Status colours lifted so their tags pass 4.5:1 on their own tint. */
+  --color-stamp-red: #eb837e;
   --color-stamp-yellow: #f0d56b;
-  --color-felt-green: #4ea07d;
-  --color-carrom-orange: #ec9763;
+  --color-felt-green: #5cb38c;
+  --color-carrom-orange: #ef9a64;
   --color-controller-purple: #9a80d8;
-  --border-card: 1px solid rgba(243, 236, 220, 0.1);
-  --border-divider: 1px solid rgba(243, 236, 220, 0.08);
+
+  --color-strong: var(--color-brand-teal);
+  --color-on-strong: var(--color-brand-cream);
+  --color-action: var(--color-brand-marigold);
+  --color-action-hover: #f7ab2c;
+  --color-on-action: var(--color-brand-maroon-deep);
+  --color-accent: var(--color-brand-marigold);
+  /* Brand teal lifted so it reads as text on charcoal (6.6:1). */
+  --color-info: #5aaec0;
+
+  --border-card: 1px solid rgb(var(--color-ink-rgb) / 0.09);
+  --border-divider: 1px solid rgb(var(--color-ink-rgb) / 0.07);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 24px 48px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.35);
+  /* Shadows barely show on charcoal; a cream hairline outlines what floats. */
+  --shadow-lg: 0 0 0 1px rgb(var(--color-ink-rgb) / 0.08), 0 24px 48px rgba(0, 0, 0, 0.5);
+  --focus-ring: 0 0 0 3px rgb(238 152 0 / 0.45);
 }

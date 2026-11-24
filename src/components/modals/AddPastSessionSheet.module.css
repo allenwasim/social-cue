@@ -37,7 +37,7 @@
 .payBtn {
   padding: 8px 16px;
   min-height: 40px;
-  border: 1.5px solid rgba(30, 42, 56, 0.14);
+  border: 1.5px solid rgb(var(--color-ink-rgb) / 0.14);
   border-radius: var(--radius-pill);
   background: var(--color-paper);
   color: var(--color-ink-soft);
@@ -47,9 +47,9 @@
 }
 
 .payBtnActive {
-  background: var(--color-ink);
-  border-color: var(--color-ink);
-  color: var(--color-paper);
+  background: var(--color-strong);
+  border-color: var(--color-strong);
+  color: var(--color-on-strong);
 }
 
 .hint {

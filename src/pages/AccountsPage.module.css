@@ -75,7 +75,7 @@
 .filterBtn {
   padding: 6px 14px;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(30, 42, 56, 0.1);
+  border: 1px solid rgb(var(--color-ink-rgb) / 0.1);
   background: var(--color-paper);
   cursor: pointer;
   font: inherit;
@@ -83,9 +83,9 @@
 }
 
 .filterBtnActive {
-  background: var(--color-ink);
-  color: var(--color-paper);
-  border-color: var(--color-ink);
+  background: var(--color-strong);
+  color: var(--color-on-strong);
+  border-color: var(--color-strong);
 }
 
 .empty {

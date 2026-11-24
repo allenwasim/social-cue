@@ -15,7 +15,7 @@
   position: absolute;
   inset: 6px;
   border-radius: calc(var(--radius-lg) - 6px);
-  border: 1.5px dashed rgba(30, 42, 56, 0.18);
+  border: 1.5px dashed var(--color-stamp-rim);
   pointer-events: none;
 }
 
@@ -62,16 +62,16 @@
 }
 
 .accent-purple {
-  --accent: color-mix(in srgb, var(--color-controller-purple) 18%, var(--color-paper-2));
+  --accent: color-mix(in srgb, var(--color-info) 18%, var(--color-paper-2));
 }
 
 .accent-ink {
-  --accent: var(--color-ink);
-  color: var(--color-paper);
+  --accent: var(--color-strong);
+  color: var(--color-on-strong);
 }
 
 .accent-ink::before {
-  border-color: rgba(243, 236, 220, 0.22);
+  border-color: color-mix(in srgb, var(--color-on-strong) 22%, transparent);
 }
 
 .card,

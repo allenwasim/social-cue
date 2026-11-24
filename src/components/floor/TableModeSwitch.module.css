@@ -44,7 +44,7 @@
   width: 52px;
   height: 30px;
   border-radius: 999px;
-  border: 1.5px solid rgba(30, 42, 56, 0.18);
+  border: 1.5px solid rgb(var(--color-ink-rgb) / 0.18);
   background: color-mix(in srgb, var(--color-ink) 12%, var(--color-paper));
   cursor: pointer;
   padding: 0;

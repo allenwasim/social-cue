@@ -22,8 +22,9 @@ body,
   height: 100%;
 }
 
+/* Native controls follow the app's theme, not the device's (tokens.css sets dark). */
 html {
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
 body {
@@ -58,7 +59,7 @@ button {
 }
 
 a {
-  color: var(--color-controller-purple);
+  color: var(--color-accent);
   text-decoration: none;
 }
 

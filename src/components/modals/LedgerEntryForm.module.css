@@ -12,7 +12,7 @@
 
 .typeBtn {
   padding: var(--space-3);
-  border: 1.5px solid rgba(30, 42, 56, 0.12);
+  border: 1.5px solid rgb(var(--color-ink-rgb) / 0.12);
   border-radius: var(--radius-md);
   background: var(--color-paper);
   cursor: pointer;
@@ -53,7 +53,7 @@
 
 .payBtn {
   padding: var(--space-3);
-  border: 1.5px solid rgba(30, 42, 56, 0.12);
+  border: 1.5px solid rgb(var(--color-ink-rgb) / 0.12);
   border-radius: var(--radius-md);
   background: var(--color-paper);
   cursor: pointer;

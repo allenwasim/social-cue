@@ -32,7 +32,7 @@
 .textarea {
   width: 100%;
   resize: vertical;
-  border: 1px solid rgba(30, 42, 56, 0.18);
+  border: 1px solid rgb(var(--color-ink-rgb) / 0.18);
   border-radius: var(--radius-md);
   padding: var(--space-3);
   font: inherit;
@@ -43,7 +43,7 @@
 
 .textarea:focus-visible {
   outline: none;
-  border-color: var(--color-controller-purple);
+  border-color: var(--color-accent);
   box-shadow: var(--focus-ring);
 }
 
@@ -62,7 +62,7 @@
 .tool {
   padding: 5px 10px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(30, 42, 56, 0.16);
+  border: 1px solid rgb(var(--color-ink-rgb) / 0.16);
   background: var(--color-paper);
   color: var(--color-ink);
   font: inherit;
@@ -72,7 +72,7 @@
 
 .tool:hover {
   background: var(--color-paper-2);
-  border-color: rgba(30, 42, 56, 0.3);
+  border-color: rgb(var(--color-ink-rgb) / 0.3);
 }
 
 .images {

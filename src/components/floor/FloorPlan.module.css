@@ -84,7 +84,7 @@
   padding: var(--space-3);
   color: var(--color-ink-soft);
   font-size: var(--fs-sm);
-  border: 1.5px dashed rgba(30, 42, 56, 0.18);
+  border: 1.5px dashed rgb(var(--color-ink-rgb) / 0.18);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--color-stamp-yellow) 18%, var(--color-paper));
   letter-spacing: 0.04em;

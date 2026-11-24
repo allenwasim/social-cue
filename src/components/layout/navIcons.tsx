@@ -1,4 +1,4 @@
-/** Line icons for the app's navigation (drawer and phone bottom bar). */
+/** Line icons for the app's navigation (drawer, phone bottom bar and header). */
 export function IconFloor() {
   return (
     <svg
@@ -164,6 +164,37 @@ export function IconAdmin() {
       strokeWidth={1.6}
     >
       <path d="M10 3 L16 6 V11 c0 3 -3 5 -6 6 c-3 -1 -6 -3 -6 -6 V6 Z" />
+    </svg>
+  );
+}
+export function IconMoon() {
+  return (
+    <svg
+      width={20}
+      height={20}
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinejoin="round"
+    >
+      <path d="M16 12.5 A6.5 6.5 0 1 1 7.5 4 A5 5 0 0 0 16 12.5 Z" />
+    </svg>
+  );
+}
+export function IconSun() {
+  return (
+    <svg
+      width={20}
+      height={20}
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+    >
+      <circle cx={10} cy={10} r={3.5} />
+      <path d="M10 2 V3.5 M10 16.5 V18 M2 10 H3.5 M16.5 10 H18 M4.3 4.3 L5.4 5.4 M14.6 14.6 L15.7 15.7 M4.3 15.7 L5.4 14.6 M14.6 5.4 L15.7 4.3" />
     </svg>
   );
 }

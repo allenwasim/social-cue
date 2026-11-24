@@ -22,7 +22,7 @@
   align-items: center;
   padding: var(--space-3) var(--space-4);
   background: var(--color-paper);
-  border: 1px solid rgba(30, 42, 56, 0.1);
+  border: 1px solid rgb(var(--color-ink-rgb) / 0.1);
   border-radius: var(--radius-md);
   cursor: pointer;
   text-align: left;
@@ -32,7 +32,7 @@
 
 .row:hover:not(:disabled) {
   background: var(--color-paper-2);
-  border-color: rgba(30, 42, 56, 0.2);
+  border-color: rgb(var(--color-ink-rgb) / 0.2);
 }
 
 .row:disabled {

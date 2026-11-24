@@ -10,7 +10,7 @@
 .scrim {
   position: absolute;
   inset: 0;
-  background: rgba(30, 42, 56, 0.45);
+  background: rgb(var(--color-scrim-rgb) / 0.45);
   border: none;
   cursor: pointer;
   animation: fadeIn 180ms var(--ease-out);
@@ -39,7 +39,7 @@
   width: 44px;
   height: 4px;
   border-radius: 999px;
-  background: rgba(30, 42, 56, 0.18);
+  background: rgb(var(--color-ink-rgb) / 0.18);
   margin: 10px auto 0;
 }
 

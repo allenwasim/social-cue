@@ -9,7 +9,7 @@
   font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1;
-  border: 1px solid var(--pill-border, rgba(30, 42, 56, 0.1));
+  border: 1px solid var(--pill-border, rgb(var(--color-ink-rgb) / 0.1));
   white-space: nowrap;
 }
 
@@ -55,7 +55,7 @@
 }
 
 .info {
-  --pill-bg: color-mix(in srgb, var(--color-controller-purple) 18%, var(--color-paper));
-  --pill-fg: var(--color-controller-purple);
-  --pill-border: color-mix(in srgb, var(--color-controller-purple) 28%, transparent);
+  --pill-bg: color-mix(in srgb, var(--color-info) 18%, var(--color-paper));
+  --pill-fg: var(--color-info);
+  --pill-border: color-mix(in srgb, var(--color-info) 28%, transparent);
 }

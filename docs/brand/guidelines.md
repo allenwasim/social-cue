@@ -171,6 +171,8 @@ Write the way the staff talk: short, warm, concrete.
 
 **Link preview (1200 × 630).** What a shared link shows, so it must read at chat size, about 400 px wide. The website card is the hero in miniature: the teal logo tab in the top-left corner, the kicker and the two-tone headline on the left, the game-night photo as a tilted stamp rising out of the sunrise with the "Open daily till 1 am" starburst, and `socialcue.in` underneath. The staff card is deliberately different, so it is never mistaken for the public one: charcoal with the paper symbol print, the cream logo, "STAFF PANEL" in paper and marigold, and the drawn floor as a paper stamp. Both are made in `src/share-cards/`; see the runbook.
 
+**Staff panel, dark theme.** The same palette as the staff link preview: charcoal surfaces (the projector stamp, `#302E2F`, over a deeper `#1F1D1E` page), cream text (the colour the wordmark turns on dark plates), and the cream logo. What is selected (the current page, the active filter, the headline stat) sits on the teal plate in cream; the primary button is a marigold sticker with maroon-deep lettering, as on the website; focus rings and links are marigold. Status colours are lifted so their tags still pass 4.5:1. Components paint with role tokens (`--color-strong`, `--color-action`, `--color-accent`, `--color-info`, `--color-ink-rgb` for hairlines), never raw hex, so the light theme is unaffected. The website stays light.
+
 **Menu and signage.** Paper or cream stock, maroon Fraunces for item names, Inter for descriptions, stamp-colour label bars for categories.
 
 ## 10. Where things live

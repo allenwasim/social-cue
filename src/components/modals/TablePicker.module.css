@@ -27,7 +27,7 @@
 
 .option {
   padding: var(--space-3);
-  border: 1.5px solid rgba(30, 42, 56, 0.14);
+  border: 1.5px solid rgb(var(--color-ink-rgb) / 0.14);
   border-radius: var(--radius-md);
   background: var(--color-paper);
   color: var(--color-ink);
