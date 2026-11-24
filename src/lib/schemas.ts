@@ -247,7 +247,7 @@ export const stockItemSchema = z.object({
 });
 export type StockItem = z.infer<typeof stockItemSchema>;
 
-export const stockMovementTypeSchema = z.enum(['restock', 'sale', 'adjust']);
+export const stockMovementTypeSchema = z.enum(['restock', 'sale', 'adjust', 'loss']);
 export type StockMovementType = z.infer<typeof stockMovementTypeSchema>;
 
 export const stockMovementSourceSchema = z.enum(['manual', 'standalone', 'session']);
@@ -256,7 +256,9 @@ export type StockMovementSource = z.infer<typeof stockMovementSourceSchema>;
 /**
  * Immutable ledger of every stock change. `sale` rows (standalone + session)
  * are the single source for snack analytics; `restock`/`adjust` track on-hand
- * changes. Never updated — corrections are new `adjust` rows.
+ * changes; `loss` rows are snacks that left the shelf without being billed,
+ * valued at purchase cost in `amount`. Never updated — corrections are new
+ * `adjust` rows.
  */
 export const stockMovementSchema = z.object({
   id: z.string().min(1),
@@ -264,7 +266,7 @@ export const stockMovementSchema = z.object({
   name: z.string().min(1),
   type: stockMovementTypeSchema,
   qty: z.number().int().positive(),
-  /** Signed on-hand change for `adjust` rows (qty stays the magnitude). */
+  /** Signed on-hand change for `adjust` and `loss` rows (qty stays the magnitude). */
   delta: z.number().int().optional(),
   unitPrice: z.number().nonnegative().optional(),
   unitCost: z.number().nonnegative().optional(),
@@ -276,6 +278,8 @@ export const stockMovementSchema = z.object({
   sessionLogId: z.string().optional(),
   /** The counter-sale basket's accounts row, so corrections reach the ledger. */
   accountId: z.string().optional(),
+  /** Why the units went missing, for `loss` rows. */
+  note: z.string().optional(),
   businessDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   businessMonth: z.string().regex(/^\d{4}-\d{2}$/),
   createdAt: timestamp,

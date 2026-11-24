@@ -238,8 +238,11 @@ export async function updateStockMovement(
 
     const qtyDelta = patch.qty - current.qty;
     const newAmount = patch.amount != null ? round2(patch.amount) : undefined;
+    // Only a sale's amount is money on a bill; a loss's amount is its cost value.
     const amountDelta =
-      newAmount != null && current.amount != null ? round2(newAmount - current.amount) : 0;
+      current.type === 'sale' && newAmount != null && current.amount != null
+        ? round2(newAmount - current.amount)
+        : 0;
 
     // --- Shelf ripple: the record now says more/less stock actually moved. ---
     let shelfDelta = 0;
@@ -247,6 +250,7 @@ export async function updateStockMovement(
     if (current.type === 'sale') shelfDelta = -qtyDelta;
     else if (current.type === 'restock') shelfDelta = qtyDelta;
     else {
+      // Adjustments and losses carry their signed shelf effect in `delta`.
       const oldEffect = current.delta ?? current.qty;
       newDelta = oldEffect < 0 ? -patch.qty : patch.qty;
       shelfDelta = newDelta - oldEffect;
@@ -390,6 +394,55 @@ export async function restockMany(lines: { item: StockItem; qty: number }[]): Pr
         type: 'restock' as const,
         ...(data.cost != null ? { unitCost: data.cost } : {}),
         qty: line.qty,
+        source: 'manual' as const,
+        businessDate: businessDay,
+        businessMonth: businessMo,
+        createdAt: serverTimestamp(),
+      });
+    });
+  });
+}
+
+/**
+ * Staff: book snacks that left the shelf without reaching a bill (taken and
+ * forgotten). Each line comes off the on-hand count and banks a `loss`
+ * movement valued at the snack's purchase value, all in one transaction. A
+ * snack with no purchase value is still counted, with no amount.
+ */
+export async function recordStockLoss(
+  lines: { item: StockItem; qty: number }[],
+  note: string,
+): Promise<void> {
+  const basket = lines.filter((l) => Number.isInteger(l.qty) && l.qty > 0);
+  if (basket.length === 0) throw new Error('Enter a quantity for at least one snack');
+  const now = new Date();
+  const businessDay = businessDate(now);
+  const businessMo = businessMonth(now);
+  const reason = note.trim();
+
+  await runTransaction(db, async (tx) => {
+    const snaps = await Promise.all(basket.map((l) => tx.get(doc(db, 'stockItems', l.item.id))));
+    basket.forEach((line, i) => {
+      const data = snaps[i]?.data() as StockItem | undefined;
+      if (!data) throw new Error(`${line.item.name} no longer exists`);
+      if (data.quantity < line.qty) {
+        throw new Error(
+          `Only ${data.quantity} × ${data.name} on the shelf count. Correct the count instead.`,
+        );
+      }
+    });
+    basket.forEach((line, i) => {
+      const data = snaps[i]!.data() as StockItem;
+      tx.update(doc(db, 'stockItems', line.item.id), { quantity: data.quantity - line.qty });
+      tx.set(doc(collection(db, 'stockMovements')), {
+        stockItemId: line.item.id,
+        name: data.name,
+        type: 'loss' as const,
+        qty: line.qty,
+        delta: -line.qty,
+        unitPrice: data.price,
+        ...(data.cost != null ? { unitCost: data.cost, amount: round2(data.cost * line.qty) } : {}),
+        ...(reason ? { note: reason } : {}),
         source: 'manual' as const,
         businessDate: businessDay,
         businessMonth: businessMo,

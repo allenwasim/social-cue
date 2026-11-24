@@ -66,3 +66,22 @@ export function inventoryRows(items: StockItem[]): InventoryRow[] {
     },
   ];
 }
+
+/**
+ * Snacks booked as lost (taken but never billed) in a set of movements,
+ * valued at purchase cost. A loss with no saved cost falls back to the snack's
+ * current purchase value; one with neither is counted in units but not value.
+ */
+export function stockLoss(movements: StockMovement[], costs: Map<string, number | undefined>) {
+  let units = 0,
+    value = 0,
+    unknownUnits = 0;
+  for (const m of movements) {
+    if (m.type !== 'loss') continue;
+    units += m.qty;
+    const cost = m.unitCost ?? costs.get(m.stockItemId);
+    if (cost == null) unknownUnits += m.qty;
+    else value += cost * m.qty;
+  }
+  return { units, value: round2(value), unknownUnits };
+}

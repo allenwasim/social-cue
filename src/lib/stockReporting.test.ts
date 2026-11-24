@@ -1,7 +1,7 @@
 import { test, expect } from 'vitest';
 import { Timestamp } from 'firebase/firestore';
 import { stockMovementSchema, type StockItem } from './schemas';
-import { inventoryRows, stockProfit } from './stockReporting';
+import { inventoryRows, stockLoss, stockProfit } from './stockReporting';
 const sale = stockMovementSchema.parse({
   id: 'm',
   stockItemId: 'cola',
@@ -73,4 +73,37 @@ test('inventory rows value stock at selling and purchase price, then total them'
     'Cost value (₹)': 300,
     'Units sold (all time)': 35,
   });
+});
+
+const loss = stockMovementSchema.parse({
+  id: 'l',
+  stockItemId: 'cola',
+  name: 'Cola',
+  type: 'loss',
+  source: 'manual',
+  qty: 3,
+  delta: -3,
+  unitCost: 25,
+  amount: 75,
+  businessDate: '2026-11-24',
+  businessMonth: '2026-11',
+  createdAt: Timestamp.fromMillis(0),
+});
+
+test('stock loss is valued at the purchase cost saved on the entry', () => {
+  expect(stockLoss([loss, sale], new Map([['cola', 40]]))).toEqual({
+    units: 3,
+    value: 75,
+    unknownUnits: 0,
+  });
+});
+
+test('a loss without a saved cost uses the current purchase value, or counts units only', () => {
+  const unsaved = { ...loss, unitCost: undefined, amount: undefined };
+  expect(stockLoss([unsaved], new Map([['cola', 20]]))).toMatchObject({ value: 60 });
+  expect(stockLoss([unsaved], new Map())).toEqual({ units: 3, value: 0, unknownUnits: 3 });
+});
+
+test('losses never count as sales revenue or profit', () => {
+  expect(stockProfit([loss], new Map([['cola', 25]]))).toMatchObject({ revenue: 0, units: 0 });
 });

@@ -123,4 +123,36 @@ describe('stock items & movements', () => {
       }),
     );
   });
+
+  test('staff can book a stock loss: the shelf count drops and a loss entry is kept', async () => {
+    const db = authed(env, STAFF, 'staffuid').firestore();
+    await assertSucceeds(updateDoc(doc(db, 'stockItems/pepsi'), { quantity: 9 }));
+    await assertSucceeds(
+      setDoc(doc(db, 'stockMovements/loss1'), {
+        stockItemId: 'pepsi',
+        name: 'Pepsi 500ml',
+        type: 'loss',
+        qty: 1,
+        delta: -1,
+        unitPrice: 40,
+        unitCost: 22,
+        amount: 22,
+        note: 'Pool 2, not on the bill',
+        source: 'manual',
+        businessDate: '2026-11-24',
+        businessMonth: '2026-11',
+        createdAt: Timestamp.now(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(db, 'stockMovements/loss1'), { qty: 2, amount: 44, delta: -2 }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(authed(env, ADMIN, 'adminuid').firestore(), 'stockMovements/loss1'), {
+        qty: 2,
+        amount: 44,
+        delta: -2,
+      }),
+    );
+  });
 });
