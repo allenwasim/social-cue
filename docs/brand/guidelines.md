@@ -113,7 +113,7 @@ Web sizes (fluid between a 360 px phone and a 1440 px desktop): hero 46–116 px
 
 ## 5. Graphic devices
 
-These six devices, used with restraint, are what make a page feel like The Social Cue. They are built as reusable code in `src/components/brand/` and `src/styles/stampEdge.module.css`.
+These devices, used with restraint, are what make a page feel like The Social Cue. They are built as reusable code in `src/components/brand/` and `src/styles/stampEdge.module.css`.
 
 1. **The stamp.** Photos and cards are printed as stamps: a paper margin with a perforated edge cut as real holes (the background shows through). Tilt stamps by 1–2°, alternating direction, with a soft shadow that follows the perforation. Keep faces and text away from the edge.
 2. **The postmark.** A round photo ringed with set text, like a cancellation mark: "THE SOCIAL CUE • KUTTICHIRA • CALICUT • GOOD GAMES • GREAT COMPANY •". Use it for one featured photo or carousel per piece.
@@ -122,6 +122,8 @@ These six devices, used with restraint, are what make a page feel like The Socia
 5. **Sticker buttons and cards.** Pills and cards with a 2 px maroon-deep outline and a solid offset shadow with no blur, like a printed sticker. Labels on stamp-colour bars (Mexcellent on a solid bar) work the same way in footers and on posters.
 
 6. **The symbol print.** A faint wallpaper of the six stamp icons that makes a surface read as printed stock (`SymbolPrint`, or `print` on a website section): paper ink at 11% on the teal bands, maroon ink at 10% on the white sections (the hero, "Pick your game!", the private lounge, "Find us"). Keep it off the live floor and the reviews, so status and quotes stay clean, and never put it behind long text. Fade it in where it meets a section without it. Phones draw it at 70% size with a little more ink, so a narrow screen shows as dense a print as a wide one.
+
+7. **The ticket.** Events only, so they never read as one more set of game stamps. A paper admit-one ticket: a stamp-colour stub (teal, rust, olive and crimson in turn) with the weekday, the day and month in Mexcellent and "ADMIT ONE" running up its foot; a dashed tear line with a half-moon notch cut from each edge; and the paper side with the date and time in the stub's colour (Fraunces italic), the title in maroon Mexcellent, the entry fee, a few lines of copy, a poster or photo if there is one, and a marigold sticker button (the event's link, or the lounge's phone number). The outline and printed shadow follow the notches. A past event is a used ticket: charcoal stub with the year in place of "ADMIT ONE", a softer outline, and "See more" only when it has a link.
 
 **The six stamp icons** (dice, cards, 8-ball, carrom board, controller symbols, projector) are line drawings in paper on their stamp's colour (`StampIcon`). Use them to label the six ways to play, never as generic decoration (the symbol print is the one exception).
 
@@ -170,6 +172,8 @@ Write the way the staff talk: short, warm, concrete.
 **Event poster.** Same recipe, plus the sunrise across the bottom third with the details on the paper dome. Write the hours and the address in full: Bavootty Haji Rd, Kuttichira, Kozhikode.
 
 **Link preview (1200 × 630).** What a shared link shows, so it must read at chat size, about 400 px wide. The website card is the hero in miniature: the teal logo tab in the top-left corner, the kicker and the two-tone headline on the left, the game-night photo as a tilted stamp rising out of the sunrise with the "Open daily till 1 am" starburst, and `socialcue.in` underneath. The staff card is deliberately different, so it is never mistaken for the public one: charcoal with the paper symbol print, the cream logo, "STAFF PANEL" in paper and marigold, and the drawn floor as a paper stamp. Both are made in `src/share-cards/`; see the runbook.
+
+**Events on the website.** "What's on" sits between the teal "What is The Social Cue?" band and "Pick your game!", on the cream tint, whenever there are events to show, with no line of copy under the headline. Games are stamps; events are tickets (see the ticket device above), in a carousel that swipes sideways on phones. Write titles the way the staff talk ("Catan night", not "Ultimate Catan Showdown").
 
 **Staff panel, dark theme.** The same palette as the staff link preview: charcoal surfaces (the projector stamp, `#302E2F`, over a deeper `#1F1D1E` page), cream text (the colour the wordmark turns on dark plates), and the cream logo. What is selected (the current page, the active filter, the headline stat) sits on the teal plate in cream; the primary button is a marigold sticker with maroon-deep lettering, as on the website; focus rings and links are marigold. Status colours are lifted so their tags still pass 4.5:1. Components paint with role tokens (`--color-strong`, `--color-action`, `--color-accent`, `--color-info`, `--color-ink-rgb` for hairlines), never raw hex, so the light theme is unaffected. The website stays light.
 

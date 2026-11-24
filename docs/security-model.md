@@ -40,6 +40,13 @@ Risky behavior in the old app: anonymous users could `onSnapshot` the `sessions/
 
 Sharing the `/status` URL is therefore equivalent to sharing what's painted on the wall.
 
+## Website content
+
+Besides `public/floorStatus`, two collections are world-readable because the public website shows them:
+
+- `games`: every document. Staff write.
+- `events`: only documents with `published == true`, so a visitor's query must filter on it. Drafts are readable by admins alone, and only admins write. Writes must match the event shape exactly (known keys, bounded text, an `https://` link, a JPEG data-URL poster of at most 300 kB), so a compromised or careless client can't publish arbitrary fields or script links. The website opens event links with `rel="noopener noreferrer"`.
+
 ## Rules unit tests
 
 `tests/rules/*.test.ts` (run via `pnpm test:rules`) exercises the rules under each identity. Required scenarios:
@@ -51,5 +58,6 @@ Sharing the `/status` URL is therefore equivalent to sharing what's painted on t
 - `admin` can write to all of the above.
 - Mode flip on `settings/tableModes` is denied if the relevant guarded session doc exists.
 - Only the function service account can write `public/floorStatus`.
+- Anyone can read published `events`; drafts stay hidden from visitors, staff and shareholders; only admins write, and malformed events are refused.
 
 The rules file is the source of truth; if you change it, the tests must update with it.

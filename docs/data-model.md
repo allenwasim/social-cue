@@ -39,9 +39,59 @@ The income/expense ledger. Auto-id.
 - **Income, source = `'session'`**: written at checkout from `sessionLog`. Has a `sessionLogId` link.
 - **Income/Expense, source = `'manual'`**: written from the Accounts page (admin only). Staff may write manual **expenses** from the Expenses page.
 - **Read** in full by admins and shareholders; staff may read only `type == 'expense'` rows, so their queries filter on it.
-- **Updated** only the `remark` field for session-source rows; full edit for manual rows.
+- **Updated** only the `remark` field for session-source rows by staff. Admins correct the amount and payment of session and snack income (which ripples to the linked bill and stock entries), and edit every field of a manual row: type, date, category, amount, payment, description and remark.
 
 Indexed on `(businessMonth ASC, businessDate DESC)`, and on `(type ASC, businessDate DESC)` for the staff expense list.
+
+### `stockItems/{id}` and `stockMovements/{id}`
+
+The snack catalogue and its ledger. Every change to a shelf count is a movement:
+
+- `sale`: sold at the counter or on a bill. The only source for snack revenue and profit.
+- `restock`: units added.
+- `adjust`: a count corrected to what the shelf holds; `delta` is the signed change.
+- `loss`: snacks that left the shelf without reaching a bill (taken and forgotten). The count drops by `qty` (`delta` is `-qty`), `amount` is the loss at purchase value (`qty × unitCost`, absent when the snack has no purchase value) and `note` says what happened. Losses show on the Stock page only; they never reach the accounts ledger.
+
+Staff append movements; admins correct a movement's quantity and figures or delete it, and the shelf count follows.
+
+### `games/{id}`
+
+The games shelf, world-readable, curated by staff. Each game has a how-to-play `description`, `images` (data URLs or https links) and an optional `scorer`, the setup of its score calculator:
+
+```ts
+{
+  mode: 'rounds' | 'sheet',        // a score per round, or counts per category
+  winner: 'highest' | 'lowest',
+  target?: number,                 // the game ends once a total reaches it
+  minPlayers: number, maxPlayers: number,   // 1–12
+  categories: { name: string; points: number }[],   // sheet mode: total = Σ count × points
+  quickAdds: { label: string; value: number }[],    // rounds mode: one-tap amounts
+  allowNegative: boolean,
+}
+```
+
+The Flip 7 record is marked `calculator: 'flip7'` (or found by name) and always has a calculator: the built-in Flip 7 setup until staff save their own. Calculators play at `/play/<game id>`; Flip 7 keeps `/play/flip7`, the address on the table QR codes.
+
+### `events/{id}`
+
+Events on the website's home page: tournaments, game nights and screenings, upcoming or already over. Admin-managed.
+
+```ts
+{
+  title: string,                   // ≤ 80
+  date: 'yyyy-MM-dd',              // the business day it happens on (its first)
+  endDate?: 'yyyy-MM-dd',          // last day, for an event over several days; ≥ date
+  startTime?: 'HH:mm', endTime?: 'HH:mm',
+  description: string,             // ≤ 600
+  entry?: string,                  // ≤ 40, e.g. "₹200 per team"
+  link?: string,                   // https only
+  image?: string,                  // poster or photo, JPEG data URL, ≤ 300 kB
+  published: boolean,
+  createdAt: Timestamp,
+}
+```
+
+Published events are world-readable; the site queries `published == true` and splits them on the current business day: events whose last day (`endDate ?? date`) is today or later are listed under "What's on", the rest under "Lately at the lounge", most recent first.
 
 ### `settings/pricing`
 
