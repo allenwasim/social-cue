@@ -6,7 +6,7 @@ import {
   IconLog,
   IconStock,
   IconPricing,
-  IconGames,
+  IconWebsite,
   IconAccounts,
   IconExpenses,
   IconAnalytics,
@@ -38,7 +38,7 @@ const NAV: NavItem[] = [
   },
   { to: '/stock', label: 'Stock', icon: <IconStock />, roles: EVERYONE },
   { to: '/pricing', label: 'Pricing', icon: <IconPricing />, roles: EVERYONE },
-  { to: '/games', label: 'Games', icon: <IconGames />, roles: EVERYONE },
+  { to: '/website', label: 'Website', icon: <IconWebsite />, roles: EVERYONE },
   // Admins log expenses from Accounts; this entry point is for staff.
   { to: '/expenses', label: 'Expenses', icon: <IconExpenses />, roles: ['staff'] },
   { to: '/accounts', label: 'Accounts', icon: <IconAccounts />, roles: ['admin', 'shareholder'] },

@@ -272,6 +272,44 @@ export const gameSchema = z.object({
 });
 export type Game = z.infer<typeof gameSchema>;
 
+const HTTPS_URL = /^https:\/\/\S+$/;
+
+/**
+ * Something happening at the lounge on a given day (a tournament, a game
+ * night), listed on the website's home page. Admins manage them; only
+ * published events are world-readable.
+ */
+export const siteEventSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().trim().min(1).max(80),
+  /** `yyyy-MM-dd`, the business day it happens on (its first, if it runs for several). */
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** `yyyy-MM-dd` last day, for an event over several days (a tournament screening). */
+  endDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  /** `HH:mm`, 24-hour. */
+  startTime: z
+    .string()
+    .regex(/^\d{2}:\d{2}$/)
+    .optional(),
+  endTime: z
+    .string()
+    .regex(/^\d{2}:\d{2}$/)
+    .optional(),
+  description: z.string().max(600).default(''),
+  /** What it costs to join, as written: "Free", "₹200 per team". */
+  entry: z.string().max(40).optional(),
+  /** Where to sign up or read more. */
+  link: z.string().max(500).regex(HTTPS_URL).optional(),
+  /** Poster, or a photo of a past event: a downscaled JPEG data URL (see lib/image). */
+  image: z.string().optional(),
+  published: z.boolean(),
+  createdAt: timestamp,
+});
+export type SiteEvent = z.infer<typeof siteEventSchema>;
+
 /**
  * A snack/drink the venue keeps in stock. Admins define the type (name, sale
  * price, optional image); staff restock and sell it. `quantity` is the live

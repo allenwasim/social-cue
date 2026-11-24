@@ -76,7 +76,7 @@ export function IconPricing() {
     </svg>
   );
 }
-export function IconGames() {
+export function IconWebsite() {
   return (
     <svg
       width={20}
@@ -86,9 +86,8 @@ export function IconGames() {
       stroke="currentColor"
       strokeWidth={1.6}
     >
-      <rect x={3} y={6} width={14} height={10} rx={2} />
-      <circle cx={7} cy={11} r={1.2} fill="currentColor" />
-      <path d="M13 9.5 V12.5 M11.5 11 H14.5" />
+      <circle cx={10} cy={10} r={7} />
+      <path d="M3 10 H17 M10 3 c-2.5 2 -2.5 12 0 14 M10 3 c2.5 2 2.5 12 0 14" />
     </svg>
   );
 }

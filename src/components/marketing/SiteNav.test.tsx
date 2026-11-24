@@ -70,3 +70,15 @@ test('on other pages, section links lead back to the home page', () => {
   expect(screen.getByRole('link', { name: 'Live tables' })).toHaveAttribute('href', '/home#live');
   expect(within(pill).getByRole('link', { name: 'Games' })).toHaveAttribute('aria-current', 'page');
 });
+
+test('an Events link appears only while the home page has events', () => {
+  const { unmount } = renderNav();
+  expect(screen.queryByRole('link', { name: 'Events' })).not.toBeInTheDocument();
+  unmount();
+  render(
+    <MemoryRouter initialEntries={['/home']}>
+      <SiteNav showEvents />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole('link', { name: 'Events' })).toHaveAttribute('href', '#events');
+});

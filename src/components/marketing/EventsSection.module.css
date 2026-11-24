@@ -1,0 +1,205 @@
+/* The same rhythm as the reviews: one ticket and a peek on phones, then two
+   and three to a row; more than fit scroll sideways with the arrows. */
+.carousel {
+  --slide-width: min(88%, 400px);
+}
+
+@media (min-width: 720px) {
+  .carousel {
+    --slide-width: calc((100% - var(--slide-gap)) / 2.15);
+  }
+}
+
+@media (min-width: 1040px) {
+  .carousel {
+    --slide-width: calc((100% - 2 * var(--slide-gap)) / 3.15);
+  }
+}
+
+.tone-teal {
+  --tone: var(--color-brand-teal);
+}
+
+.tone-rust {
+  --tone: var(--color-brand-rust);
+}
+
+.tone-olive {
+  --tone: var(--color-brand-olive);
+}
+
+.tone-crimson {
+  --tone: var(--color-brand-crimson);
+}
+
+.tone-charcoal {
+  --tone: var(--color-brand-charcoal);
+}
+
+/*
+ * The ticket's outline and printed shadow are drop-shadows on this wrapper,
+ * so they follow the notches the mask cuts below (a box-shadow would be
+ * clipped by the mask, and would not bend round the cut-outs anyway).
+ */
+.cell {
+  --ink: var(--color-brand-maroon-deep);
+  display: flex;
+  filter: drop-shadow(1.5px 0 0 var(--ink)) drop-shadow(-1.5px 0 0 var(--ink))
+    drop-shadow(0 1.5px 0 var(--ink)) drop-shadow(0 -1.5px 0 var(--ink))
+    drop-shadow(0 5px 0 var(--ink));
+}
+
+.cell > * {
+  flex: 1;
+}
+
+/*
+ * A paper ticket: a coloured stub on the left, a dashed tear line, and two
+ * half-moon notches cut out where the stub would tear off.
+ */
+.ticket {
+  --stub: clamp(84px, 26%, 104px);
+  --notch: 11px;
+  display: grid;
+  grid-template-columns: var(--stub) minmax(0, 1fr);
+  border-radius: 14px;
+  background: var(--color-paper);
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at var(--stub) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--stub) 100%, #0000 98%, #000) bottom / 100% 51%
+      no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at var(--stub) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--stub) 100%, #0000 98%, #000) bottom / 100% 51%
+      no-repeat;
+}
+
+.stub {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-5) var(--space-2);
+  border-radius: 14px 0 0 14px;
+  background: var(--tone);
+  color: var(--color-paper);
+  text-align: center;
+}
+
+.stubWeekday {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+.stubDay {
+  font-family: var(--font-marquee);
+  font-size: 3.1rem;
+  line-height: 1;
+}
+
+.stubMonth {
+  font-family: var(--font-marquee);
+  font-size: 1.6rem;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* "ADMIT ONE" (or the year, once it's over) runs up the stub's foot. */
+.stubNote {
+  margin-top: auto;
+  padding-top: var(--space-4);
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-5) var(--space-5) var(--space-5) var(--space-4);
+  border-left: 2px dashed color-mix(in srgb, var(--color-brand-maroon-deep) 45%, transparent);
+  color: var(--color-ink);
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--space-1);
+}
+
+/* In the stub's colour: teal, rust, olive and crimson all pass 5:1 on paper. */
+.when {
+  margin: 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 1.02rem;
+  line-height: 1.25;
+  color: var(--tone);
+}
+
+.title {
+  font-family: var(--font-marquee);
+  font-weight: 400;
+  font-size: var(--fs-site-card);
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--color-brand-maroon);
+  overflow-wrap: anywhere;
+}
+
+.entry {
+  margin: 0;
+  font-weight: 700;
+}
+
+.copy {
+  flex: 1;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--color-ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.action {
+  margin-top: auto;
+  min-height: 48px;
+  padding: 9px 20px 11px;
+  font-size: 1.02rem;
+  white-space: normal;
+  text-align: center;
+}
+
+/* A used ticket: a softer outline and the date in charcoal ink. */
+.past {
+  --ink: color-mix(in srgb, var(--color-brand-maroon-deep) 55%, transparent);
+}
+
+.past .when {
+  color: var(--color-ink-soft);
+}
+
+.pastHeading {
+  margin: var(--space-6) 0 var(--space-2);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: clamp(1.5rem, 1.3rem + 0.8vw, 2rem);
+  color: var(--color-brand-maroon);
+}

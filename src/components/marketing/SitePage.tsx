@@ -9,16 +9,18 @@ interface SitePageProps {
   now: Date | null;
   /** Where section links point: '' on /home itself, '/home' from other pages. */
   linkBase?: SiteLinkBase;
+  /** The page has an events section for the header to link to. */
+  showEvents?: boolean;
 }
 
 /** The public site's frame: skip link, floating header, page content, footer. */
-export function SitePage({ children, now, linkBase = '' }: SitePageProps) {
+export function SitePage({ children, now, linkBase = '', showEvents = false }: SitePageProps) {
   return (
     <div id="top" className={styles.page}>
       <a className={styles.skipLink} href="#main">
         Skip to content
       </a>
-      <SiteNav linkBase={linkBase} />
+      <SiteNav linkBase={linkBase} showEvents={showEvents} />
       <main id="main">{children}</main>
       <SiteFooter now={now} linkBase={linkBase} />
     </div>

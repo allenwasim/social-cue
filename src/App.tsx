@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { AuthProvider } from '@/auth/AuthProvider';
 import { RequireAuth } from '@/routes/RequireAuth';
 import { RequireAdmin } from '@/routes/RequireAdmin';
@@ -16,9 +16,11 @@ import { ExpensesPage } from '@/pages/ExpensesPage';
 import { AnalyticsPage } from '@/pages/AnalyticsPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { AdminPage } from '@/pages/AdminPage';
-import { GamesAdminPage } from '@/pages/GamesAdminPage';
 import { StatusRedirect } from '@/routes/StatusRedirect';
 import { PublicPlayPage } from '@/pages/PublicPlayPage';
+import { EventsTab } from '@/pages/website/EventsTab';
+import { GamesTab } from '@/pages/website/GamesTab';
+import { WebsiteIndex, WebsitePage } from '@/pages/website/WebsitePage';
 import { GameArticlePage } from '@/pages/GameArticlePage';
 import { GamesShelfPage } from '@/pages/GamesShelfPage';
 import { NotFound } from '@/pages/NotFound';
@@ -44,7 +46,14 @@ export function App() {
               <Route path="/stock" element={<StockPage />} />
               <Route path="/pricing" element={<PricingPage />} />
               <Route path="/flip7" element={<Flip7Page />} />
-              <Route path="/games" element={<GamesAdminPage />} />
+              <Route path="/website" element={<WebsitePage />}>
+                <Route index element={<WebsiteIndex />} />
+                <Route path="games" element={<GamesTab />} />
+                <Route element={<RequireAdmin />}>
+                  <Route path="events" element={<EventsTab />} />
+                </Route>
+              </Route>
+              <Route path="/games" element={<Navigate to="/website/games" replace />} />
               <Route path="/expenses" element={<ExpensesPage />} />
 
               <Route element={<RequireAdmin allowShareholder />}>

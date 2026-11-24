@@ -42,6 +42,12 @@ test('every in-page link points at a section that exists', () => {
   }
 });
 
+test('events are left out at build time; they load in the browser', () => {
+  const doc = bodyDocument();
+  expect(doc.getElementById('events')).toBeNull();
+  expect(doc.querySelector('a[href="#events"]')).toBeNull();
+});
+
 test('the full document carries the home head and the rendered body', () => {
   const html = renderHomePage(SHELL);
   expect(html).toContain('<link rel="canonical" href="https://socialcue.in/home" />');

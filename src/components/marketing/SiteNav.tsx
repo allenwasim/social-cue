@@ -18,6 +18,13 @@ const PILL_LINKS: NavLink[] = [
   { hash: '#visit', label: 'Visit' },
 ];
 
+/** Listed after "The lounge" while the home page has events to show. */
+const EVENTS_LINK: NavLink = { hash: '#events', label: 'Events' };
+
+function withEvents(links: NavLink[], showEvents: boolean): NavLink[] {
+  return showEvents ? [links[0]!, EVENTS_LINK, ...links.slice(1)] : links;
+}
+
 const MENU_LINKS: NavLink[] = [
   { hash: '#about', label: 'The lounge' },
   { hash: '#play', label: 'Play' },
@@ -30,6 +37,8 @@ const MENU_LINKS: NavLink[] = [
 
 interface SiteNavProps {
   linkBase?: SiteLinkBase;
+  /** The home page has an events section to link to. */
+  showEvents?: boolean;
 }
 
 /**
@@ -37,7 +46,7 @@ interface SiteNavProps {
  * tab, sections ride in a cream pill, and the live board gets the sticker
  * button. Phones: logo, live button and menu join into one pill bar.
  */
-export function SiteNav({ linkBase = '' }: SiteNavProps) {
+export function SiteNav({ linkBase = '', showEvents = false }: SiteNavProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
   const closeMenu = () => setMenuOpen(false);
@@ -84,7 +93,7 @@ export function SiteNav({ linkBase = '' }: SiteNavProps) {
         </a>
 
         <nav className={styles.pill} aria-label="Sections">
-          {PILL_LINKS.map((link) => renderLink(link, styles.pillLink))}
+          {withEvents(PILL_LINKS, showEvents).map((link) => renderLink(link, styles.pillLink))}
         </nav>
 
         <div className={styles.actions}>
@@ -118,7 +127,7 @@ export function SiteNav({ linkBase = '' }: SiteNavProps) {
 
       {menuOpen ? (
         <nav id="site-menu" className={styles.menu} aria-label="Sections">
-          {MENU_LINKS.map((link) => renderLink(link, styles.menuLink))}
+          {withEvents(MENU_LINKS, showEvents).map((link) => renderLink(link, styles.menuLink))}
           <a className={styles.menuCall} href={VENUE_CONTACT_TEL}>
             Call {VENUE_CONTACT_DISPLAY}
           </a>
