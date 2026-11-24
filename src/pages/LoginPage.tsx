@@ -4,6 +4,7 @@ import { useAuthContext } from '@/auth/useAuthContext';
 import { Button } from '@/components/ui';
 import { Logo } from '@/components/brand';
 import { InstallAppPrompt } from '@/components/InstallAppPrompt';
+import { FLOOR_PATH } from '@/routes/paths';
 import styles from './LoginPage.module.css';
 
 export function LoginPage() {
@@ -12,7 +13,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   if (auth.status.state === 'authed') {
-    return <Navigate to="/" replace />;
+    return <Navigate to={FLOOR_PATH} replace />;
   }
   // Until the saved session has been checked, show the page without the
   // card: a signed-in visitor (the installed app starts here on socialcue.in)

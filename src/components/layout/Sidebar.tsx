@@ -102,7 +102,6 @@ export function Sidebar({ open, onClose, desktop = false }: SidebarProps) {
             <NavLink
               key={n.to}
               to={n.to}
-              end={n.to === '/'}
               className={({ isActive }) => clsx(styles.link, isActive && styles.linkActive)}
               onClick={onClose}
             >

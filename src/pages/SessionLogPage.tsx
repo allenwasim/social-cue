@@ -28,6 +28,7 @@ import { SettleSheet } from '@/components/modals/SettleSheet';
 import { useStockItems } from '@/hooks/useStockItems';
 import { sessionLogSchema, type SessionLog } from '@/lib/schemas';
 import { useUIStore } from '@/store/useUIStore';
+import { FLOOR_PATH } from '@/routes/paths';
 import styles from './SessionLogPage.module.css';
 
 export function SessionLogPage() {
@@ -310,7 +311,7 @@ export function SessionLogPage() {
           onContinued={(stationId) => {
             setSettling(null);
             openStation(stationId);
-            void navigate('/');
+            void navigate(FLOOR_PATH);
           }}
         />
       ) : null}

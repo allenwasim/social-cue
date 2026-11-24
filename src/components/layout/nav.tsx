@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { UserRole } from '@/lib/schemas';
+import { FLOOR_PATH } from '@/routes/paths';
 import {
   IconFloor,
   IconGuests,
@@ -27,7 +28,7 @@ const EVERYONE: readonly UserRole[] = ['staff', 'admin', 'shareholder'];
 
 /** Every page in the signed-in app, in drawer order, with who may open it. */
 const NAV: NavItem[] = [
-  { to: '/', label: 'Floor', icon: <IconFloor />, roles: EVERYONE },
+  { to: FLOOR_PATH, label: 'Floor', icon: <IconFloor />, roles: EVERYONE },
   { to: '/guests', label: 'Guests', icon: <IconGuests />, roles: EVERYONE },
   {
     to: '/session-log',
@@ -62,9 +63,9 @@ const NAV: NavItem[] = [
  * rest stay one tap away behind More (the drawer).
  */
 const BOTTOM_BAR: Record<UserRole, readonly string[]> = {
-  staff: ['/', '/session-log', '/stock', '/expenses'],
-  admin: ['/', '/session-log', '/stock', '/accounts'],
-  shareholder: ['/', '/accounts', '/analytics', '/dashboard'],
+  staff: [FLOOR_PATH, '/session-log', '/stock', '/expenses'],
+  admin: [FLOOR_PATH, '/session-log', '/stock', '/accounts'],
+  shareholder: [FLOOR_PATH, '/accounts', '/analytics', '/dashboard'],
 };
 
 export function navFor(role: UserRole): NavItem[] {
@@ -80,5 +81,5 @@ export function bottomBarFor(role: UserRole): NavItem[] {
 
 /** Whether `pathname` is the page `to` (or a page beneath it). */
 export function isNavActive(to: string, pathname: string): boolean {
-  return to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`);
+  return pathname === to || pathname.startsWith(`${to}/`);
 }

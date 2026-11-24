@@ -1,3 +1,5 @@
+import { FLOOR_PATH } from '@/routes/paths';
+
 /**
  * Each Hosting site answers /manifest.webmanifest with its own copy, so the
  * installed staff app opens the staff panel wherever it was installed from.
@@ -73,4 +75,11 @@ test('socialcue.in’s app opens the staff sign-in, never the redirected home pa
   const start = servedManifest('website').start_url;
   expect(start).not.toBe('/');
   expect(pageFor('website', start)).toBe('/index.html');
+});
+
+test('reloading the floor on socialcue.in keeps the staff panel instead of the website', () => {
+  // socialcue.in redirects `/` to /home, so the floor must live elsewhere.
+  expect(FLOOR_PATH).not.toBe('/');
+  expect(pageFor('website', FLOOR_PATH)).toBe('/index.html');
+  expect(pageFor('admin', FLOOR_PATH)).toBe('/index.html');
 });

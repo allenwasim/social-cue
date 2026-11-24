@@ -25,6 +25,7 @@ import { GameArticlePage } from '@/pages/GameArticlePage';
 import { GamesShelfPage } from '@/pages/GamesShelfPage';
 import { NotFound } from '@/pages/NotFound';
 import { SHELF_PATH } from '@/lib/seo';
+import { FLOOR_PATH } from '@/routes/paths';
 
 export function App() {
   return (
@@ -40,7 +41,8 @@ export function App() {
 
           <Route element={<RequireAuth />}>
             <Route element={<PageLayout />}>
-              <Route path="/" element={<FloorPage />} />
+              <Route path="/" element={<Navigate to={FLOOR_PATH} replace />} />
+              <Route path={FLOOR_PATH} element={<FloorPage />} />
               <Route path="/guests" element={<GuestsPage />} />
               <Route path="/session-log" element={<SessionLogPage />} />
               <Route path="/stock" element={<StockPage />} />

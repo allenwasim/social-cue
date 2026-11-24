@@ -7,6 +7,7 @@ import { InstallAppPrompt } from '@/components/InstallAppPrompt';
 import { SessionModal } from '@/components/modals';
 import { useAuthContext } from '@/auth/useAuthContext';
 import { usePublicFloorStatusSync } from '@/hooks/usePublicFloorStatusSync';
+import { FLOOR_PATH } from '@/routes/paths';
 import styles from './PageLayout.module.css';
 
 export function PageLayout() {
@@ -38,7 +39,7 @@ export function PageLayout() {
   );
 
   return (
-    <div className={styles.shell} data-floor={pathname === '/'}>
+    <div className={styles.shell} data-floor={pathname === FLOOR_PATH}>
       <Sidebar open={sidebarOpen} desktop={desktop} onClose={closeNavigation} />
       <div className={styles.column} inert={drawerOpen}>
         <Header onMenuClick={() => setSidebarOpen(true)} menuOpen={drawerOpen} />

@@ -2,13 +2,14 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { BottomNav } from './BottomNav';
+import { FLOOR_PATH } from '@/routes/paths';
 
 const { role } = vi.hoisted(() => ({ role: { current: 'staff' } }));
 vi.mock('@/auth/useAuthContext', () => ({
   useAuthContext: () => ({ status: { state: 'authed', user: { role: role.current } } }),
 }));
 
-function renderBar(path = '/', onMore = vi.fn()) {
+function renderBar(path = FLOOR_PATH, onMore = vi.fn()) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <BottomNav onMore={onMore} moreOpen={false} />
@@ -44,4 +45,10 @@ test('More opens the drawer for everything else', async () => {
   expect(within(bar).queryByRole('link', { current: 'page' })).not.toBeInTheDocument();
   await userEvent.click(within(bar).getByRole('button', { name: 'More pages' }));
   expect(onMore).toHaveBeenCalled();
+});
+
+test('the floor is marked as open on its own page', () => {
+  role.current = 'staff';
+  const { bar } = renderBar(FLOOR_PATH);
+  expect(within(bar).getByRole('link', { name: 'Floor' })).toHaveAttribute('aria-current', 'page');
 });

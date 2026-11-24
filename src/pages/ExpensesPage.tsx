@@ -9,6 +9,7 @@ import { fmtCurrency, round2 } from '@/lib/billing';
 import { presetRange } from '@/lib/dateRange';
 import { labelPayment } from '@/lib/payments';
 import { accountSchema, type Account } from '@/lib/schemas';
+import { FLOOR_PATH } from '@/routes/paths';
 import styles from './ExpensesPage.module.css';
 
 /**
@@ -46,7 +47,7 @@ export function ExpensesPage() {
   );
   const total = round2(rows.reduce((sum, r) => sum + r.amount, 0));
 
-  if (readOnly) return <Navigate to="/" replace />;
+  if (readOnly) return <Navigate to={FLOOR_PATH} replace />;
 
   return (
     <div className={styles.page}>

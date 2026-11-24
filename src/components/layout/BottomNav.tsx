@@ -30,7 +30,6 @@ export function BottomNav({ onMore, moreOpen }: BottomNavProps) {
         <NavLink
           key={n.to}
           to={n.to}
-          end={n.to === '/'}
           className={({ isActive }) => clsx(styles.item, isActive && styles.active)}
         >
           <span className={styles.icon}>{n.icon}</span>

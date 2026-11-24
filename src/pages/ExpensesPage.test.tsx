@@ -5,6 +5,7 @@ import { Timestamp } from 'firebase/firestore';
 import type * as Firestore from 'firebase/firestore';
 import { accountSchema } from '@/lib/schemas';
 import { ExpensesPage } from './ExpensesPage';
+import { FLOOR_PATH } from '@/routes/paths';
 
 const { addDoc, pagedRows, refresh, role } = vi.hoisted(() => ({
   addDoc: vi.fn(),
@@ -63,7 +64,7 @@ function renderPage() {
   render(
     <MemoryRouter initialEntries={['/expenses']}>
       <Routes>
-        <Route path="/" element={<p>Floor</p>} />
+        <Route path={FLOOR_PATH} element={<p>Floor</p>} />
         <Route path="/expenses" element={<ExpensesPage />} />
       </Routes>
     </MemoryRouter>,
