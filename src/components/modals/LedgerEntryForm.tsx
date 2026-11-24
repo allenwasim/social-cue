@@ -1,15 +1,30 @@
 import { useState } from 'react';
 import { format } from 'date-fns';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import {
+  addDoc,
+  collection,
+  deleteField,
+  doc,
+  serverTimestamp,
+  updateDoc,
+} from 'firebase/firestore';
 import { Button, Input } from '@/components/ui';
 import { EXPENSE_CATEGORIES } from '@/lib/expenseCategories';
 import { db } from '@/lib/firebase';
 import { round2 } from '@/lib/billing';
+import {
+  ledgerEntryError,
+  ledgerEntryFields,
+  ledgerEntryInputOf,
+  OPTIONAL_LEDGER_FIELDS,
+} from '@/lib/ledgerEntry';
 import { labelPayment } from '@/lib/payments';
-import type { AccountType, PaymentMethod } from '@/lib/schemas';
+import type { Account, AccountType, PaymentMethod } from '@/lib/schemas';
 import styles from './LedgerEntryForm.module.css';
 
 interface LedgerEntryFormProps {
+  /** A manual row to edit in place; omit to add a new one. */
+  entry?: Account;
   /** Hides the income option — staff may log spending but not revenue. */
   expenseOnly?: boolean;
   onSaved: () => void;
@@ -18,15 +33,21 @@ interface LedgerEntryFormProps {
 }
 
 /** A manual accounts row: money spent from (or paid into) the shop off the floor. */
-export function LedgerEntryForm({ expenseOnly = false, onSaved, onCancel }: LedgerEntryFormProps) {
-  const [type, setType] = useState<AccountType>('expense');
-  const [category, setCategory] = useState('Misc');
-  const [date, setDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
-  const [amount, setAmount] = useState('');
-  const [payment, setPayment] = useState<PaymentMethod | ''>('cash');
-  const [cash, setCash] = useState('');
-  const [description, setDescription] = useState('');
-  const [remark, setRemark] = useState('');
+export function LedgerEntryForm({
+  entry,
+  expenseOnly = false,
+  onSaved,
+  onCancel,
+}: LedgerEntryFormProps) {
+  const initial = entry ? ledgerEntryInputOf(entry) : null;
+  const [type, setType] = useState<AccountType>(initial?.type ?? 'expense');
+  const [category, setCategory] = useState(initial?.category ?? 'Misc');
+  const [date, setDate] = useState(initial?.businessDate ?? format(new Date(), 'yyyy-MM-dd'));
+  const [amount, setAmount] = useState(initial ? String(initial.amount) : '');
+  const [payment, setPayment] = useState<PaymentMethod | ''>(initial ? initial.payment : 'cash');
+  const [cash, setCash] = useState(initial?.payment === 'mixed' ? String(initial.cash) : '');
+  const [description, setDescription] = useState(initial?.description ?? '');
+  const [remark, setRemark] = useState(initial?.remark ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,33 +57,45 @@ export function LedgerEntryForm({ expenseOnly = false, onSaved, onCancel }: Ledg
   const mixedValid =
     payment !== 'mixed' ||
     (Number.isFinite(parsedCash) && parsedCash >= 0 && parsedCash <= parsedAmount);
+  // An older entry may carry a category that is no longer offered; keep it pickable.
+  const legacyCategory =
+    type === 'expense' && category && !EXPENSE_CATEGORIES.includes(category) ? category : null;
 
   async function submit() {
-    if (!category.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      setError('Enter a category and a positive amount.');
-      return;
-    }
-    if (!mixedValid) {
-      setError('Cash must be between 0 and the amount.');
+    const input = {
+      type,
+      category,
+      amount: parsedAmount,
+      payment,
+      cash: parsedCash || 0,
+      description,
+      remark,
+      businessDate: date,
+    };
+    const problem = ledgerEntryError(input);
+    if (problem) {
+      setError(problem);
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Choose an entry date.');
-      await addDoc(collection(db, 'accounts'), {
-        type,
-        source: 'manual',
-        category: category.trim(),
-        amount: parsedAmount,
-        ...(payment ? { payment } : {}),
-        ...(payment === 'mixed' ? { cashAmount: round2(parsedCash || 0), onlineAmount } : {}),
-        ...(description.trim() ? { description: description.trim() } : {}),
-        remark: remark.trim(),
-        businessDate: date,
-        businessMonth: date.slice(0, 7),
-        createdAt: serverTimestamp(),
-      });
+      const fields = ledgerEntryFields(input);
+      if (entry) {
+        const cleared = Object.fromEntries(
+          OPTIONAL_LEDGER_FIELDS.filter((key) => !(key in fields)).map((key) => [
+            key,
+            deleteField(),
+          ]),
+        );
+        await updateDoc(doc(db, 'accounts', entry.id), { ...fields, ...cleared });
+      } else {
+        await addDoc(collection(db, 'accounts'), {
+          ...fields,
+          source: 'manual',
+          createdAt: serverTimestamp(),
+        });
+      }
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save entry.');
@@ -83,6 +116,7 @@ export function LedgerEntryForm({ expenseOnly = false, onSaved, onCancel }: Ledg
               aria-selected={type === t}
               className={`${styles.typeBtn} ${type === t ? styles.typeBtnActive : ''}`}
               onClick={() => {
+                if (t === type) return;
                 setType(t);
                 setCategory(t === 'expense' ? 'Misc' : '');
               }}
@@ -101,6 +135,7 @@ export function LedgerEntryForm({ expenseOnly = false, onSaved, onCancel }: Ledg
             value={category}
             onChange={(e) => setCategory(e.target.value)}
           >
+            {legacyCategory ? <option>{legacyCategory}</option> : null}
             {EXPENSE_CATEGORIES.slice(0, 3).map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -169,7 +204,7 @@ export function LedgerEntryForm({ expenseOnly = false, onSaved, onCancel }: Ledg
           </Button>
         ) : null}
         <Button onClick={() => void submit()} disabled={busy}>
-          {busy ? 'Saving…' : expenseOnly ? 'Save expense' : 'Save entry'}
+          {busy ? 'Saving…' : entry ? 'Save changes' : expenseOnly ? 'Save expense' : 'Save entry'}
         </Button>
       </div>
     </div>

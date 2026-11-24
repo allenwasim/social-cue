@@ -364,7 +364,25 @@ export function AccountsPage() {
         onCancel={() => setPendingDelete(null)}
       />
 
-      {pendingEdit ? (
+      <BottomSheet
+        open={pendingEdit?.source === 'manual'}
+        onClose={() => setPendingEdit(null)}
+        title="Edit ledger entry"
+      >
+        {pendingEdit?.source === 'manual' ? (
+          <LedgerEntryForm
+            key={pendingEdit.id}
+            entry={pendingEdit}
+            onSaved={() => {
+              setPendingEdit(null);
+              refresh();
+            }}
+            onCancel={() => setPendingEdit(null)}
+          />
+        ) : null}
+      </BottomSheet>
+
+      {pendingEdit && pendingEdit.source !== 'manual' ? (
         <EditBillingSheet
           title={`Edit entry · ${pendingEdit.category}`}
           currentAmount={pendingEdit.amount}
