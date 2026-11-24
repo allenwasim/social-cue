@@ -3,13 +3,14 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   onSnapshot,
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { gameSchema, type Game } from '@/lib/schemas';
+import { gameSchema, type Game, type Scorer } from '@/lib/schemas';
 
 export interface GameInput {
   name: string;
@@ -17,6 +18,8 @@ export interface GameInput {
   images: string[];
   order?: number;
   calculator?: 'flip7';
+  /** The game's score calculator; null removes it, undefined leaves it as is. */
+  scorer?: Scorer | null;
 }
 
 export interface UseGamesResult {
@@ -47,23 +50,25 @@ export function useGames(): UseGamesResult {
   return {
     games,
     loading,
-    addGame: async ({ name, description, images, order = 0, calculator }) => {
+    addGame: async ({ name, description, images, order = 0, calculator, scorer }) => {
       await addDoc(collection(db, 'games'), {
         name: name.trim(),
         description: description.trim(),
         images,
         order,
         ...(calculator ? { calculator } : {}),
+        ...(scorer ? { scorer } : {}),
         createdAt: serverTimestamp(),
       });
     },
-    updateGame: async (id, { name, description, images, order = 0, calculator }) => {
+    updateGame: async (id, { name, description, images, order = 0, calculator, scorer }) => {
       await updateDoc(doc(db, 'games', id), {
         name: name.trim(),
         description: description.trim(),
         images,
         order,
         ...(calculator ? { calculator } : {}),
+        ...(scorer === null ? { scorer: deleteField() } : scorer ? { scorer } : {}),
       });
     },
     deleteGame: async (id) => {

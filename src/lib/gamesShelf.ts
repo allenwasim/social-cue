@@ -1,15 +1,19 @@
 import { FLIP7_DESCRIPTION, FLIP7_NAME } from './flip7';
+import { gameScorer, isFlip7Game } from './scorer';
 import type { Game } from './schemas';
 
 /** The subset of a game the public shelf needs. */
-export type ShelfGame = Pick<Game, 'id' | 'name' | 'description' | 'images' | 'calculator'>;
+export type ShelfGame = Pick<
+  Game,
+  'id' | 'name' | 'description' | 'images' | 'calculator' | 'scorer'
+>;
 
 /**
  * Flip 7 ships with a built-in scorer, so it always appears on the shelf even
  * before an admin adds a record for it. An admin-added Flip 7 (with images)
  * replaces the fallback.
  */
-const BUILTIN_FLIP7: ShelfGame = {
+export const BUILTIN_FLIP7: ShelfGame = {
   id: 'builtin-flip7',
   name: FLIP7_NAME,
   description: FLIP7_DESCRIPTION,
@@ -18,12 +22,12 @@ const BUILTIN_FLIP7: ShelfGame = {
 };
 
 export function hasCalculator(game: ShelfGame): boolean {
-  return game.calculator === 'flip7' || game.name.trim().toLowerCase() === FLIP7_NAME.toLowerCase();
+  return gameScorer(game) != null;
 }
 
 /** The games to show publicly: admin-curated list plus the built-in Flip 7. */
 export function buildShelf(games: Game[]): ShelfGame[] {
-  return games.some((g) => hasCalculator(g)) ? games : [BUILTIN_FLIP7, ...games];
+  return games.some((g) => isFlip7Game(g)) ? games : [BUILTIN_FLIP7, ...games];
 }
 
 /** Strips image tokens and markup so a card preview reads as plain prose. */

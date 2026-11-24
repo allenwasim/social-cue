@@ -24,7 +24,7 @@
         { "source": "/home", "destination": "/home.html" },
         { "source": "/shelf", "destination": "/site.html" },
         { "source": "/status", "destination": "/site.html" },
-        { "source": "/play/flip7", "destination": "/site.html" },
+        { "regex": "^/play/[^/]+/?$", "destination": "/site.html" },
         { "regex": "^/games/[^/]+/?$", "destination": "/site.html" },
         { "source": "**", "destination": "/index.html" }
       ],

@@ -1,0 +1,161 @@
+.fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1.5px dashed var(--color-stamp-rim);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+}
+
+.legend {
+  padding: 0 var(--space-2);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--fs-md);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--color-ink-soft);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--color-ink-soft);
+  line-height: 1.5;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-strong);
+}
+
+.select {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid rgb(var(--color-ink-rgb) / 0.18);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.choiceOption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1.5px solid rgb(var(--color-ink-rgb) / 0.14);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper);
+  color: var(--color-ink-soft);
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* The native radio stays in the tab order and drives the state; the pill shows it. */
+.choiceOption input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.choiceOption:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.choiceActive {
+  background: var(--color-strong);
+  border-color: var(--color-strong);
+  color: var(--color-on-strong);
+}
+
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem 44px;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.rowValue input {
+  text-align: right;
+}
+
+.remove {
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-ink-soft);
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+
+.remove:hover {
+  background: var(--color-paper-2);
+  color: var(--color-stamp-red);
+}
+
+.add {
+  align-self: flex-start;
+}
+
+@media (max-width: 480px) {
+  .fieldset {
+    padding: var(--space-3);
+  }
+  .numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .numbers > :first-child {
+    grid-column: 1 / -1;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr) 5.5rem 44px;
+  }
+}

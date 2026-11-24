@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import clsx from 'clsx';
 import { buildShelf, hasCalculator, plainSnippet } from '@/lib/gamesShelf';
+import { playPath } from '@/lib/scorer';
 import type { Game } from '@/lib/schemas';
 import { Section, SectionHeading } from './Section';
 import styles from './GamesSection.module.css';
@@ -16,7 +17,8 @@ const ACCENTS = ['teal', 'marigold', 'olive', 'rust', 'crimson', 'charcoal'] as 
 /**
  * The whole games shelf, searchable: the body of the /shelf page, where the
  * old /status games tab and the QR codes on the tables now land. Data comes
- * from the public `games` collection plus the built-in Flip 7 scorer.
+ * from the public `games` collection plus the built-in Flip 7 scorer; games with
+ * a score calculator open it, the rest open their how-to-play page.
  */
 export function GamesSection({ games }: GamesSectionProps) {
   const [query, setQuery] = useState('');
@@ -47,7 +49,7 @@ export function GamesSection({ games }: GamesSectionProps) {
           <li key={game.id} className={styles.item}>
             <Link
               className={clsx(styles.card, styles[`accent-${ACCENTS[i % ACCENTS.length]}`])}
-              to={hasCalculator(game) ? '/play/flip7' : `/games/${game.id}`}
+              to={hasCalculator(game) ? playPath(game) : `/games/${game.id}`}
             >
               {game.images[0] ? (
                 <img

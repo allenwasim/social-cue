@@ -4,18 +4,40 @@ import { fileToDownscaledDataUrl } from '@/lib/image';
 import { buildHowToPlayPrompt } from '@/lib/gamePrompt';
 import { autoFormatTutorial } from '@/lib/tutorialFormat';
 import type { GameInput } from '@/hooks/useGames';
+import { ScorerFields } from '@/components/scorer/ScorerFields';
+import { isFlip7Game } from '@/lib/scorer';
+import { draftOf, scorerFromDraft, starterDraft, type ScorerDraft } from '@/lib/scorerDraft';
+import type { Game } from '@/lib/schemas';
 import styles from './GameForm.module.css';
 
 interface GameFormProps {
-  initial?: { name: string; description: string; images: string[]; order: number };
+  initial?: Pick<Game, 'name' | 'description' | 'images' | 'order' | 'calculator' | 'scorer'>;
+  /** Open with a calculator already switched on, for "Add calculator". */
+  startWithScorer?: boolean;
+  /** Show only the calculator settings; the rest of the game is saved as it was. */
+  scorerOnly?: boolean;
   onCancel: () => void;
   onSubmit: (input: GameInput) => Promise<void>;
 }
 
 const MAX_IMAGES = 5;
 
-export function GameForm({ initial, onCancel, onSubmit }: GameFormProps) {
+export function GameForm({
+  initial,
+  startWithScorer = false,
+  scorerOnly = false,
+  onCancel,
+  onSubmit,
+}: GameFormProps) {
   const [name, setName] = useState(initial?.name ?? '');
+  const [scorerDraft, setScorerDraft] = useState<ScorerDraft | null>(() =>
+    initial?.scorer
+      ? draftOf(initial.scorer)
+      : startWithScorer
+        ? starterDraft(initial?.name ?? '')
+        : null,
+  );
+  const scorerRequired = initial != null && isFlip7Game(initial);
   const [description, setDescription] = useState(initial?.description ?? '');
   const [images, setImages] = useState<string[]>(initial?.images ?? []);
   const [imageUrl, setImageUrl] = useState('');
@@ -165,6 +187,11 @@ export function GameForm({ initial, onCancel, onSubmit }: GameFormProps) {
       setError('Enter a game name.');
       return;
     }
+    const scorer = scorerDraft ? scorerFromDraft(scorerDraft) : null;
+    if (scorer && 'error' in scorer) {
+      setError(`Score calculator: ${scorer.error}`);
+      return;
+    }
     setBusy(true);
     try {
       await onSubmit({
@@ -172,6 +199,7 @@ export function GameForm({ initial, onCancel, onSubmit }: GameFormProps) {
         description,
         images,
         order: initial?.order ?? 0,
+        scorer: scorer ? scorer.scorer : null,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save the game.');
@@ -182,135 +210,156 @@ export function GameForm({ initial, onCancel, onSubmit }: GameFormProps) {
 
   return (
     <form className={styles.form} onSubmit={submit}>
-      <Input label="Game name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-
-      <div className={styles.field}>
-        <div className={styles.fieldHead}>
-          <span className={styles.label}>How to play</span>
-          <div className={styles.fieldActions}>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setDescription((d) => autoFormatTutorial(d))}
-              disabled={!description.trim()}
-            >
-              Auto-format
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => void copyPrompt()}>
-              {promptCopied ? 'Copied ✓' : 'Copy AI prompt'}
-            </Button>
-          </div>
-        </div>
-        <span className={styles.hint}>
-          Tap <strong>Copy AI prompt</strong>, paste it into ChatGPT or any AI, then paste the reply
-          back here and tap <strong>Auto-format</strong> to lay out the headings and steps.
-        </span>
-        <div className={styles.toolbar} role="toolbar" aria-label="Formatting">
-          <button type="button" className={styles.tool} onClick={() => prefixLines('## ')}>
-            Heading
-          </button>
-          <button type="button" className={styles.tool} onClick={() => prefixLines('### ')}>
-            Sub-heading
-          </button>
-          <button type="button" className={styles.tool} onClick={() => prefixLines('- ')}>
-            • Bullet
-          </button>
-          <button type="button" className={styles.tool} onClick={() => prefixLines('1. ')}>
-            1. Step
-          </button>
-          <button type="button" className={styles.tool} onClick={() => wrap('**')}>
-            <strong>B</strong>old
-          </button>
-          {images.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              className={styles.tool}
-              onClick={() => insertBlock(`[image:${i + 1}]`)}
-            >
-              Photo {i + 1}
-            </button>
-          ))}
-        </div>
-        <textarea
-          ref={textRef}
-          className={styles.textarea}
-          rows={10}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="Select text and tap a button above, or just type. Heading → a section title, Bullet → a list, Photo → drops an uploaded image here."
-        />
-        <span className={styles.hint}>
-          Tip: upload photos below, then use the <strong>Photo</strong> buttons to place them
-          between sections.
-        </span>
-      </div>
-
-      <div className={styles.images}>
-        <span className={styles.label}>
-          Images ({images.length}/{MAX_IMAGES})
-        </span>
-        <span className={styles.hint}>
-          The first image is the <strong>cover</strong> — it shows on the game card as the profile
-          photo. Tap “Make cover” on any other photo to promote it.
-        </span>
-        {images.length > 0 ? (
-          <div className={styles.thumbs}>
-            {images.map((src, i) => (
-              <div key={i} className={styles.thumb}>
-                <img
-                  src={src}
-                  alt={`${name || 'Game'} ${i + 1}`}
-                  referrerPolicy="no-referrer"
-                  onError={() => setFailedSrcs((p) => new Set(p).add(src))}
-                />
-                {failedSrcs.has(src) ? (
-                  <span className={styles.broken}>Can’t load this URL</span>
-                ) : null}
-                {i === 0 ? <span className={styles.cover}>Cover</span> : null}
-                <button
-                  type="button"
-                  className={styles.remove}
-                  aria-label="Remove image"
-                  onClick={() => removeImage(i)}
-                >
-                  ×
-                </button>
-                {i !== 0 ? (
-                  <button type="button" className={styles.makeCover} onClick={() => makeCover(i)}>
-                    Make cover
-                  </button>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        ) : null}
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          multiple
-          onChange={(e) => void onFiles(e.target.files)}
-          disabled={processing || images.length >= MAX_IMAGES}
-        />
-        <div className={styles.urlRow}>
+      {scorerOnly ? null : (
+        <>
           <Input
-            label="…or add image by URL"
-            placeholder="https://…  (paste one or several)"
-            value={imageUrl}
-            onChange={(e) => setImageUrl(e.target.value)}
-            disabled={images.length >= MAX_IMAGES}
+            label="Game name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoFocus
           />
-          <Button
-            variant="secondary"
-            onClick={addUrls}
-            disabled={!imageUrl.trim() || images.length >= MAX_IMAGES}
-          >
-            Add URL
-          </Button>
-        </div>
-        {processing ? <p className={styles.note}>Processing images…</p> : null}
-      </div>
+
+          <div className={styles.field}>
+            <div className={styles.fieldHead}>
+              <span className={styles.label}>How to play</span>
+              <div className={styles.fieldActions}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setDescription((d) => autoFormatTutorial(d))}
+                  disabled={!description.trim()}
+                >
+                  Auto-format
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => void copyPrompt()}>
+                  {promptCopied ? 'Copied ✓' : 'Copy AI prompt'}
+                </Button>
+              </div>
+            </div>
+            <span className={styles.hint}>
+              Tap <strong>Copy AI prompt</strong>, paste it into ChatGPT or any AI, then paste the
+              reply back here and tap <strong>Auto-format</strong> to lay out the headings and
+              steps.
+            </span>
+            <div className={styles.toolbar} role="toolbar" aria-label="Formatting">
+              <button type="button" className={styles.tool} onClick={() => prefixLines('## ')}>
+                Heading
+              </button>
+              <button type="button" className={styles.tool} onClick={() => prefixLines('### ')}>
+                Sub-heading
+              </button>
+              <button type="button" className={styles.tool} onClick={() => prefixLines('- ')}>
+                • Bullet
+              </button>
+              <button type="button" className={styles.tool} onClick={() => prefixLines('1. ')}>
+                1. Step
+              </button>
+              <button type="button" className={styles.tool} onClick={() => wrap('**')}>
+                <strong>B</strong>old
+              </button>
+              {images.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className={styles.tool}
+                  onClick={() => insertBlock(`[image:${i + 1}]`)}
+                >
+                  Photo {i + 1}
+                </button>
+              ))}
+            </div>
+            <textarea
+              ref={textRef}
+              className={styles.textarea}
+              rows={10}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Select text and tap a button above, or just type. Heading → a section title, Bullet → a list, Photo → drops an uploaded image here."
+            />
+            <span className={styles.hint}>
+              Tip: upload photos below, then use the <strong>Photo</strong> buttons to place them
+              between sections.
+            </span>
+          </div>
+
+          <div className={styles.images}>
+            <span className={styles.label}>
+              Images ({images.length}/{MAX_IMAGES})
+            </span>
+            <span className={styles.hint}>
+              The first image is the <strong>cover</strong> — it shows on the game card as the
+              profile photo. Tap “Make cover” on any other photo to promote it.
+            </span>
+            {images.length > 0 ? (
+              <div className={styles.thumbs}>
+                {images.map((src, i) => (
+                  <div key={i} className={styles.thumb}>
+                    <img
+                      src={src}
+                      alt={`${name || 'Game'} ${i + 1}`}
+                      referrerPolicy="no-referrer"
+                      onError={() => setFailedSrcs((p) => new Set(p).add(src))}
+                    />
+                    {failedSrcs.has(src) ? (
+                      <span className={styles.broken}>Can’t load this URL</span>
+                    ) : null}
+                    {i === 0 ? <span className={styles.cover}>Cover</span> : null}
+                    <button
+                      type="button"
+                      className={styles.remove}
+                      aria-label="Remove image"
+                      onClick={() => removeImage(i)}
+                    >
+                      ×
+                    </button>
+                    {i !== 0 ? (
+                      <button
+                        type="button"
+                        className={styles.makeCover}
+                        onClick={() => makeCover(i)}
+                      >
+                        Make cover
+                      </button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={(e) => void onFiles(e.target.files)}
+              disabled={processing || images.length >= MAX_IMAGES}
+            />
+            <div className={styles.urlRow}>
+              <Input
+                label="…or add image by URL"
+                placeholder="https://…  (paste one or several)"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                disabled={images.length >= MAX_IMAGES}
+              />
+              <Button
+                variant="secondary"
+                onClick={addUrls}
+                disabled={!imageUrl.trim() || images.length >= MAX_IMAGES}
+              >
+                Add URL
+              </Button>
+            </div>
+            {processing ? <p className={styles.note}>Processing images…</p> : null}
+          </div>
+        </>
+      )}
+
+      <ScorerFields
+        gameName={name}
+        draft={scorerDraft}
+        onChange={setScorerDraft}
+        required={scorerRequired}
+      />
 
       {error ? (
         <p className={styles.error} role="alert">

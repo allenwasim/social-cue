@@ -18,7 +18,7 @@ import { DashboardPage } from '@/pages/DashboardPage';
 import { AdminPage } from '@/pages/AdminPage';
 import { GamesAdminPage } from '@/pages/GamesAdminPage';
 import { StatusRedirect } from '@/routes/StatusRedirect';
-import { PublicFlip7Page } from '@/pages/PublicFlip7Page';
+import { PublicPlayPage } from '@/pages/PublicPlayPage';
 import { GameArticlePage } from '@/pages/GameArticlePage';
 import { GamesShelfPage } from '@/pages/GamesShelfPage';
 import { NotFound } from '@/pages/NotFound';
@@ -32,7 +32,7 @@ export function App() {
           <Route path="/home" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/status" element={<StatusRedirect />} />
-          <Route path="/play/flip7" element={<PublicFlip7Page />} />
+          <Route path="/play/:gameId" element={<PublicPlayPage />} />
           <Route path="/games/:gameId" element={<GameArticlePage />} />
           <Route path={SHELF_PATH} element={<GamesShelfPage />} />
 

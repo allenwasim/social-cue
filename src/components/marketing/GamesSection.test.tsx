@@ -23,6 +23,26 @@ test('links games to their article pages and Flip 7 to its scorer', () => {
   expect(screen.getByRole('link', { name: /Flip 7/ })).toHaveAttribute('href', '/play/flip7');
 });
 
+test('a game with a score calculator opens it instead of its article', () => {
+  renderShelf([
+    {
+      ...makeGame('uno-doc', 'UNO'),
+      scorer: {
+        mode: 'rounds',
+        winner: 'highest',
+        target: 500,
+        minPlayers: 2,
+        maxPlayers: 10,
+        categories: [],
+        quickAdds: [],
+        allowNegative: false,
+      },
+    },
+  ]);
+  expect(screen.getByRole('link', { name: /UNO/ })).toHaveAttribute('href', '/play/uno-doc');
+  expect(screen.getByRole('link', { name: /UNO/ })).toHaveTextContent('Tap to play');
+});
+
 test('shows the built-in Flip 7 even when the shelf is otherwise empty', () => {
   renderShelf([]);
   expect(screen.getByRole('link', { name: /Flip 7/ })).toBeInTheDocument();

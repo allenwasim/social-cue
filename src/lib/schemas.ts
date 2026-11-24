@@ -206,8 +206,53 @@ export const shopStatusSchema = z.object({
 });
 export type ShopStatus = z.infer<typeof shopStatusSchema>;
 
+export const MAX_SCORER_PLAYERS = 12;
+
+/** A line on a score sheet: players count how many they have, each worth `points`. */
+export const scorerCategorySchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  /** Points for each one counted, e.g. 2 per city in Catan. Negative for penalties. */
+  points: z.number().finite(),
+});
+export type ScorerCategory = z.infer<typeof scorerCategorySchema>;
+
+/** A one-tap amount added to the round being entered, e.g. UNO's 50 for a wild card. */
+export const scorerQuickAddSchema = z.object({
+  label: z.string().trim().min(1).max(24),
+  value: z.number().finite(),
+});
+export type ScorerQuickAdd = z.infer<typeof scorerQuickAddSchema>;
+
 /**
- * A board / card game the venue offers, shown publicly on the status page so
+ * A game's score calculator, set up per game in the staff panel and played on
+ * the game's public /play page.
+ * - `rounds`: every round each player banks a score, and totals run on.
+ * - `sheet`: each player counts what they hold in named categories; the total
+ *   is the sum of count × points.
+ */
+export const scorerSchema = z
+  .object({
+    mode: z.enum(['rounds', 'sheet']),
+    winner: z.enum(['highest', 'lowest']),
+    /** The game ends once a total reaches this; absent means play until you stop. */
+    target: z.number().int().positive().optional(),
+    minPlayers: z.number().int().min(1).max(MAX_SCORER_PLAYERS),
+    maxPlayers: z.number().int().min(1).max(MAX_SCORER_PLAYERS),
+    categories: z.array(scorerCategorySchema).max(12).default([]),
+    quickAdds: z.array(scorerQuickAddSchema).max(8).default([]),
+    /** Lets a round score go below zero (penalty rounds). */
+    allowNegative: z.boolean().default(false),
+  })
+  .refine((s) => s.minPlayers <= s.maxPlayers, {
+    message: 'Minimum players cannot exceed the maximum',
+  })
+  .refine((s) => s.mode !== 'sheet' || s.categories.length > 0, {
+    message: 'A score sheet needs at least one category',
+  });
+export type Scorer = z.infer<typeof scorerSchema>;
+
+/**
+ * A board / card game the venue offers, shown publicly on the games shelf so
  * guests can read the rules. Images are stored inline as downscaled data URLs
  * (no Cloud Storage needed) so the doc stays self-contained.
  */
@@ -217,8 +262,12 @@ export const gameSchema = z.object({
   description: z.string().default(''),
   images: z.array(z.string()).default([]),
   order: z.number().default(0),
-  /** Games with a built-in scorer link to it from the status page. */
+  /**
+   * Marks the Flip 7 record. Older docs rely on it alone for their scorer;
+   * see `gameScorer` in lib/scorer.
+   */
   calculator: z.enum(['flip7']).optional(),
+  scorer: scorerSchema.optional(),
   createdAt: timestamp,
 });
 export type Game = z.infer<typeof gameSchema>;
